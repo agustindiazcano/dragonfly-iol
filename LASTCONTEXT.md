@@ -4,6 +4,22 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
+Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.
+
+Trading System expone modos de un clic, pausa de compras y pausa general, estrategia por símbolo, PnL por mercado y de cada posición, ejecuciones y resultados por estrategia. Se incorporó el logo de IOL desde su sitio oficial. Se comprobó en la simulación la recuperación del estado y se recalcularon indicadores de las posiciones abiertas. El próximo paso es contrastar el modo rápido en un backtest conjunto con costos.
+
+## Contexto previo
+
+El bot multiactivo registra operaciones virtuales en Wiel. La integración con IOL permanece limitada a consultas. El monitor en FastAPI usa 61 históricos del MCP para dos rankings de 10, cinco estrategias y gestión de salidas. Se verificó en Chrome el panel y en el backend el límite de diez posiciones por mercado, el ajuste de pisos y el cierre por retroceso. La configuración y el historial virtual se guardan fuera de Git. El README explica los tres modos, los límites y la diferencia con el laboratorio individual.
+
+Los avisos de Telegram y Dots son opcionales. Falta verificar la entrega externa con la vinculación del usuario. La prioridad es mantener simulación local, ampliar cobertura y coordinar el backtest conjunto.
+
+## Trabajo anterior
+
+Se implementó el simulador por activo con tres modos y backtest en el navegador. Se verificaron ejecuciones virtuales, la propuesta en el chat y la reproducción de 163 velas de GGAL. Las órdenes del simulador nunca se envían a IOL.
+
+La terminal muestra las primeras cotizaciones disponibles mientras se completa la consulta. Las pestañas comparten el lote y conservan el último precio si falla la actualización.
+
 Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
 
 ## Contexto anterior
@@ -19,6 +35,19 @@ Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones 
 
 Se verificaron en Chrome las dos carteras, las cotizaciones, el libro de GGAL, el histórico y los movimientos. El backend restringe las llamadas a una lista de consultas. Las rutas locales permanecen fuera de Cloud Run. Los permisos otorgados a IOL se muestran en la cartera y se administran en IOL.
 
+El siguiente paso para una versión compartida es aislar las sesiones de cada usuario. Mantener deshabilitada la ejecución de órdenes.
+
+## Infraestructura integrada
+Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-mars-tango-horizon` al proyecto **Wiel** (`nasa-tango-horizon`, `us-central1`) sin colisionar con `tango-horizon`, se agregó el cliente keyless de **Vertex AI** (Gemini 4 **Carbon**, **Neon** e **Hydrogen**) y los endpoints `/health` y `/api/health` conectados a **PostgreSQL** en `backend/` (integrados con los endpoints de IOL de `main`), se aprovisionó la infraestructura con Terraform y se desplegó `wiel-api` en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`) con verificación live de `/health`.
+Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de la tarea 14, matriz de la Sección 10.C de `PLANIFICACION.md`) para generar recomendaciones `list[BetaRecommendation]`, evaluar causalmente la ventana de 48 horas de FOMC y *earnings*, y calcular la contribución `macro_beta` en `[-1, 1]` para la futura integración con `quant/score.py`.
+
+### Alcance implementado (`backend/app/quant/macro.py`)
+- **Matriz 10.C para `^TNX`, `^GSPC` y `BTCUSDT`** con filtro de correlación `|correlation| >= 0.35` (configurable), validación de `None`/`NaN`/no finitos y cotas `correlation in [-1, 1]`, `r2 in [0, 1]`:
+  - `^TNX`: `beta_rates < -0.5` con FOMC en `(0, 48h]` o `^TNX` al alza (`tnx_change_bps > 0`) → reducir tamaño al 50 %, ajustar trailing stop o esperar el dato; `beta_rates > +0.5` con `^TNX` al alza → priorizar en ranking y bonus de score `+0.15`.
+  - `^GSPC`: `beta_spx > 1.3` con S&P bajista (`spx_adx > 25` y `spx_minus_di > spx_plus_di`) → bloquear longs y Volatility Targeting estricto; `|beta_spx| < 0.3` → diversificador (priorizado cuando `portfolio_beta > 1.2`, con `require_correlation_for_diversifier=True` por defecto y opción explícita para activos ortogonales con `|corr| < 0.35`).
+  - `BTCUSDT`: `beta_btc > 0.6` y caída intradiaria de BTC `> 3 %` (`btc_intraday_return_pct < -3.0`) → alerta de contagio, estrechar trailing stop y prohibir nuevos longs hasta estabilización.
+- **Puente explícito de unidades con `quant/betas.py`**: `betas.py` produce `beta_us_rates` en `decimal_per_bp` (retornos decimales del activo por variación en bps de `^TNX`), escala 100 veces menor que `per_pct_point` (`±0.5` del plan). Se exige declarar `rates_beta_unit` (`"decimal_per_bp"`, `"per_pct_point"`, `"percent_per_bp"` o `"bps_per_bp"`) en `evaluate_macro_rules`/`evaluate_macro_recommendations`/`compute_macro_beta_score`, y `evaluate_macro_from_betas_snapshot` fija `"decimal_per_bp"` explícitamente como adaptador de `MacroBetasSnapshot`.
+- **Causalidad temporal**: `evaluate_event_window` exige `as_of` y eventos con zona horaria (`AwareDatetime`), normaliza a UTC y solo considera inminentes eventos futuros en `(0, 48h]`.
 Además se integraron los seis módulos puros del motor determinístico, riesgo, DSL y métricas de backtest (avances parciales de las **tareas 11 a 16**):
 - **Tarea 13 (`backend/app/execution/risk.py`)**: motor puro de costos ida y vuelta sin duplicación (reutilizando `TradingCostBreakdown` de `quant/regime.py`), stop loss, take profit y trailing stop causales (porcentual y ATR con trinquete monotónico), ejecución de gaps en `bar.open` y política determinista de colisión intra-vela (`CollisionPolicy.CONSERVATIVE` por defecto).
 - **Tarea 14 (`backend/app/quant/macro.py`)**: matriz 10.C para `^TNX`, `^GSPC` y `BTCUSDT` con filtro `|correlation| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `quant/betas.py` y cálculo de `macro_beta` en `[-1, 1]`.

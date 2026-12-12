@@ -1,4 +1,5 @@
 'use client';
+import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -8,8 +9,6 @@ import {
   Bot,
   Check,
   MessageSquareCode,
-  Pause,
-  Play,
   RotateCcw,
   SlidersHorizontal,
   TrendingDown,
@@ -26,17 +25,10 @@ import { candleLabel, fmt, fmtPct, money } from '@/lib/format';
 import {
   computeIndicatorSuite,
   computeSMA,
-  evaluateStrategy,
   type BotStrategyId,
 } from '@/lib/indicators';
 
-interface BotLogEntry {
-  id: string;
-  time: string;
-  symbol: string;
-  action: 'COMPRA' | 'VENTA' | 'INFO';
-  detail: string;
-}
+import { PaperPanel } from './PaperPanel';
 
 const STRATEGIES: Array<{ id: BotStrategyId; label: string; desc: string }> = [
   {
@@ -88,21 +80,8 @@ export function TradingSystemView() {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoverYRatio, setHoverYRatio] = useState<number | null>(null);
 
-  // Trading Bot state
-  const [strategy, setStrategy] = useState<BotStrategyId>('confluence');
-  const [botRunning, setBotRunning] = useState<boolean>(false);
-  const [useRiskLimits, setUseRiskLimits] = useState<boolean>(true);
-  const [stopLossPct, setStopLossPct] = useState<string>('2.5');
-  const [takeProfitPct, setTakeProfitPct] = useState<string>('5.0');
-  const [botLogs, setBotLogs] = useState<BotLogEntry[]>([
-    {
-      id: 'init',
-      time: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
-      symbol: selectedAsset.symbol,
-      action: 'INFO',
-      detail: 'Motor cuantitativo listo. Seleccioná una estrategia y iniciá el análisis.',
-    },
-  ]);
+  const { paper, argentina } = useTerminal();
+  const { strategy, setStrategy } = paper;
 
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const volCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -130,49 +109,7 @@ export function TradingSystemView() {
     [fullSuite, sliceStart]
   );
 
-  const signal = useMemo(
-    () => evaluateStrategy(series, suite, strategy),
-    [series, suite, strategy]
-  );
-
-  // Bot interval evaluation when active
-  useEffect(() => {
-    if (!botRunning || !series.length) return;
-    const id = setInterval(() => {
-      const nowStr = new Date().toLocaleTimeString('es-AR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-      setBotLogs((prev) => [
-        {
-          id: `log-${Date.now()}`,
-          time: nowStr,
-          symbol: selectedAsset.symbol,
-          action: signal.action === 'NEUTRAL' ? 'INFO' : signal.action,
-          detail:
-            signal.action === 'NEUTRAL'
-              ? `Escaneo ${selectedAsset.symbol}: sin cruce confirmado (score ${signal.score}).`
-              : `Señal ${signal.action} detectada en ${selectedAsset.symbol} @ ${money(
-                  selectedAsset.price,
-                  selectedAsset.currency
-                )} · SL ${stopLossPct}% / TP ${takeProfitPct}%`,
-        },
-        ...prev.slice(0, 14),
-      ]);
-    }, 6000);
-    return () => clearInterval(id);
-  }, [
-    botRunning,
-    series.length,
-    selectedAsset.currency,
-    selectedAsset.price,
-    selectedAsset.symbol,
-    signal.action,
-    signal.score,
-    stopLossPct,
-    takeProfitPct,
-  ]);
+  const signal = paper.signal;
 
   // ================= BINANCE / THINKORSWIM STYLE DRAWING =================
   const drawLineSeries = (
@@ -700,6 +637,7 @@ export function TradingSystemView() {
 
   return (
     <div className="px-3 pb-16 space-y-3">
+      <Monitor rate={argentina.data?.exchange_rate} />
       {/* Top Instrument, Zoom & Navigation Bar */}
       <section className="macos-glass p-3.5 flex flex-wrap items-center gap-3">
         <Link
@@ -1112,20 +1050,13 @@ export function TradingSystemView() {
 
         {/* Right: Trading Bot & Strategy Logic Panel */}
         {!isPanelMinimized('ts-bot') && (
-          <aside className="macos-glass p-4 flex flex-col gap-3.5 h-fit">
+          <aside id="bot" className="macos-glass p-4 flex flex-col gap-3.5 h-fit">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Bot className="w-5 h-5 text-[#42dfb1]" />
-                <h3 className="text-[16px] font-semibold m-0">Trading Bot</h3>
+                <h3 className="text-[16px] font-semibold m-0">Laboratorio por activo</h3>
               </div>
               <div className="flex items-center gap-2">
-                <MacToggle
-                  checked={botRunning}
-                  onChange={setBotRunning}
-                  label={botRunning ? 'Activo' : 'Pausado'}
-                  accentColor="#42dfb1"
-                  size="md"
-                />
                 <PanelMinimizeToggle
                   minimized={false}
                   onToggle={() => minimizePanel('ts-bot', 'Trading Bot')}
@@ -1151,67 +1082,7 @@ export function TradingSystemView() {
             </small>
           </div>
 
-          <div className="space-y-2 bg-white/[0.04] border border-white/10 rounded-[10px] p-2.5">
-            <div className="flex items-center justify-between">
-              <span>Solo análisis · Sin ejecución</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] text-white/80">Referencias locales SL / TP</span>
-              <MacToggle checked={useRiskLimits} onChange={setUseRiskLimits} accentColor="#42dfb1" />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 tabular-nums">
-            <div>
-              <small>Datos de IOL</small>
-            </div>
-            <div>
-              <label className="block text-[11px] text-white/60 mb-1">Stop Loss %</label>
-              <input
-                type="number"
-                step="0.5"
-                disabled={!useRiskLimits}
-                value={stopLossPct}
-                onChange={(e) => setStopLossPct(e.target.value)}
-                className="w-full macos-inset p-2 text-[13px] disabled:opacity-45"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-white/60 mb-1">Take Profit %</label>
-              <input
-                type="number"
-                step="0.5"
-                disabled={!useRiskLimits}
-                value={takeProfitPct}
-                onChange={(e) => setTakeProfitPct(e.target.value)}
-                className="w-full macos-inset p-2 text-[13px] disabled:opacity-45"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setBotRunning((v) => !v)}
-              className={`flex-1 inline-flex items-center justify-center gap-1.5 font-bold py-2.5 px-3 rounded-[7px] cursor-pointer transition ${
-                botRunning
-                  ? 'bg-[#ff768c] text-[#081822]'
-                  : 'bg-[#42dfb1] text-[#081822]'
-              }`}
-            >
-              {botRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              <span>{botRunning ? 'Pausar análisis' : 'Iniciar análisis'}</span>
-            </button>
-
-            <button
-              type="button"
-              disabled
-              className="bg-[#192335] border border-[#2c3950] px-3 py-2.5 rounded-[7px] text-[13px] font-medium hover:bg-[#263960] disabled:opacity-45 cursor-pointer"
-            >
-              Solo lectura
-            </button>
-          </div>
-
+          <PaperPanel />
           <hr className="border-0 border-t border-[#273145]" />
 
           <div>
@@ -1225,33 +1096,6 @@ export function TradingSystemView() {
             </ul>
           </div>
 
-          <div>
-            <b className="block text-[12px] text-[#9baac1] mb-1.5">Registro del Bot</b>
-            <div className="max-h-[190px] overflow-y-auto space-y-1.5 pr-1 text-[12px] tabular-nums">
-              {botLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="bg-white/[0.04] border border-white/10 rounded-[10px] px-2.5 py-2"
-                >
-                  <div className="flex items-center justify-between text-[11px] text-[#9baac1] mb-0.5">
-                    <span>{log.time} · {log.symbol}</span>
-                    <span
-                      className={
-                        log.action === 'COMPRA'
-                          ? 'text-[#42dfb1] font-semibold'
-                          : log.action === 'VENTA'
-                          ? 'text-[#ff768c] font-semibold'
-                          : 'text-[#91acff]'
-                      }
-                    >
-                      {log.action}
-                    </span>
-                  </div>
-                  <div className="text-[#eef3fc] leading-snug">{log.detail}</div>
-                </div>
-              ))}
-            </div>
-          </div>
           </aside>
         )}
       </div>

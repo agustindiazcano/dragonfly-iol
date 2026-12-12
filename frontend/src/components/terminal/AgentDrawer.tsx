@@ -1,6 +1,8 @@
 'use client';
+import { Monitor } from './Monitor';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { Proposal } from './PaperPanel';
 import { Sparkles, X } from 'lucide-react';
 import { useTerminal } from '@/context/TerminalContext';
 
@@ -84,6 +86,8 @@ export function AgentDrawer() {
             {msg.content}
           </p>
         ))}
+        <Monitor chat />
+        <Proposal />
         <div ref={bottomRef} />
       </div>
 

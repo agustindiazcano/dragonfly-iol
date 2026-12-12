@@ -83,11 +83,6 @@ export function Header() {
   return (
     <header className="macos-glass-bar sticky top-0 z-20 flex flex-wrap items-center gap-2 sm:gap-[18px] px-[2%] py-2.5">
       <div className="flex items-center gap-3">
-        <div className="hidden sm:flex items-center gap-1.5" aria-hidden="true">
-          <span className="w-3 h-3 rounded-full bg-[#FF5F57] border border-[#E0443E]" />
-          <span className="w-3 h-3 rounded-full bg-[#FEBC2E] border border-[#DEA123]" />
-          <span className="w-3 h-3 rounded-full bg-[#28C840] border border-[#1AAB29]" />
-        </div>
         <Link
           href="/"
           onClick={() => setActiveNav('mercado')}
@@ -96,9 +91,8 @@ export function Header() {
           <strong className="text-[20px] tracking-[-0.03em] font-bold text-white/95">
             <em className="not-italic text-[#5AC8FA]">◢◤</em> Wield
           </strong>
-          <small className="text-[11px] font-medium tracking-wide text-white/55 uppercase">
-            Terminal
-          </small>
+          <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
+          <img src="/logos/iol.svg" className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
         </Link>
       </div>
 
