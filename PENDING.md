@@ -1,5 +1,7 @@
 # PENDING
 
+- [x] Panel del agente a pantalla completa en altura, barra de voz compacta y transcripción dentro del chat.
+
 ## Monitor y cartera IOL
 
 - [x] Subir el motor de cortos locales, el ranking intradiario y la separación entre el historial de Wiel y la cartera de IOL.
