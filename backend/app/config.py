@@ -61,6 +61,14 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_ttl_days: int = 30
 
+    # Email transaccional (verificación y recuperación de contraseña) por SMTP
+    public_app_url: str = "https://agustindiazcano.github.io/dragonfly-iol/"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+
     # PostgreSQL (supports TCP locally or Cloud SQL Unix socket /cloudsql/...)
     database_url: str | None = None
     db_host: str = "localhost"

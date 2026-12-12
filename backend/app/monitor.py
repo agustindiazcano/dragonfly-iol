@@ -188,6 +188,47 @@ class Monitor:
                              percent=100*(realized+floating)/capital)
         return result
 
+    def restore(self, state):
+        """Recupera la configuración y el historial guardados en la cuenta del usuario.
+
+        Solo se aplica sobre un monitor vacío. Nunca habilita apalancamiento ni opciones y
+        solo repone posiciones al contado, para no esquivar los límites de riesgo.
+        """
+        if self.positions or self.events or self.rules != Rules():
+            raise ValueError("El monitor local ya tiene actividad. No se pisa con datos de la cuenta.")
+        number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and isfinite(v)
+        plain = lambda v: isinstance(v, (str, int, float, bool, type(None))) and (not isinstance(v, float) or isfinite(v))
+        rules = Rules(**{**state.get("rules", {}), "leverage": False, "options": False})
+        alerts = Alerts(**state.get("alerts", {}))
+        if alerts.telegram and not (LOCAL / "telegram.json").exists():
+            alerts.telegram = False
+        events = [e for e in state.get("events", [])[:300] if isinstance(e, dict) and all(plain(v) for v in e.values())]
+        notices = [dict(time=str(n["time"]), text=str(n["text"])[:500]) for n in state.get("notices", [])[:50]
+                   if isinstance(n, dict) and "time" in n and "text" in n]
+        cash, positions = None, {}
+        raw_cash, raw_positions = state.get("cash"), state.get("positions", {})
+        spot_keys = ("entry", "price", "peak", "qty", "cost", "floor", "target")
+        if (isinstance(raw_cash, dict) and isinstance(raw_positions, dict)
+                and all(number(raw_cash.get(k)) and 0 <= raw_cash[k] <= CAPITAL[k] * 10 for k in CAPITAL)
+                and all(k in UNIVERSE and isinstance(v, dict) and v.get("debt") == 0 and not v.get("option")
+                        and all(number(v.get(f)) for f in spot_keys)
+                        and all(isinstance(v.get(f), str) for f in ("strategy", "time", "opened"))
+                        and v["strategy"] in WEIGHTS and len(v) <= 20 and all(plain(x) for x in v.values())
+                        for k, v in raw_positions.items())
+                and len(raw_positions) <= rules.slots):
+            cash, positions = {k: float(raw_cash[k]) for k in CAPITAL}, raw_positions
+        previous = (self.rules, self.alerts, self.events, self.notices, self.cash, self.positions)
+        self.rules, self.alerts, self.events, self.notices = rules, alerts, events, notices
+        if cash is not None:
+            self.cash, self.positions = cash, positions
+        try:
+            self.pnl()
+            feedback(self.events)
+        except Exception:
+            self.rules, self.alerts, self.events, self.notices, self.cash, self.positions = previous
+            raise ValueError("Los datos guardados no son válidos para este monitor.") from None
+        return dict(positions=len(self.positions), events=len(self.events))
+
     def snapshot(self):
         return dict(locked=self.locked, risk=self.risk(), optionError=self.option_error,
                     optionQuotes=list(self.option_quotes.values()) if self.rules.options else [],

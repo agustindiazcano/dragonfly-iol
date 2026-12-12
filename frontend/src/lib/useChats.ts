@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useState, type SetStateAction } from 'react';
 import type { ChatMessage } from '@/types/market';
 import { clearAiSession, getOrCreateAiIdentity, resetAiSession } from './aiClient';
+import { useAuth } from '@/context/AuthContext';
+import { deleteState } from './auth';
+import { useCloudSync } from './useCloudSync';
 
-const KEY = 'wiel.chat.v1';
+// El historial local es por cuenta: dos usuarios en el mismo navegador no ven los chats del otro.
+const KEY_PREFIX = 'wiel.chat.v1.';
 const welcome: ChatMessage = {
   id: 'welcome', role: 'assistant', modality: 'text',
   content: 'Soy Wiel. Podés escribirme o hablarme sobre el mercado, tu cartera autorizada o el simulador.',
@@ -30,23 +34,29 @@ export function completed(messages: ChatMessage[]): ChatMessage[] {
   return safe.slice(-80);
 }
 
-function readHistory(): Chat[] | null {
+function cleanRows(rows: unknown): Chat[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.slice(0, 20).flatMap(row => {
+    if (!/^ses_[\w-]{1,100}$/.test(row?.id) || !Array.isArray(row.messages) ||
+        !Number.isFinite(row.updatedAt)) return [];
+    const messages = completed(row.messages).map(m => ({
+      id: String(m.id), role: m.role, content: m.content,
+      modality: m.modality === 'voice' ? 'voice' as const : 'text' as const,
+    }));
+    return [{ id: row.id, updatedAt: row.updatedAt, messages: [welcome, ...messages] }];
+  });
+}
+
+function readHistory(key: string): Chat[] | null {
   try {
-    const rows = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (!Array.isArray(rows)) return null;
-    return rows.slice(0, 20).flatMap(row => {
-      if (!/^ses_[\w-]{1,100}$/.test(row?.id) || !Array.isArray(row.messages) ||
-          !Number.isFinite(row.updatedAt)) return [];
-      const messages = completed(row.messages).map(m => ({
-        id: String(m.id), role: m.role, content: m.content,
-        modality: m.modality === 'voice' ? 'voice' as const : 'text' as const,
-      }));
-      return [{ id: row.id, updatedAt: row.updatedAt, messages: [welcome, ...messages] }];
-    });
+    const rows = JSON.parse(localStorage.getItem(key) ?? 'null');
+    return Array.isArray(rows) ? cleanRows(rows) : null;
   } catch { return null; }
 }
 
 export function useChats() {
+  const { token, user } = useAuth();
+  const KEY = KEY_PREFIX + (user?.id ?? 'anon');
   const [aiIdentity, setIdentity] = useState({ userId: '', sessionId: '' });
   const [chats, setChats] = useState<Chat[]>([]);
   const [historyEnabled, enable] = useState(false);
@@ -55,7 +65,7 @@ export function useChats() {
   const chatMessages = chats.find(c => c.id === current)?.messages ?? [welcome];
 
   useEffect(() => {
-    const saved = readHistory();
+    const saved = readHistory(KEY);
     const tab = getOrCreateAiIdentity();
     const selected = saved?.find(c => c.id === tab.sessionId) ?? saved?.[0];
     const identity = resetAiSession(selected?.id);
@@ -90,10 +100,33 @@ export function useChats() {
     enable(value);
     setError('');
     if (!value) {
+      if (token) void deleteState(token, 'chats').catch(() => setError('No se pudo borrar el historial de tu cuenta. Probá de nuevo.'));
       try { localStorage.removeItem(KEY); }
       catch { setError('No se pudo borrar la copia del navegador. Borrá los datos del sitio.'); }
     }
   };
+
+  // Mismo historial ya filtrado que se guarda en el navegador: sin datos privados de cartera.
+  const syncRows = useMemo(() => chats.map(c => ({ ...c, messages: completed(c.messages) }))
+    .filter(c => c.messages.length).slice(0, 20), [chats]);
+  useCloudSync(
+    token,
+    historyEnabled && current ? { chats: { rows: syncRows } } : {},
+    (state) => {
+      const remote = cleanRows(state.chats?.value?.rows);
+      if (!remote.length) return;
+      setChats(local => {
+        const merged = new Map(local.map(c => [c.id, c]));
+        for (const row of remote) {
+          const mine = merged.get(row.id);
+          if (!mine || (row.updatedAt > mine.updatedAt && !mine.messages.some(m => m.isStreaming))) merged.set(row.id, row);
+        }
+        return [...merged.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20);
+      });
+      enable(true);
+    },
+    5000,
+  );
 
   const setChatMessages = useCallback((change: SetStateAction<ChatMessage[]>) => {
     const updatedAt = Date.now();

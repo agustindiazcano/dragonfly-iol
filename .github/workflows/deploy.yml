@@ -31,4 +31,7 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Deploy Wiel backend to Cloud Run
+        env:
+          SMTP_USER: ${{ vars.SMTP_USER }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
         run: bash ./deploy.sh

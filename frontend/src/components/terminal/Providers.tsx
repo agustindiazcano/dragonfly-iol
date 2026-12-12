@@ -7,6 +7,7 @@ import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthGate } from '@/components/auth/AuthGate';
+import { MonitorSync } from '@/components/terminal/MonitorSync';
 import { AgentDrawer } from '@/components/terminal/AgentDrawer';
 import { Header } from '@/components/terminal/Header';
 import { Modals } from '@/components/terminal/Modals';
@@ -205,6 +206,7 @@ function AuthedTerminal({ children }: { children: React.ReactNode }) {
   // Al cambiar de cuenta se reinicia todo el estado de la terminal.
   return (
     <TerminalProvider key={user?.id}>
+      <MonitorSync />
       <ShellFrame>{children}</ShellFrame>
     </TerminalProvider>
   );

@@ -1,23 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchState, putState, type CloudState, type StateKey } from './auth';
 
-const DEBOUNCE_MS = 1500;
-
 /**
- * Carga el estado guardado de la cuenta una vez y luego guarda en el backend
- * (con debounce) cada vez que cambia. No guarda nada antes de terminar la carga,
- * para no pisar los datos de la cuenta con los valores por defecto.
+ * Carga el estado guardado de la cuenta una vez y luego lo guarda en el backend
+ * cada vez que cambia, como máximo una vez cada `intervalMs`. No guarda nada antes
+ * de terminar la carga, para no pisar los datos de la cuenta con valores por defecto.
+ * Solo se sincronizan las claves presentes en `values`.
  */
 export function useCloudSync(
   token: string | null,
   values: Partial<Record<StateKey, Record<string, unknown>>>,
   onLoaded: (state: CloudState) => void,
+  intervalMs = 1500,
 ) {
   const [loaded, setLoaded] = useState(false);
+  const [initial, setInitial] = useState<CloudState | null>(null);
   const [error, setError] = useState('');
   const sent = useRef<Partial<Record<StateKey, string>>>({});
+  const latest = useRef(values);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onLoadedRef = useRef(onLoaded);
   onLoadedRef.current = onLoaded;
+  latest.current = values;
 
   useEffect(() => {
     if (!token) return;
@@ -29,6 +33,7 @@ export function useCloudSync(
           sent.current[key] = JSON.stringify(state[key]?.value);
         }
         onLoadedRef.current(state);
+        setInitial(state);
         setLoaded(true);
       })
       .catch(() => { if (!cancelled) setError('No se pudo cargar tu cuenta. No se guardarán cambios en esta sesión.'); });
@@ -37,20 +42,26 @@ export function useCloudSync(
 
   const serialized = JSON.stringify(values);
   useEffect(() => {
-    if (!token || !loaded) return;
-    const timer = setTimeout(() => {
-      const current = JSON.parse(serialized) as typeof values;
+    if (!token || !loaded || timer.current) return;
+    const flush = () => {
+      timer.current = null;
+      const current = latest.current;
       for (const key of Object.keys(current) as StateKey[]) {
         const body = current[key];
         const text = JSON.stringify(body);
         if (!body || sent.current[key] === text) continue;
         putState(token, key, body)
           .then(() => { sent.current[key] = text; setError(''); })
-          .catch(() => setError('No se pudieron guardar los últimos cambios. Reintentando…'));
+          .catch(() => {
+            setError('No se pudieron guardar los últimos cambios. Reintentando…');
+            if (!timer.current) timer.current = setTimeout(flush, 10000);
+          });
       }
-    }, DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [token, loaded, serialized]);
+    };
+    timer.current = setTimeout(flush, intervalMs);
+  }, [token, loaded, serialized, intervalMs]);
 
-  return { loaded, error };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); timer.current = null; }, [token]);
+
+  return { loaded, initial, error };
 }
