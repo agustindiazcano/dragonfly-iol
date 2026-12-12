@@ -81,3 +81,10 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
 | 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
 | 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
+
+### Avance Agente 3 · Repositorio execution_audit
+- **Implementado (`backend/app/execution/audit.py`)**: contratos Pydantic v2 (`ExecutionAuditEntry` con `extra="forbid"`, `AuditRecordResult`, `AuditPage`), validación y exclusión de datos sensibles (`sanitize_audit_metadata`, `to_public_dict()`, rechazo de secretos/tokens/JWT/saltos de línea), helper `format_paper_idempotency_key`, repositorio PostgreSQL transaccional y paginado (`PostgresExecutionAuditRepository` con `pg_advisory_xact_lock` por `(mode, iol_order_id)`) y `InMemoryExecutionAuditRepository`.
+- **Pendiente**:
+  - Validar `PostgresExecutionAuditRepository` contra una instancia PostgreSQL 16 en vivo (no había instancia local disponible en `127.0.0.1:5432`; se validó el SQL y flujo transaccional con conexión simulada).
+  - Integrar el repositorio en el ejecutor simulado (`execute_deterministic_order`, tarea #20) y en los endpoints/dashboard de auditoría (tarea #21).
+  - Evaluar en una migración futura de `backend/db/schema.sql` agregar un índice único parcial `UNIQUE (mode, iol_order_id) WHERE iol_order_id IS NOT NULL` como segunda línea de defensa adicional al `pg_advisory_xact_lock`.
