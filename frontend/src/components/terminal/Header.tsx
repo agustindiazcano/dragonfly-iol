@@ -253,13 +253,13 @@ export function Header() {
           Cambio IOL {argentina.data?.exchange_rate ? fmt(argentina.data.exchange_rate) : '—'}
         </small>
         <div
-          title="Cotizaciones del MCP de IOL · actualización periódica"
+          title="Actualización periódica de cotizaciones"
           className="flex items-center gap-2"
         >
           <MacToggle
             checked={isLiveEnabled}
             onChange={setIsLiveEnabled}
-            label={isLiveEnabled ? 'IOL · 30 s' : 'Pausado'}
+            label={isLiveEnabled ? (process.env.NEXT_PUBLIC_BASE_PATH ? 'Demo · 30 s' : 'IOL · 30 s') : 'Pausado'}
             accentColor="#42dfb1"
           />
         </div>

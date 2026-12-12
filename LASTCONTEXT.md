@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Publicación de la terminal en GitHub Pages
+
+Se habilitó Pages con GitHub Actions para la ruta /dragonfly-iol/. La exportación estática de Next.js incluye la terminal, Trading System y MCP. Chat y voz apuntan a Cloud Run, con el origen público configurado en el despliegue y en Terraform. La demo distingue Data912 de precios de ejemplo. La cuenta IOL y el monitor se mantienen en local. Se verificó la compilación estática con TypeScript.
+
 ## Integración de Gemini, voz y MCP
 
 Se combinaron #30, #42 y #44 con el monitor, las propuestas PAPER y las rutas históricas locales. FastAPI inicia el gestor de sesiones MCP y recupera el monitor solo en local. El transporte HTTP funciona sin instalar el servidor stdio opcional. La terminal conserva el acceso a /mcp sin vinculación y usa el puerto local 8000 por defecto. Se verificaron la compilación de Next.js, el estado de IA y las siete herramientas anunciadas por MCP. Pendiente una conversación real de texto y voz con credenciales autorizadas.

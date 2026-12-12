@@ -29,7 +29,7 @@ import type {
 
 export type TerminalView = 'terminal' | 'trading-system';
 
-type RawQuote = Omit<Asset, 'name' | 'category' | 'color' | 'badge' | 'source'>;
+type RawQuote = Omit<Asset, 'name' | 'category' | 'color' | 'badge' | 'source'> & { source?: Asset['source'] };
 
 export interface MinimizedPanel {
   id: string;
@@ -106,7 +106,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       const last = previous.find(a => a.symbol === q.symbol);
       const points = last?.sparkline ?? [];
       const sparkline = last?.timestamp === q.timestamp ? points : [...points.slice(-19), q.price];
-      return {...q, ...info, source: 'IOL', sparkline};
+      return {...q, ...info, source: q.source ?? 'IOL', sparkline};
     }));
   }, [quotes.data]);
   const selectedAssetIndex = Math.max(0, assets.findIndex(a => a.symbol === symbol));
@@ -119,7 +119,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   );
   const candles = bars.data ?? [];
   const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol));
-  const historySource = candles.length ? 'IOL · MCP' : bars.error || bars.data ? 'Sin velas de IOL' : isLiveEnabled ? 'Consultando IOL…' : 'Pausado';
+  const historySource = process.env.NEXT_PUBLIC_BASE_PATH
+    ? (candles.length ? 'Data912 · Diario' : 'Histórico público diario de acciones argentinas')
+    : candles.length ? 'IOL · MCP' : bars.error || bars.data ? 'Sin velas de IOL' : isLiveEnabled ? 'Consultando IOL…' : 'Pausado';
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [activePortfolioTab, setActivePortfolioTab] = useState<PortfolioTab>(0);
   const [isAgentOpen, setIsAgentOpen] = useState<boolean>(false);
@@ -231,7 +233,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       const account = matchedAsset.currency === 'ARS' ? argentina.data : usa.data;
       const position = account?.positions.find(p => p.asset.symbol === matchedAsset.symbol);
       let reply = [matchedAsset.symbol, money(matchedAsset.price, matchedAsset.currency),
-        '· IOL T+1 · Variación diaria', fmt(matchedAsset.change24h) + '%',
+        matchedAsset.source + ' · Variación diaria', fmt(matchedAsset.change24h) + '%',
         account ? '· Tenencia ' + fmtQty(position?.quantity ?? 0) : '· Tenencia no disponible'].join(' ');
       if (/saldo|cartera|efectivo|mep/i.test(text)) {
         const ar = argentina.data;
@@ -302,7 +304,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
           tier: 'neon',
           selectedSymbol: selectedAsset.symbol,
           portfolioAuthorized,
-          frontendContext,
+          frontendContext: process.env.NEXT_PUBLIC_BASE_PATH ? undefined : frontendContext,
         },
         {
           onDelta: (delta) => {
@@ -354,7 +356,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
                       ...m,
                       content: m.content
                         ? `${m.content}\n\n[Error: ${detail}]`
-                        : `${detail}\n\nResumen local de IOL · ${reply}`,
+                        : `${detail}\n\nResumen local · ${reply}`,
                       isStreaming: false,
                       isError: true,
                     }
@@ -401,9 +403,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
   if (!selectedAsset) {
     return <main className="p-10 text-white space-y-4">
-      <h1 className="text-xl">Wiel · IOL</h1>
+      <h1 className="text-xl">Wield · Terminal</h1>
       {!quotes.error && <div aria-hidden="true" className="h-1 w-40 animate-pulse rounded bg-teal-300" />}
-      <p role="status">{quotes.error ?? (quotes.data && !quotes.pending ? 'Sin cotizaciones disponibles.' : 'Conectando con IOL…')}</p>
+      <p role="status">{quotes.error ?? (quotes.data && !quotes.pending ? 'Sin cotizaciones disponibles.' : process.env.NEXT_PUBLIC_BASE_PATH ? 'Cargando demo…' : 'Conectando con IOL…')}</p>
       {quotes.reconnect && <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">
         <button className="rounded bg-slate-700 p-3">Vincular IOL · Elegí Solo lectura</button>
       </form>}
@@ -430,6 +432,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return <TerminalContext.Provider value={value}>
+    {process.env.NEXT_PUBLIC_BASE_PATH && (
+      <div className="relative z-10 bg-slate-900 px-3 py-2 text-center text-xs text-slate-200">
+        Demo pública · {selectedAsset.source === 'Demo' ? 'Precio de ejemplo' : 'Datos de Data912'} · Cartera IOL y bot disponibles solo en local
+      </div>
+    )}
     {quotes.error && <div role="alert" className="bg-amber-950 text-amber-100 p-2 text-center text-sm">
       {quotes.error} Mostrando la última cotización recibida.
       <button className="ml-3 underline" onClick={quotes.refresh}>Reintentar</button>

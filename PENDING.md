@@ -1,5 +1,10 @@
 # PENDING
 
+## Despliegue de la terminal
+
+- [x] Habilitar Pages y configurar las rutas de Next.js y el origen permitido en Cloud Run.
+- [ ] Validar una conversación real de Gemini y voz desde Pages con micrófono y cuota autorizada.
+
 ## Seguimiento del bot
 
 - [x] Aprendizaje local por activo, estrategia y combinación, con desglose de prioridad.
