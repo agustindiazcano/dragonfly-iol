@@ -1,5 +1,8 @@
 # PENDING
 
+- [x] Consultar primero el MCP IOL del usuario para cotizaciones por voz y texto.
+- [ ] Verificar voz con OAuth de usuario en Cloud Run y continuidad del vínculo entre instancias.
+
 - [x] Retirar el banner de historial simulado de ambos temas de la terminal.
 
 - [x] Panel del agente a pantalla completa en altura, barra de voz compacta y transcripción dentro del chat.
