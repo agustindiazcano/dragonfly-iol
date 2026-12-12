@@ -8,6 +8,10 @@ Se separó el flujo diario de `run_backtest` y se integró [CUSTOM_DSL](backend/
 
 En FastAPI con PostgreSQL 16 local y cinco velas sintéticas, el cruce del día 2 abrió el día 3 a 105 y cerró el día 5 a 108. Con 50 puntos básicos de comisión total el retorno neto fue 2,3441 %. Se verificaron trailing, veto por evento, datos insuficientes y símbolo incompatible. El informe de WEIGHTED_SCORE con dos operaciones coincidió con el de `a4462da`. Queda integrar intradía, universo histórico, estrategias quant y tamaños al recibir los módulos correspondientes. Falta acordar el mercado de TOP_10_VOLUME y el registro local con Lucas.
 
+## Señales de backtest (tarea D)
+
+Se completó [signals.py](backend/app/backtest/signals.py) en `feat/backtest-signals`: se agregó la fachada `evaluate_signal(*, mode, symbol, closes_by_symbol, universe, as_of, in_position, bars_held, time_stop_bars)` sobre los adaptadores existentes, que devuelve `SignalDecision` (HOLD, OPEN_LONG o CLOSE, plazo de salida en barras, `usable`). Usa `quant/strategies.py` solo con cierres `<= as_of`. Se verificó a mano el cuartil superior, la semivida y el time-stop, la ausencia de lookahead y la falta de historial (detalle en [signals.md](backend/app/backtest/signals.md)). No está conectado a `runner.py`: queda para el integrador, junto con el universo histórico.
+
 ## Monitor local
 
 Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.

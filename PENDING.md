@@ -54,6 +54,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
 | 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
+| 17a | 🟡 | [Señales causales de backtest](backend/app/backtest/signals.md) `evaluate_signal` (QUANT_MOMENTUM y MEAN_REVERSION) entregadas como módulo en `feat/backtest-signals`. Falta que el integrador de `runner.py` las conecte, pase `universe` desde `universe.py` y persista `time_stop_bars` por posición. | 17 |
 
 **Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
 
