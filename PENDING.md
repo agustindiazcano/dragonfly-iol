@@ -23,6 +23,9 @@ Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/
 La tarea 6 está completada. Los adaptadores de respaldo quedan disponibles para el warm start.
 
 ## Fase 1 · Base y datos
+
+La tarea 9 ya cuenta con persistencia local del Top 10/20 y alta automática en seguimiento desde el CLI.
+
 _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
@@ -31,7 +34,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: carga local de velas diarias de 180 d?as y rangos intradiarios implementada en `backend/app/ingestion/warm_start.py`; falta integrar indicadores; persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC _(módulo puro `backend/app/quant/betas.py` implementado; falta integrar con warm-start/DB)_ | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking *(en curso: cálculo puro en `backend/app/quant/volume.py`; pendiente persistencia en `volume_rankings` y actualización real en `assets.is_tracked`)* | 7 |
 
@@ -43,13 +46,13 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(avance: módulo puro `backend/app/quant/regime.py` listo; falta integrar con pipeline de indicadores y API/MCP)_ | 7 |
-| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
-| 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
-| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
-| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
-| 15 | 🟢 | Evaluador de reglas DSL | 11 |
-| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL; resta exponer el régimen y la evaluación de costos en API/MCP)_ | 7 |
+| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas _(avance parcial: módulo puro `backend/app/quant/score.py` con 5 componentes normalizados en `[-1, 1]`, score ponderado y reglas simuladas LONG/cierre; falta integrar con `quant/macro.py`, API/MCP y backtest)_ | 7, 8, 10 |
+| 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión _(avance parcial: módulo puro `backend/app/quant/daytrading.py` implementado; falta integrar con score, backtest, `system_config` y MCP)_ | 11 |
+| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance parcial: módulo puro `backend/app/quant/macro.py` con matriz 10.C, filtro `\|correlation\| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `betas.py` y helper `macro_beta`; pendiente integrar con `quant/score.py`, pipeline de indicadores y API/MCP)_ | 8 |
+| 15 | 🟢 | Evaluador de reglas DSL _(avance: evaluador puro y determinístico en `backend/app/execution/dsl.py` con despacho explícito de operadores, cruces, trazabilidad por condición y soporte `IndicatorSnapshot`/OHLCV; falta integrar con `strategies`, backtester y FastMCP)_ | 11 |
+| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) _(avance parcial: módulo puro `backend/app/backtest/metrics.py` para `BacktestReport` — retorno neto, Sharpe con frecuencia explícita, max drawdown causal, win rate, profit factor y comisiones totales; faltan simulador completo y endpoint `POST /backtest/run`)_ | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
 ## Fase 3 · Doble MCP y UI
