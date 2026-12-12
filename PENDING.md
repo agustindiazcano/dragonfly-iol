@@ -11,6 +11,13 @@ Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
+## Integración local de la demo
+
+- [x] Las [nueve tareas del reparto](docs/reparto-demo.md) entraron en main en los PR #45 a #53.
+- [x] Verificar juntos #55 a #58 con FastAPI, FastMCP y PostgreSQL local sobre datos sintéticos.
+- [ ] Ensayar C5 con históricos de mercado y la consulta autorizada de cartera.
+- [ ] Confirmar con Lucas y Balta el consumo desde la terminal y la equivalencia de costos, estrategias y asignación por activo.
+
 ## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
 _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
@@ -19,7 +26,7 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
 | C3 | ✅ | Ejemplos JSON de los seis contratos en `backend/mocks/`, disponibles hasta el Sync Point 1 | B |
-| C4 | 🟡 | Sync Point 1 (parcial): [GET históricos de indicadores y rankings](backend/app/api/quant.md) implementados en router independiente. Coordinar registro con Lucas, conectar MCP y validar con datos reales | A + B |
+| C4 | 🟡 | Sync Point 1 (parcial): [GET históricos de indicadores y rankings](backend/app/api/quant.md) registrados en `app.local:app`. Comparar API y MCP con datos de mercado | A + B |
 | C5 | 🟢 | Sync Point 2 (fin día 2): flujo completo por MCP en `dry_run` (Top 10, betas y régimen, backtest, orden simulada) | A + B |
 | C6 | 🟢 | Día 3: demo con 2 o 3 escenarios reproducibles (tendencia, lateral bloqueado por comisiones, beta negativo ante FOMC) | A + B |
 
@@ -39,11 +46,11 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🟡 | OAuth2 de IOL v2 implementado. Falta validar en sandbox. | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | ✅ | Adaptadores de respaldo implementados para Yahoo Finance, Binance, FRED y calendario FOMC. | — |
-| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Snapshots 5m/15m en [`ingestion/intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md) (PR feat/intraday-snapshots); falta validar el upsert en PostgreSQL 16 real, cargar velas intradiarias y que el backtest lo invoque. | 3, 4, 6 |
+| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Snapshots 5m/15m en [`ingestion/intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md) validados con [carga sintética reproducible](backend/app/ingestion/intraday_demo.md) y PostgreSQL 16.16. Falta validar cobertura y calidad con históricos reales y completar el recorrido C5. | 3, 4, 6 |
 | 8 | ✅ | Betas móviles y R² contra tasas, S&P 500 y BTC integrados en los snapshots diarios de PostgreSQL. | 7 |
 | 9 | ✅ | Ranking histórico Top 10/20 y seguimiento persistidos por mercado en ingestion/rankings.py. El ranking en vivo corresponde al bot. | 7 |
 
-Ver [orden de integración y propuesta de contrato para la demo](docs/integracion-demo.md). Falta acordar con Lucas el registro local de los routers, las unidades de comisión y el tamaño de posición.
+Ver [orden de integración y propuesta de contrato para la demo](docs/integracion-demo.md). Los routers históricos se registran en `app.local:app`. Falta confirmar con Lucas y Balta el consumo desde la terminal, las comisiones y el tamaño de posición.
 
 🟡 **Avance parcial (tareas #7 y #12 siguen pendientes):** se implementó el módulo puro `backend/app/quant/activity.py` (RVOL diario e intradiario por franja horaria, ADR% en puntos porcentuales y evaluación del filtro RVOL/ADR% para daytrading).
 
@@ -57,11 +64,11 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
-| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Registro local en `app.local:app`. Confirmar consumo con Lucas y Balta. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
-| 17a | 🟡 | [Señales causales de backtest](backend/app/backtest/signals.md) `evaluate_signal` (QUANT_MOMENTUM y MEAN_REVERSION) entregadas como módulo en `feat/backtest-signals`. Falta que el integrador de `runner.py` las conecte, pase `universe` desde `universe.py` y persista `time_stop_bars` por posición. | 17 |
+| 17a | ✅ | [Señales causales](backend/app/backtest/signals.md) con universo por sesión, cuartil superior y plazo de reversión congelado al abrir. | 17 |
 
-**Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
+**Actualización de las tareas 16 y 17.** El [simulador diario](backend/app/backtest/README.md) ya integra el Top 10 histórico por mercado, Momentum, reversión a la media, volatilidad objetivo y Quarter-Kelly. Las corridas 5m y 15m con daytrading delegan en el motor de #55. Restan 1h, macro histórica, datos de mercado y terminal.
 
 ### Avance Agente 4 · Integración quant/analysis.py
 - Implementado `backend/app/quant/analysis.py` integrando `quant/regime.py`, `quant/macro.py` y `quant/score.py` sin duplicar fórmulas, con unidades explícitas (`bbw_unit`, `rates_beta_unit="decimal_per_bp"`, correlación firmada desde `r2`/`beta`), causalidad estricta (`as_of`, `prev_snapshot`), propagación de vetos por eventos `(0, 48h]` y modelos Pydantic v2 (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`) listos para API y MCP.
@@ -82,16 +89,29 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18i | 🟡 | Validar entrega al celular tras vinculación personal, ampliar el universo cuando haya catálogo MCP y reproducir las cinco estrategias en el motor de backtest conjunto | 18h |
 | 18f | ⚪ | Fuera del alcance actual por decisión de Lucas. Mantener el registro local y no enviar órdenes al broker | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
-| 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
+| 19 | ✅ | FastMCP propio con las tools determinísticas (stdio local en `app/mcp_server/server.py` + Streamable HTTP remoto en `/mcp` en `app/mcp_server/http_server.py`, listo para 1 comando en Claude/ChatGPT/Gemini/Antigravity) | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
 | 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+| 22c | ✅ | Landing `/mcp` en el frontend para conectar Wiel MCP en 1 clic desde Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop | 19 |
+| 22a | ✅ | Asistente financiero conversacional Gemini IA + Voz bidireccional (SSE `/api/ai/chat`, WebSocket Gemini Live `/api/ai/live`, 6 tools de solo lectura y UI de voz en `AgentDrawer`) | 2 |
+| 22b | 🟡 | Validar en vivo contra Vertex AI / Gemini Live con credenciales ADC autorizadas en GCP (`nasa-tango-horizon`) y confirmar cuotas de `gemini-4-live` / `google/gemini-4-neon` | 22a |
 
 ## Infra
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL 16, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
 | 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
+
+### Integración de Lucas
+
+- [x] Compatibilizar chat, voz y página MCP con monitor, simulación y rutas locales.
+- [ ] Ensayar texto y voz con un usuario autorizado y verificar las cuotas de Gemini (22b).
+
+### Backtest intradiario · tarea 16
+
+- [x] [Motor de 5m y 15m](backend/app/backtest/intraday.md) con ranking anterior, FIXED, score o DSL y cierre EOD.
+- [ ] Verificar en históricos de mercado el calendario y las ruedas acortadas. Conectar los modos quant y tamaños variables a intradía.
 
 ## Fase 4 · Opcional
 | # | Prioridad | Tarea | Depende de |
@@ -132,11 +152,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | B1 | ✅ | [`app/backtest/universe.py`](backend/app/backtest/universe.md): `resolve_universe(conn, *, market, session_date, window_days, top_n)` con `ranking_date < session_date`, faltantes informados y validación manual | 9 |
-| B2 | 🟡 | Probar `resolve_universe` contra PostgreSQL local con rankings reales y conectarlo desde el integrador (`feat/backtest-integracion`) | B1 |
+| B2 | 🟡 | Universo integrado al simulador diario y validado en PostgreSQL 16 con datos sintéticos. Falta contrastar los rankings con históricos de mercado. | B1 |
 
 
 ### Avance · Sesión intradiaria del backtest (feat/backtest-session)
 - **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
 - 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
-
-**Tarea 17 / 16 (avance Agente E):** `backend/app/backtest/sizing.py` ([guía](backend/app/backtest/sizing.md)) implementa FIXED, Volatility Targeting y Quarter-Kelly causales con `position_size(...)`. Falta que `feat/backtest-integracion` lo conecte a `runner.py`.

@@ -142,6 +142,14 @@ class BacktestConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     symbols: Annotated[list[Symbol], Field(min_length=1)] | Literal["TOP_10_VOLUME"]
+    market: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, to_upper=True, min_length=1, max_length=64,
+            pattern=r"^[^\x00]+$",
+        ),
+    ] | None = None
+    ranking_window_days: int = Field(default=30, ge=1, le=2147483647)
     timeframe: Timeframe
     start_date: date
     end_date: date
@@ -157,12 +165,17 @@ class BacktestConfig(BaseModel):
     commission_bps: NonNegative = Field(description="Comisión total de ida y vuelta, en puntos básicos.")
     slippage_bps: NonNegative = Field(description="Deslizamiento total de ida y vuelta, en puntos básicos.")
     sizing_method: SizingMethod = "FIXED"
+    target_vol: Positive = Field(default=0.01, description="Volatilidad objetivo decimal por barra")
+    volatility_window: int = Field(default=20, ge=2)
+    kelly_min_trades: int = Field(default=10, ge=2)
     custom_strategy: CustomStrategyDSL | None = None
 
     @model_validator(mode="after")
     def check_configuration(self) -> Self:
         if self.end_date < self.start_date:
             raise ValueError("end_date debe ser igual o posterior a start_date")
+        if self.symbols == "TOP_10_VOLUME" and self.market in (None, "ALL"):
+            raise ValueError("TOP_10_VOLUME requiere un mercado específico en market")
         if self.mode == "CUSTOM_DSL" and self.custom_strategy is None:
             raise ValueError("El modo CUSTOM_DSL requiere custom_strategy")
         return self

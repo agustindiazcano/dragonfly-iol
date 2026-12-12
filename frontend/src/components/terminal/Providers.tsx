@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { usePathname } from 'next/navigation';
 import { Maximize2, MessageSquareCode } from 'lucide-react';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
@@ -178,6 +179,16 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  if (pathname === '/mcp') {
+    return (
+      <>
+        <SequoiaWallpaper />
+        {children}
+      </>
+    );
+  }
+
   return (
     <TerminalProvider>
       <ShellFrame>{children}</ShellFrame>

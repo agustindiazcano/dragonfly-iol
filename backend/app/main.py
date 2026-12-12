@@ -17,18 +17,34 @@ from mcp.types import TextContent
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.ai.chat import router as ai_chat_router
+from app.ai.live import router as ai_live_router
 from app.config import get_settings
 from app.db import check_postgres_health
 from app.llm.vertex import get_llm_config_summary
+from app.mcp_server.http_server import mcp as wiel_mcp
 
 from .iol_auth import IOL_MCP_URL, LocalTokenStorage, authorize, iol_oauth
 
 settings = get_settings()
+wiel_mcp_app = wiel_mcp.streamable_http_app()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async with wiel_mcp.session_manager.run():
+        if not os.getenv("K_SERVICE") and (
+            monitor.running or monitor.positions or monitor.alerts.telegram or monitor.alerts.dots
+        ):
+            monitor.watch()
+        yield
+
 
 app = FastAPI(
     title="Wiel API",
     version="0.1.0",
-    description="Backend FastAPI de Wiel con PostgreSQL, Vertex AI (Gemini 4 Neon/Carbon/Hydrogen) e IOL MCP.",
+    description="Backend FastAPI de Wiel con PostgreSQL, Vertex AI (Gemini 4 Neon/Carbon/Hydrogen), FastMCP (/mcp) e IOL MCP.",
+    lifespan=lifespan,
 )
 app.add_middleware(
     TrustedHostMiddleware,
@@ -439,11 +455,13 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
     return m.snapshot()
 
 
+app.include_router(ai_chat_router)
+app.include_router(ai_live_router)
+
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
     app.include_router(local_iol)
 
-    @app.on_event("startup")
-    async def recover_watch():
-        if monitor.running or monitor.positions or monitor.alerts.telegram or monitor.alerts.dots:
-            monitor.watch()
+# Importar únicamente las rutas de MCP. Un montaje en "/" oculta los routers
+# históricos que app.local registra después de importar esta aplicación.
+app.router.routes.extend(wiel_mcp_app.routes)

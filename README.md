@@ -28,8 +28,11 @@ Desde la raíz, instalá el backend con Python 3.12 o posterior.
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1
+$env:ALLOWED_ORIGINS = "http://127.0.0.1:3000,http://localhost:3000"
+.\.venv\Scripts\python.exe -m uvicorn app.local:app --host 127.0.0.1
 ```
+
+La entrada local conserva la terminal y suma [indicadores, rankings y backtest](docs/integracion-demo.md) en [Swagger](http://127.0.0.1:8000/docs). Estas tres rutas requieren PostgreSQL con históricos para responder con datos. Podés usar la terminal de IOL sin cargarlos. El despliegue sigue usando `app.main:app`.
 
 Usá esta configuración en una máquina local de un único usuario. El SDK guarda los tokens en `backend/.iol/`, excluido de Git. El backend también acepta un token OAuth del MCP mediante la variable `IOL_MCP_ACCESS_TOKEN`.
 
@@ -54,6 +57,7 @@ La terminal local usa exclusivamente el MCP de IOL para los datos financieros. E
 - Los indicadores, alertas, consultas del chat y cálculos hipotéticos son locales. La terminal no genera órdenes, no mueve fondos y no cambia el permiso de la cuenta.
 
 El directorio de OAuth se puede indicar mediante `WIEL_AUTH_DIR` para reutilizar una autorización local entre worktrees del mismo usuario. Usar un único proceso de FastAPI por directorio.
+
 
 ## Bot multiactivo de Wiel
 
@@ -80,6 +84,34 @@ En **Alertas** se puede configurar caída diaria (2 % por defecto), silencio por
 
 - **Telegram.** Creá un bot dedicado con `/newbot` en [BotFather](https://t.me/BotFather). Pegá el token en el formulario local, generá el código y enviá el comando mostrado al bot en privado. Vinculá, guardá y probá el envío. Requiere un bot sin webhook activo. Los avisos envían símbolo y motivo a Telegram. El token y el identificador del chat se guardan en texto local en `backend/.iol/telegram.json`, excluido de Git. Usar solo en un equipo de confianza.
 - **ChatGPT Dots.** Guardá la opción y copiá la instrucción generada a tu dot. Configurá el acceso al equipo y la revisión programada desde ChatGPT, y habilitá notificaciones móviles. Esta integración exporta únicamente avisos a `backend/.iol/dot-alerts.json`. No hay una llamada saliente ni una tarea creada automáticamente. Al desactivar la opción se vacía el archivo. Detené también la tarea en ChatGPT si la creaste.
+
+## Conectar el MCP de Wiel en 1 comando (Claude, ChatGPT, Gemini, Antigravity)
+
+Wiel expone su propio servidor **FastMCP (Streamable HTTP)** en `/mcp` (en Cloud Run: `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`, o en local: `http://127.0.0.1:8000/mcp`).
+
+- **Claude Code:**
+  ```bash
+  claude mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Gemini CLI:**
+  ```bash
+  gemini mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Antigravity (`~/.gemini/config/mcp_config.json`):**
+  ```json
+  {
+    "mcpServers": {
+      "wiel": {
+        "url": "https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp"
+      }
+    }
+  }
+  ```
+- **Claude Desktop / ChatGPT (Custom Connector / MCP remoto):** pegar la URL `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`.
+
+Herramientas disponibles (determinísticas, solo lectura o simulación `dry_run=True`):
+`analyze_asset`, `get_macro_betas`, `get_top_volume`, `run_configurable_backtest`, `evaluate_strategy_dsl`, `simulate_deterministic_order`, `get_system_capabilities`.
+
 
 ## Tests
 No hay tests por el momento.

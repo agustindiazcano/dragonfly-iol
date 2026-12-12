@@ -69,14 +69,59 @@ Una condición falsa posterior no cierra la posición. Las salidas se producen
 por riesgo o fin del período. Rige el trailing de `custom_strategy` (1,5 %
 por defecto) en lugar del general. Stop loss y take profit son los generales.
 
+## Universo, señales y tamaño en 1d
+
+Para usar Momentum con el Top 10 de BCBA, reemplazá estos campos del primer
+ejemplo y elegí un período con al menos 62 sesiones completas.
+
+```json
+{
+  "symbols": "TOP_10_VOLUME",
+  "market": "BCBA",
+  "ranking_window_days": 30,
+  "mode": "QUANT_MOMENTUM",
+  "sizing_method": "VOLATILITY_TARGETING",
+  "target_vol": 0.01,
+  "volatility_window": 20
+}
+```
+
+- El alias requiere un mercado explícito. Se toma el último ranking completo
+  anterior a cada sesión en UTC para ese mercado y ventana. Si el más reciente
+  tiene menos de diez activos o falta, la corrida devuelve 404. No se limita su
+  antigüedad. Cuando un símbolo deja el Top 10 se cancela su entrada pendiente
+  o se liquida su posición en la apertura. El reemplazo hereda su cupo de
+  capital y evalúa su primera señal al cierre. Se requieren velas y snapshots
+  diarios para los símbolos seleccionados, incluida la apertura de salida.
+- `QUANT_MOMENTUM` compara 60 retornos dentro del período y elige el cuartil
+  superior. Cada entrada tiene como máximo su peso objetivo sobre el patrimonio
+  al cierre anterior y su parte igual de la caja disponible tras las salidas.
+  No se rebalancean posiciones retenidas. También se puede pasar una lista
+  explícita de hasta 20 símbolos para definir el universo.
+- `MEAN_REVERSION` usa 60 cierres, el Z y Hurst. Congela el plazo de salida
+  al abrir. Cuando vuelve a la media o vence ese plazo, liquida en la apertura
+  siguiente. Ambos modos vetan entradas ante `HIGH_RISK_EVENT` en la señal.
+- En cualquier modo diario, `FIXED` usa todo el presupuesto de entrada.
+  `VOLATILITY_TARGETING` usa la volatilidad de los últimos
+  `volatility_window` retornos cerrados (20 por defecto) y `target_vol` en
+  fracción diaria (0,01 equivale al 1 %). Sin datos suficientes o con
+  volatilidad nula, la cantidad es cero.
+- `QUARTER_KELLY` estima probabilidades y relación ganancia/pérdida con
+  retornos porcentuales netos de señales cerradas para ese símbolo y estrategia.
+  Requiere `kelly_min_trades` (10 por defecto), ganancias, pérdidas y ventaja
+  positiva. Cuando el tamaño es cero sigue una posición de referencia de una
+  unidad con los mismos costos y salidas para reunir historial. Esas referencias
+  no alteran caja, comisiones, curva ni operaciones reportadas. No se usan
+  señales posteriores ni resultados de otro backtest.
+
 ## Alcance y supuestos
 
 - Entre 1 y 20 símbolos distintos, en la misma moneda sin conversión, hasta
   3661 días cerrados. Deben compartir las mismas fechas UTC. Se toman solo las
   sesiones almacenadas, sin completar feriados ni detectar huecos comunes.
-- El capital inicial se divide por igual. Cada símbolo reinvierte el saldo
+- Salvo Momentum, el capital inicial se divide por igual. Cada símbolo reinvierte el saldo
   disponible en una única posición larga fraccionaria, incluidos los costos
-  de entrada. No hay transferencias entre símbolos ni apalancamiento.
+  de entrada. No hay apalancamiento.
 - La señal de cierre se ejecuta en la apertura de la próxima vela disponible.
   El score usa únicamente snapshots del período. El primer día no tiene
   snapshot previo. WEIGHTED_SCORE solo abre en régimen TRENDING. El componente
@@ -93,6 +138,7 @@ por defecto) en lugar del general. Stop loss y take profit son los generales.
   anualizado a 252 sesiones. Las métricas no definidas se devuelven como null.
 
 Un 404 indica historial insuficiente o incompatible. Un 422 indica parámetros
-o datos inválidos, incluidos intradía, daytrading (activo por defecto en el
-contrato), TOP_10_VOLUME, otros modos y tamaños. Un 503 indica un problema
+o datos inválidos. La simulación diaria requiere desactivar daytrading.
+Las corridas de 5m o 15m con daytrading usan el motor intradiario de #55 y
+sus propias restricciones. 1h sigue pendiente. Un 503 indica un problema
 de acceso a PostgreSQL.
