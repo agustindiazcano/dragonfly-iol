@@ -1,6 +1,6 @@
-export type AuthUser = { id: string; email: string };
+export type AuthUser = { id: string; email: string; verified?: boolean };
 export type Session = { token: string; user: AuthUser };
-export type StateKey = 'bot' | 'strategy' | 'preferences';
+export type StateKey = 'bot' | 'strategy' | 'preferences' | 'monitor' | 'chats';
 export type CloudState = Partial<Record<StateKey, { value: Record<string, unknown>; updatedAt: string }>>;
 
 const STORAGE_KEY = 'wiel.auth.v1';
@@ -61,6 +61,21 @@ export const authenticate = (mode: 'login' | 'register', email: string, password
 
 export const fetchMe = (token: string) =>
   api<{ user: AuthUser; token?: string }>('/api/auth/me', { token });
+
+export const sendVerification = (token: string) =>
+  api<void>('/api/auth/send-verification', { method: 'POST', token });
+
+export const verifyEmail = (token: string) =>
+  api<void>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ token }) });
+
+export const forgotPassword = (email: string) =>
+  api<void>('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) });
+
+export const resetPassword = (token: string, password: string) =>
+  api<void>('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) });
+
+export const deleteState = (token: string, key: StateKey) =>
+  api<void>(`/api/user/state/${key}`, { method: 'DELETE', token });
 
 export const fetchState = (token: string) => api<CloudState>('/api/user/state', { token });
 

@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Sincronización y recuperación de cuenta
+
+El chat y la voz de Gemini siguen sin exigir sesión. Con la cuenta ahora se sincronizan también el historial de chats (el mismo ya filtrado, sin datos privados; local por usuario en el navegador) y el monitor local del bot (reglas, alertas, caja, eventos y avisos). El monitor se restaura al iniciar sesión solo si el local está vacío, sin apalancamiento ni opciones y solo con posiciones al contado; si ya tiene actividad, prevalece lo local. Verificación de email y recuperación de contraseña usan tokens de un solo uso (hash en `auth_tokens`, 3 días y 1 hora) enviados por SMTP (`backend/app/mailer.py`). Cambiar la contraseña invalida todas las sesiones. Sin SMTP configurado esos envíos responden 503. Para activarlo: variable de repositorio `SMTP_USER` (y opcional `SMTP_FROM`) y secreto `wiel-smtp-password` en Secret Manager (contraseña de aplicación de Gmail), y volver a desplegar. El login de Wiel es independiente de IOL, que se conecta aparte desde la terminal local.
+
 ## Cuentas de usuario
 
 La terminal exige iniciar sesión con email y contraseña (mínimo 10 caracteres); `/mcp` sigue público. El backend (`backend/app/auth.py`) guarda usuarios con scrypt en Cloud SQL, emite JWT HS256 de 30 días con secreto `wiel-jwt-secret` en Secret Manager y limita a 10 intentos por 15 minutos por IP y email. La sesión queda en localStorage, se valida y renueva al abrir y se cierra solo ante un 401. Por usuario se guardan en `user_state` (`bot`, `strategy`, `preferences`) los libros del simulador, la estrategia y ajustes por activo y el modo; se cargan al entrar y se guardan con 1,5 s de espera. Las tablas se crean al primer uso. El monitor local del bot (`.iol/`), el chat y los permisos de IOL no se sincronizan con la cuenta.

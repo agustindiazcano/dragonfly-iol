@@ -8,6 +8,7 @@ import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/
 import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
 import { useAuth } from '@/context/AuthContext';
+import { sendVerification } from '@/lib/auth';
 import { WieldLogo } from '@/components/terminal/WieldLogo';
 import { useTerminal } from '@/context/TerminalContext';
 import { assetPath, fmt } from '@/lib/format';
@@ -27,12 +28,25 @@ export function Header() {
     toggleEvangelionMode,
     cloud,
   } = useTerminal();
-  const { user, signOut } = useAuth();
+  const { user, token, signOut, notice, dismissNotice } = useAuth();
+  const [verifyMsg, setVerifyMsg] = React.useState('');
+  const resend = () => {
+    if (!token) return;
+    setVerifyMsg('Enviando…');
+    sendVerification(token)
+      .then(() => setVerifyMsg('Email enviado. Revisá tu bandeja.'))
+      .catch((e) => setVerifyMsg(e instanceof Error ? e.message : 'No se pudo enviar.'));
+  };
   const account = (
     <span className="inline-flex items-center gap-2 text-[12px] text-slate-300">
       <span title={cloud.error || 'Datos guardados en tu cuenta'} className={cloud.error ? 'text-amber-300' : ''}>
         {user?.email}{cloud.error ? ' ⚠' : ''}
       </span>
+      {user && !user.verified && (
+        <button type="button" onClick={resend} title="Tu email todavía no está verificado"
+          className="text-amber-300 underline cursor-pointer">{verifyMsg || 'Verificar email'}</button>
+      )}
+      {notice && <button type="button" onClick={dismissNotice} className="text-[#9cf0d8]">{notice} ✕</button>}
       <button type="button" onClick={signOut} className="underline hover:text-white cursor-pointer">Salir</button>
     </span>
   );

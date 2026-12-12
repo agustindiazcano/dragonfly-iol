@@ -14,9 +14,10 @@
 
 ## Cuentas de usuario
 - [x] Registro, login, sesión persistente y estado del simulador y la estrategia guardado por usuario en Cloud SQL.
-- [ ] Exigir sesión también en los endpoints de chat y voz de Gemini (hoy solo se protege la terminal) y asociar las sesiones al usuario.
-- [ ] Sincronizar con la cuenta el monitor local del bot (`.iol/simulation.json`) y el historial de chats.
-- [ ] Recuperación de contraseña y verificación de email. Hoy un registro con email ajeno no se valida.
+- [x] Monitor local del bot e historial de chats sincronizados con la cuenta. Chat y voz de Gemini siguen abiertos por decisión del equipo.
+- [x] Verificación de email y recuperación de contraseña implementadas.
+- [ ] 🔴 Configurar el SMTP (variable `SMTP_USER` y secreto `wiel-smtp-password`) y probar el envío real. Hasta entonces esos emails devuelven 503.
+- [ ] Probar en el sitio el cambio entre cuentas, la restauración del monitor y el historial en otro equipo.
 
 ## Chat y simulación
 - [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.

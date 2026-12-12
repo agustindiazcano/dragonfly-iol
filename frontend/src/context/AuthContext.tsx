@@ -1,8 +1,8 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ApiError, authenticate, fetchMe, loadSession, saveSession, type AuthUser, type Session,
+  ApiError, authenticate, fetchMe, loadSession, saveSession, verifyEmail, type AuthUser, type Session,
 } from '@/lib/auth';
 
 type Status = 'loading' | 'anon' | 'authed';
@@ -11,15 +11,37 @@ interface AuthValue {
   status: Status;
   user: AuthUser | null;
   token: string | null;
+  notice: string;
+  dismissNotice: () => void;
+  resetToken: string | null;
+  finishReset: (message: string) => void;
   signIn: (mode: 'login' | 'register', email: string, password: string) => Promise<void>;
   signOut: () => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+// Los enlaces de los emails traen ?verify=TOKEN o ?reset=TOKEN.
+function takeLinkParams(): { verify: string | null; reset: string | null } {
+  const params = new URLSearchParams(window.location.search);
+  const out = { verify: params.get('verify'), reset: params.get('reset') };
+  if (out.verify || out.reset) {
+    params.delete('verify');
+    params.delete('reset');
+    const query = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
+  }
+  return out;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<Status>('loading');
+  const [notice, setNotice] = useState('');
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const sessionRef = useRef<Session | null>(null);
+  sessionRef.current = session;
 
   const update = useCallback((next: Session | null) => {
     saveSession(next);
@@ -27,18 +49,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setStatus(next ? 'authed' : 'anon');
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    const current = sessionRef.current;
+    if (!current) return;
+    const me = await fetchMe(current.token);
+    update({ token: me.token ?? current.token, user: me.user });
+  }, [update]);
+
   // Al abrir la app: si hay una sesión guardada se valida y se renueva en silencio.
   useEffect(() => {
+    const link = takeLinkParams();
+    if (link.reset) setResetToken(link.reset);
     const saved = loadSession();
-    if (!saved) { setStatus('anon'); return; }
-    setSession(saved);
-    setStatus('authed');
-    fetchMe(saved.token)
-      .then((me) => update({ token: me.token ?? saved.token, user: me.user }))
-      .catch((error) => {
-        // Solo un rechazo explícito cierra la sesión; sin red se mantiene.
-        if (error instanceof ApiError && error.status === 401) update(null);
-      });
+    if (!saved) {
+      setStatus('anon');
+    } else {
+      setSession(saved);
+      setStatus('authed');
+      fetchMe(saved.token)
+        .then((me) => update({ token: me.token ?? saved.token, user: me.user }))
+        .catch((error) => {
+          // Solo un rechazo explícito cierra la sesión; sin red se mantiene.
+          if (error instanceof ApiError && error.status === 401) update(null);
+        });
+    }
+    if (link.verify) {
+      verifyEmail(link.verify)
+        .then(() => {
+          setNotice('Email verificado. ¡Gracias!');
+          const current = sessionRef.current;
+          if (current) return fetchMe(current.token).then((me) => update({ token: me.token ?? current.token, user: me.user }));
+        })
+        .catch((error) => setNotice(error instanceof ApiError ? error.message : 'No se pudo verificar el email.'));
+    }
   }, [update]);
 
   // Si otra pestaña cierra sesión o inicia con otra cuenta, esta se alinea.
@@ -58,10 +101,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [update]);
 
   const signOut = useCallback(() => update(null), [update]);
+  const dismissNotice = useCallback(() => setNotice(''), []);
+  const finishReset = useCallback((message: string) => { setResetToken(null); setNotice(message); }, []);
 
   const value = useMemo<AuthValue>(() => ({
-    status, user: session?.user ?? null, token: session?.token ?? null, signIn, signOut,
-  }), [status, session, signIn, signOut]);
+    status, user: session?.user ?? null, token: session?.token ?? null, notice, dismissNotice,
+    resetToken, finishReset, signIn, signOut, refreshUser,
+  }), [status, session, notice, dismissNotice, resetToken, finishReset, signIn, signOut, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

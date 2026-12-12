@@ -2,7 +2,7 @@ import asyncio
 import json
 import os
 from time import monotonic
-from typing import Literal, get_args
+from typing import Any, Literal, get_args
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from collections.abc import AsyncIterator
@@ -379,7 +379,7 @@ async def monitor_view(response: Response) -> dict:
 
 
 class Command(BaseModel):
-    action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test","buy_option"]
+    action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test","buy_option","restore"]
     lots: int = Field(default=1, ge=1, le=10000, strict=True)
     confirmed: bool = Field(default=False, strict=True)
     rules: Rules | None = None
@@ -389,6 +389,7 @@ class Command(BaseModel):
     side: Literal["COMPRA","VENTA"] | None = None
     token: SecretStr | None = None
     code: str = Field(default="",max_length=32)
+    state: dict[str, Any] | None = None
 
 
 @local_iol.post("/monitor")
@@ -406,6 +407,15 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
             raise HTTPException(409, str(exc)) from exc
         m.save()
         return {**m.snapshot(), "closed": closed}
+    if cmd.action == "restore":
+        if cmd.state is None:
+            raise HTTPException(400, "Falta el estado a restaurar.")
+        try:
+            restored = m.restore(cmd.state)
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        m.save()
+        return {**m.snapshot(), "restored": restored}
     if cmd.action == "pause":
         m.running=False
         m.proposals.clear()

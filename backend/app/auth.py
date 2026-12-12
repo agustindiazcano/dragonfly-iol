@@ -9,6 +9,7 @@ import os
 import re
 import secrets
 import time
+from datetime import timedelta
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -16,6 +17,7 @@ import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from app import mailer
 from app.config import get_settings
 from app.db import get_connection
 
@@ -27,6 +29,9 @@ SCHEMA = Path(__file__).with_name("users.sql")  # dentro de app/: el Dockerfile 
 MAX_STATE_BYTES = 256 * 1024
 ISSUER = "wiel"
 RENEW_AFTER_SECONDS = 24 * 3600
+VERIFY_TTL = timedelta(days=3)
+RESET_TTL = timedelta(hours=1)
+RESEND_COOLDOWN = timedelta(seconds=60)
 
 _dev_secret = secrets.token_urlsafe(48)
 _attempts: dict[str, list[float]] = {}
@@ -71,10 +76,10 @@ def _verify(password: str, stored: str) -> bool:
 _DUMMY_HASH = _hash("dummy-password-for-timing")
 
 
-def _token(user_id: str, email: str) -> str:
+def _token(user_id: str, email: str, version: int = 0) -> str:
     now = int(time.time())
     ttl = get_settings().jwt_ttl_days * 86400
-    payload = {"sub": user_id, "email": email, "iss": ISSUER, "iat": now, "exp": now + ttl}
+    payload = {"sub": user_id, "email": email, "v": version, "iss": ISSUER, "iat": now, "exp": now + ttl}
     return jwt.encode(payload, _secret(), algorithm="HS256")
 
 
@@ -86,6 +91,7 @@ class Credentials(BaseModel):
 class AuthUser(BaseModel):
     id: str
     email: str
+    verified: bool = False
     iat: int = Field(default=0, exclude=True)
 
 
@@ -146,6 +152,10 @@ def register(body: Credentials, request: Request) -> AuthResponse:
     if not row:
         raise HTTPException(409, "Ya existe una cuenta con ese email.")
     uid = str(row[0])
+    try:
+        _send_verification(uid, email)
+    except Exception as exc:  # El registro no depende de que el email salga
+        log.info("No se envió la verificación inicial: %s", exc)
     return AuthResponse(token=_token(uid, email), user=AuthUser(id=uid, email=email))
 
 
@@ -157,7 +167,7 @@ def login(body: Credentials, request: Request) -> AuthResponse:
         ensure_schema()
         with get_connection() as conn:
             row = conn.execute(
-                "SELECT id, password_hash FROM users WHERE email = %s", (email,)
+                "SELECT id, password_hash, token_version, email_verified_at FROM users WHERE email = %s", (email,)
             ).fetchone()
             ok = _verify(body.password, row[1] if row else _DUMMY_HASH)
             if not row or not ok:
@@ -169,7 +179,10 @@ def login(body: Credentials, request: Request) -> AuthResponse:
         raise _db_error(exc) from exc
     uid = str(row[0])
     _attempts.pop(_attempt_key(request, email), None)
-    return AuthResponse(token=_token(uid, email), user=AuthUser(id=uid, email=email))
+    return AuthResponse(
+        token=_token(uid, email, row[2]),
+        user=AuthUser(id=uid, email=email, verified=row[3] is not None),
+    )
 
 
 def current_user(authorization: Annotated[str | None, Header()] = None) -> AuthUser:
@@ -180,9 +193,20 @@ def current_user(authorization: Annotated[str | None, Header()] = None) -> AuthU
             authorization[7:].strip(), _secret(), algorithms=["HS256"], issuer=ISSUER,
             options={"require": ["exp", "sub", "iat"]},
         )
+        uid = str(claims["sub"])
     except jwt.PyJWTError as exc:
         raise HTTPException(401, "La sesión venció. Iniciá sesión de nuevo.") from exc
-    return AuthUser(id=str(claims["sub"]), email=str(claims.get("email", "")), iat=int(claims["iat"]))
+    try:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT email, token_version, email_verified_at FROM users WHERE id = %s", (uid,)
+            ).fetchone()
+    except Exception as exc:
+        raise _db_error(exc) from exc
+    # Una cuenta borrada o una contraseña cambiada invalidan los tokens anteriores.
+    if not row or row[1] != int(claims.get("v", 0)):
+        raise HTTPException(401, "La sesión venció. Iniciá sesión de nuevo.")
+    return AuthUser(id=uid, email=row[0], verified=row[2] is not None, iat=int(claims["iat"]))
 
 
 CurrentUser = Annotated[AuthUser, Depends(current_user)]
@@ -191,17 +215,168 @@ CurrentUser = Annotated[AuthUser, Depends(current_user)]
 @router.get("/auth/me")
 def me(user: CurrentUser) -> dict[str, Any]:
     """Valida la sesión y renueva el token si tiene más de un día."""
-    try:
-        with get_connection() as conn:
-            exists = conn.execute("SELECT 1 FROM users WHERE id = %s", (user.id,)).fetchone()
-    except Exception as exc:
-        raise _db_error(exc) from exc
-    if not exists:
-        raise HTTPException(401, "La cuenta ya no existe.")
     out: dict[str, Any] = {"user": user.model_dump()}
     if time.time() - user.iat > RENEW_AFTER_SECONDS:
-        out["token"] = _token(user.id, user.email)
+        try:
+            with get_connection() as conn:
+                version = conn.execute(
+                    "SELECT token_version FROM users WHERE id = %s", (user.id,)
+                ).fetchone()
+        except Exception as exc:
+            raise _db_error(exc) from exc
+        out["token"] = _token(user.id, user.email, version[0] if version else 0)
     return out
+
+
+# --- Verificación de email y recuperación de contraseña ---------------------
+
+def _digest(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _new_token(conn: Any, user_id: str, purpose: str, ttl: timedelta) -> str:
+    raw = secrets.token_urlsafe(32)
+    conn.execute(
+        "UPDATE auth_tokens SET used_at = now() WHERE user_id = %s AND purpose = %s AND used_at IS NULL",
+        (user_id, purpose),
+    )
+    conn.execute(
+        "INSERT INTO auth_tokens (token_hash, user_id, purpose, expires_at) VALUES (%s, %s, %s, now() + %s)",
+        (_digest(raw), user_id, purpose, ttl),
+    )
+    return raw
+
+
+def _consume(conn: Any, raw: str, purpose: str) -> str | None:
+    row = conn.execute(
+        "UPDATE auth_tokens SET used_at = now() WHERE token_hash = %s AND purpose = %s "
+        "AND used_at IS NULL AND expires_at > now() RETURNING user_id",
+        (_digest(raw), purpose),
+    ).fetchone()
+    return str(row[0]) if row else None
+
+
+def _recently_sent(conn: Any, user_id: str, purpose: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM auth_tokens WHERE user_id = %s AND purpose = %s AND created_at > now() - %s",
+        (user_id, purpose, RESEND_COOLDOWN),
+    ).fetchone()
+    return row is not None
+
+
+def _link(param: str, raw: str) -> str:
+    base = get_settings().public_app_url
+    return f"{base}{'&' if '?' in base else '?'}{param}={raw}"
+
+
+def _send_verification(user_id: str, email: str) -> None:
+    if not mailer.is_configured():
+        raise mailer.MailNotConfigured("SMTP no configurado")
+    with get_connection() as conn:
+        raw = _new_token(conn, user_id, "verify", VERIFY_TTL)
+    mailer.send(
+        email, "Verificá tu email en Wiel",
+        "Hola,\n\nConfirmá tu email para terminar de activar tu cuenta de Wiel:\n\n"
+        f"{_link('verify', raw)}\n\nEl enlace vale 3 días. Si no creaste la cuenta, ignorá este mensaje.\n",
+    )
+
+
+@router.post("/auth/send-verification", status_code=204)
+def send_verification(user: CurrentUser) -> None:
+    if user.verified:
+        return
+    try:
+        with get_connection() as conn:
+            if _recently_sent(conn, user.id, "verify"):
+                raise HTTPException(429, "Ya te enviamos un email hace instantes. Esperá un minuto.")
+        _send_verification(user.id, user.email)
+    except HTTPException:
+        raise
+    except mailer.MailNotConfigured as exc:
+        raise HTTPException(503, "El envío de emails todavía no está configurado.") from exc
+    except Exception as exc:
+        log.warning("Fallo al enviar la verificación: %s", exc)
+        raise HTTPException(502, "No se pudo enviar el email. Probá de nuevo más tarde.") from exc
+
+
+class TokenBody(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+@router.post("/auth/verify", status_code=204)
+def verify_email(body: TokenBody) -> None:
+    try:
+        ensure_schema()
+        with get_connection() as conn:
+            uid = _consume(conn, body.token, "verify")
+            if not uid:
+                raise HTTPException(400, "El enlace no es válido o venció. Pedí uno nuevo.")
+            conn.execute(
+                "UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = %s",
+                (uid,),
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _db_error(exc) from exc
+
+
+class ForgotBody(BaseModel):
+    email: str = Field(max_length=320)
+
+
+@router.post("/auth/forgot", status_code=204)
+def forgot_password(body: ForgotBody, request: Request) -> None:
+    """Siempre responde igual para no revelar qué emails tienen cuenta."""
+    email = _clean_email(body.email)
+    _throttle(request, email)
+    if not mailer.is_configured():
+        raise HTTPException(503, "El envío de emails todavía no está configurado.")
+    try:
+        ensure_schema()
+        with get_connection() as conn:
+            row = conn.execute("SELECT id FROM users WHERE email = %s", (email,)).fetchone()
+            if not row or _recently_sent(conn, str(row[0]), "reset"):
+                return
+            raw = _new_token(conn, str(row[0]), "reset", RESET_TTL)
+        mailer.send(
+            email, "Recuperá tu contraseña de Wiel",
+            "Hola,\n\nPediste cambiar tu contraseña de Wiel. Usá este enlace:\n\n"
+            f"{_link('reset', raw)}\n\nVale 1 hora y se puede usar una sola vez. "
+            "Si no lo pediste, ignorá este mensaje: tu contraseña no cambia.\n",
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("Fallo en la recuperación de contraseña: %s", exc)
+
+
+class ResetBody(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/auth/reset", status_code=204)
+def reset_password(body: ResetBody, request: Request) -> None:
+    if len(body.password) < 10:
+        raise HTTPException(400, "La contraseña debe tener al menos 10 caracteres.")
+    _throttle(request, "reset")
+    try:
+        ensure_schema()
+        with get_connection() as conn:
+            uid = _consume(conn, body.token, "reset")
+            if not uid:
+                raise HTTPException(400, "El enlace no es válido o venció. Pedí uno nuevo.")
+            # Cambiar la contraseña cierra todas las sesiones abiertas y prueba que el email es del usuario.
+            conn.execute(
+                "UPDATE users SET password_hash = %s, token_version = token_version + 1, "
+                "email_verified_at = COALESCE(email_verified_at, now()) WHERE id = %s",
+                (_hash(body.password), uid),
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise _db_error(exc) from exc
 
 
 class DeleteAccount(BaseModel):
@@ -223,7 +398,7 @@ def delete_account(body: DeleteAccount, user: CurrentUser) -> None:
         raise _db_error(exc) from exc
 
 
-StateKey = Literal["bot", "strategy", "preferences"]
+StateKey = Literal["bot", "strategy", "preferences", "monitor", "chats"]
 
 
 class StateBody(BaseModel):
