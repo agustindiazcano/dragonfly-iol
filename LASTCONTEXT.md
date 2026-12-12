@@ -97,6 +97,10 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 
 Se revisaron los pendientes de datos contra el código de ingestión. El [plan de integración de la demo](docs/integracion-demo.md) separa las lecturas históricas del bot en vivo y propone el contrato del backtest diario. Falta confirmarlo con Lucas antes de registrar rutas y conectar la terminal.
 
+## Motor intradiario
+
+Se integraron las sesiones con el ranking histórico, señales, costos, stops y métricas en [run_intraday](backend/app/backtest/intraday.md). En PostgreSQL 16 local, los dos intervalos cerraron a las 19:45 UTC sobre SYN_INTRADAY y los costos altos bloquearon las entradas. La integración del simulador diario incorpora el despacho común. Queda verificar datos de mercado y calendarios especiales.
+
 ## Decisiones
 - No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio en `macro.py` para convertir explícitamente desde `decimal_per_bp` de `betas.py` a `per_pct_point` de la matriz 10.C.
 - Riesgo y simulación (`backend/app/execution/risk.py`): `CollisionPolicy.CONSERVATIVE` prioriza stops adversos sobre `TAKE_PROFIT` en colisiones intra-vela y ejecuta gaps al precio `bar.open`; no se creó `backend/app/execution/__init__.py`.

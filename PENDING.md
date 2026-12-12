@@ -93,6 +93,11 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL 16, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
 | 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
 
+### Backtest intradiario · tarea 16
+
+- [x] [Motor de 5m y 15m](backend/app/backtest/intraday.md) con ranking anterior, FIXED, score o DSL y cierre EOD.
+- [ ] Verificar en históricos de mercado el calendario y las ruedas acortadas. Conectar los modos quant y tamaños variables a intradía.
+
 ## Fase 4 · Opcional
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
