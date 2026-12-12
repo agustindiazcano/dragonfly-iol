@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Altura del chat
+
+El panel usa la altura dinámica de la ventana y todo el ancho en celulares. La voz ocupa una fila y la transcripción aparece en la conversación. Los accesos rápidos se desplazan horizontalmente y se ocultan hasta 480 px de altura. Compilación verificada y mediciones en Chrome con datos de prueba en cinco tamaños, de 320 × 568 a 1440 × 900. Queda comprobar el micrófono con una sesión de voz real.
+
 ## Conexión de IOL por usuario desde el front
 
 «Conectar IOL» (header) pide a `POST /api/iol/connect/start` la URL de autenticación de IOL y redirige ahí (OAuth con PKCE; Wiel se registra una vez como cliente en IOL). `GET /api/iol/callback` canjea el código, valida el `state` contra el usuario que inició el flujo y guarda los tokens cifrados con Fernet (`wiel-iol-token-key` en Secret Manager) en `iol_connections`. Los tokens se renuevan solos. Con la cuenta conectada, el sitio público lee cartera, actividad y stops de `/api/iol/me/*` con la sesión del usuario, y el chat responde saldo, cartera y «no tenés operaciones abiertas». Al volver de IOL el agente verifica la conexión (`/api/iol/me/check`) y lista permiso y herramientas habilitadas. `POST /api/ai/bind` asocia cada sesión de chat y de voz con el usuario, así las herramientas del agente (`get_portfolio_composition`, `get_iol_connection`) usan su cuenta. Se reescribió la regla 6 del prompt, que prohibía hasta hablar de operar. Los botones flotantes del agente quedan fijos abajo a la derecha por encima de todo (`.border-beam-wrap` pisaba el `fixed`).

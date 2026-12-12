@@ -187,7 +187,7 @@ export function AgentDrawer() {
   return (
     <aside
       aria-label="Agente Wiel"
-      className="fixed! right-4 bottom-4 w-[min(400px,calc(100vw_-_2rem))] h-[min(680px,calc(100vh_-_2rem))] macos-glass bg-[#0b1020]/[0.97]! border-[#b8a0ff]/35 p-[15px] flex flex-col z-[100] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)]"
+      className="fixed! right-0 sm:right-4 top-0 w-full sm:w-[400px] h-dvh rounded-none! overflow-hidden macos-glass bg-[#0b1020]/[0.97]! border-[#b8a0ff]/35 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-[max(10px,env(safe-area-inset-bottom))] flex flex-col z-[100] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)]"
     >
       <div className="flex items-center gap-2">
         <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
@@ -223,7 +223,7 @@ export function AgentDrawer() {
           className="macos-btn inline-flex items-center gap-1 px-2 py-1.5 text-[12px] cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          Nuevo chat
+          Nuevo<span className="hidden min-[370px]:inline">chat</span>
         </button>
         <button
           type="button"
@@ -287,10 +287,10 @@ export function AgentDrawer() {
         </section>
       ) : (
       <>
-      <div className="flex items-center justify-between gap-2 mt-2 mb-2.5">
+      <div className="flex items-center justify-between gap-2 my-1.5">
         <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · IOL solo lectura</span>
         {!process.env.NEXT_PUBLIC_BASE_PATH && <label
-          className="inline-flex items-center gap-1.5 text-[11.5px] text-[#afbdd1] cursor-pointer select-none"
+          className="shrink-0 inline-flex items-center gap-1.5 text-[11.5px] text-[#afbdd1] cursor-pointer select-none"
           title="Autoriza explícitamente consultas de solo lectura a tu cartera IOL en esta sesión local"
         >
           <input
@@ -304,7 +304,7 @@ export function AgentDrawer() {
         </label>}
       </div>
 
-      <div className="mb-2.5">
+      <div className="mb-2 shrink-0">
         <VoiceControls
           startDisabled={isChatStreaming}
           state={voice.state}
@@ -314,8 +314,6 @@ export function AgentDrawer() {
           outputLevel={voice.outputLevel}
           selectedVoice={selectedVoice}
           availableVoices={availableVoices}
-          liveInputTranscript={voice.liveInputTranscript}
-          liveOutputTranscript={voice.liveOutputTranscript}
           error={voice.error}
           onStart={() => {
             void voice.startVoice();
@@ -327,7 +325,7 @@ export function AgentDrawer() {
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+      <div aria-label="Mensajes del agente" role="log" className="min-h-0 flex-1 overflow-y-auto overscroll-contain space-y-2.5 pr-1">
         {(showGuide || chatMessages.length <= 1) && <AgentGuide onClose={showGuide ? () => setShowGuide(false) : undefined} />}
         {chatMessages.map((msg) => (
           <ChatMessageBubble
@@ -340,6 +338,12 @@ export function AgentDrawer() {
             isError={msg.isError}
           />
         ))}
+        {voice.liveInputTranscript && (
+          <ChatMessageBubble role="user" modality="voice" content={voice.liveInputTranscript} />
+        )}
+        {voice.liveOutputTranscript && (
+          <ChatMessageBubble role="assistant" modality="voice" content={voice.liveOutputTranscript} isStreaming />
+        )}
         {pendingAction && <div className="flex gap-2 p-2">
           <button type="button" className="rounded bg-emerald-800 p-2" onClick={() => resolveAction(true)}>Confirmar simulación o ajuste</button>
           <button type="button" className="rounded bg-slate-700 p-2" onClick={() => resolveAction(false)}>Cancelar</button>
@@ -349,14 +353,14 @@ export function AgentDrawer() {
         <div ref={bottomRef} />
       </div>
 
-      <div className="flex flex-wrap gap-1 my-[10px]">
+      <div className="flex shrink-0 gap-1 my-1 overflow-x-auto [scrollbar-width:thin] max-[480px]:[scrollbar-width:none] [@media(max-height:480px)]:hidden">
         {suggestions.map((item) => (
           <button
             key={item.label}
             type="button"
             disabled={isChatStreaming}
             onClick={() => { stopVoice(); sendChatMessage(item.prompt); }}
-            className="flex-auto text-[12.5px] px-2 py-1.5 rounded-[7px] bg-transparent border border-transparent text-[#afbdd1] hover:text-white hover:bg-[#24314b] disabled:opacity-45 transition cursor-pointer"
+            className="shrink-0 whitespace-nowrap text-[12.5px] px-2 py-1.5 rounded-[7px] bg-transparent border border-transparent text-[#afbdd1] hover:text-white hover:bg-[#24314b] disabled:opacity-45 transition cursor-pointer"
           >
             {item.label}
           </button>
@@ -371,7 +375,7 @@ export function AgentDrawer() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Escribí tu consulta…"
           autoComplete="off"
-          className="flex-1 min-w-0 macos-inset p-[11px] text-white/95 placeholder:text-white/40"
+          className="flex-1 min-w-0 macos-inset p-2 text-white/95 placeholder:text-white/40"
         />
         {isChatStreaming ? (
           <button
