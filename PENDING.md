@@ -26,6 +26,7 @@
 - [ ] Probar en el sitio el cambio entre cuentas, la restauración del monitor y el historial en otro equipo.
 
 ## Chat y simulación
+- [ ] Vincular IOL por usuario también en el sitio público: requiere guardar de forma segura los tokens de IOL por cuenta y aislar las consultas. Hoy solo funciona en la terminal local.
 - [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.
 - [ ] Probar en Pages el cambio entre chats con micrófono y la cartera guardada cifrada.
 - [x] Texto en Flash con filtro independiente, biblioteca de IOL y MCP, cartera autorizada local, controles simulados con confirmación y pausa del monitor.

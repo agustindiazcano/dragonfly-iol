@@ -4,6 +4,10 @@
 
 Se integraron los cambios pendientes del monitor y del panel de IOL sobre la rama principal actualizada. Los cortos son una simulación local opcional, apagada por defecto e independiente de la cuenta IOL. El panel separa posiciones y operaciones de IOL del historial de Wiel. El resultado de cartera se toma de IOL cuando está disponible, sin saldos de referencia particulares en el código. La caché persistente del navegador se limita a datos de mercado. Verificados el build de Next y un escenario sintético aislado de apertura y cierre de 20 posiciones al vencimiento.
 
+## Botón Conectar IOL
+
+El header muestra «Conectar IOL» apenas se inicia sesión, sin exigir email verificado. En la terminal local envía al OAuth de solo lectura de IOL y pasa a «IOL conectado» cuando la cuenta responde. En el sitio público abre una explicación de cómo vincular desde la terminal local, porque el backend desplegado no guarda credenciales de IOL por usuario. Vincular IOL por usuario en la nube queda pendiente y exige diseñar el almacenamiento seguro de tokens.
+
 ## Chat del agente
 
 El panel del agente pasó de ocupar toda la altura con la pantalla oscurecida a un widget anclado abajo a la derecha (400 × 680 px como máximo, se adapta a pantallas chicas) que no tapa la terminal. Suma una guía de uso (`AgentGuide`) que aparece sola en un chat nuevo y se abre con el botón «?»: mercado, ayuda de IOL, cuenta IOL y bot local (solo en la terminal local), simulador con confirmación, voz, historial y MCP. Los ejemplos reflejan la gramática real del simulador. Causa del defecto original: `.macos-glass` fija `position: relative` y pisaba al `fixed` del panel, que por eso se movía con el scroll; ahora se fuerza con `fixed!` y el fondo es casi opaco. Verificado en el navegador en local con una sesión simulada.
