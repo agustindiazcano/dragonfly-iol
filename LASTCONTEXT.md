@@ -95,7 +95,9 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 
 ## Coordinación de la demo
 
-Se revisaron los pendientes de datos contra el código de ingestión. El [plan de integración de la demo](docs/integracion-demo.md) separa las lecturas históricas del bot en vivo y propone el contrato del backtest diario. Falta confirmarlo con Lucas antes de registrar rutas y conectar la terminal.
+Se revisaron los pendientes de datos contra el código de ingestión. El [plan de integración de la demo](docs/integracion-demo.md) separa las lecturas históricas del bot en vivo y propone el contrato del backtest diario. La entrada `app.local:app` suma los GET quant y el POST de backtest a la aplicación existente cuando no hay `K_SERVICE`. Se documentó el [arranque local](README.md#ver-la-cuenta-iol-desde-la-terminal-local) y se mantuvo la entrada de despliegue. Queda acordar con Lucas y Balta el consumo desde la terminal.
+
+Se verificó Uvicorn con PostgreSQL 16.16 local. Cinco sesiones sintéticas permitieron recuperar indicadores, aplicar el corte exclusivo del ranking y obtener dos operaciones en el informe diario. Se comprobaron Swagger, OpenAPI, CORS para la terminal, 404 por historial insuficiente, 422 por parámetros incompatibles y 503 sin base. Con `K_SERVICE` simulado las rutas quedaron fuera de OpenAPI. No hubo consultas a IOL.
 
 ## Decisiones
 - No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio en `macro.py` para convertir explícitamente desde `decimal_per_bp` de `betas.py` a `per_pct_point` de la matriz 10.C.

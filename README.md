@@ -28,8 +28,11 @@ Desde la raíz, instalá el backend con Python 3.12 o posterior.
 cd backend
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1
+$env:ALLOWED_ORIGINS = "http://127.0.0.1:3000,http://localhost:3000"
+.\.venv\Scripts\python.exe -m uvicorn app.local:app --host 127.0.0.1
 ```
+
+La entrada local conserva la terminal y suma [indicadores, rankings y backtest](docs/integracion-demo.md) en [Swagger](http://127.0.0.1:8000/docs). Estas tres rutas requieren PostgreSQL con históricos para responder con datos. Podés usar la terminal de IOL sin cargarlos. El despliegue sigue usando `app.main:app`.
 
 Usá esta configuración en una máquina local de un único usuario. El SDK guarda los tokens en `backend/.iol/`, excluido de Git. El backend también acepta un token OAuth del MCP mediante la variable `IOL_MCP_ACCESS_TOKEN`.
 
