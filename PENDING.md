@@ -50,7 +50,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
-| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance parcial: módulo puro `backend/app/quant/macro.py` con matriz 10.C, filtro `\|correlation\| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `betas.py` y helper `macro_beta`; pendiente integrar con `quant/score.py`, pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL | 11 |
 | 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |

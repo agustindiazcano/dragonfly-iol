@@ -3,13 +3,22 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-mars-tango-horizon` al proyecto **Wiel** (`nasa-tango-horizon`, `us-central1`) sin colisionar con `tango-horizon`, se agregó el cliente keyless de **Vertex AI** (Gemini 4 **Carbon**, **Neon** e **Hydrogen**) y los endpoints `/health` y `/api/health` conectados a **PostgreSQL** en `backend/` (integrados con los endpoints de IOL de `main`), se aprovisionó la infraestructura con Terraform y se desplegó `wiel-api` en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`) con verificación live de `/health`.
+Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de la tarea 14, matriz de la Sección 10.C de `PLANIFICACION.md`) para generar recomendaciones `list[BetaRecommendation]`, evaluar causalmente la ventana de 48 horas de FOMC y *earnings*, y calcular la contribución `macro_beta` en `[-1, 1]` para la futura integración con `quant/score.py`.
+
+### Alcance implementado (`backend/app/quant/macro.py`)
+- **Matriz 10.C para `^TNX`, `^GSPC` y `BTCUSDT`** con filtro de correlación `|correlation| >= 0.35` (configurable), validación de `None`/`NaN`/no finitos y cotas `correlation in [-1, 1]`, `r2 in [0, 1]`:
+  - `^TNX`: `beta_rates < -0.5` con FOMC en `(0, 48h]` o `^TNX` al alza (`tnx_change_bps > 0`) → reducir tamaño al 50 %, ajustar trailing stop o esperar el dato; `beta_rates > +0.5` con `^TNX` al alza → priorizar en ranking y bonus de score `+0.15`.
+  - `^GSPC`: `beta_spx > 1.3` con S&P bajista (`spx_adx > 25` y `spx_minus_di > spx_plus_di`) → bloquear longs y Volatility Targeting estricto; `|beta_spx| < 0.3` → diversificador (priorizado cuando `portfolio_beta > 1.2`, con `require_correlation_for_diversifier=True` por defecto y opción explícita para activos ortogonales con `|corr| < 0.35`).
+  - `BTCUSDT`: `beta_btc > 0.6` y caída intradiaria de BTC `> 3 %` (`btc_intraday_return_pct < -3.0`) → alerta de contagio, estrechar trailing stop y prohibir nuevos longs hasta estabilización.
+- **Puente explícito de unidades con `quant/betas.py`**: `betas.py` produce `beta_us_rates` en `decimal_per_bp` (retornos decimales del activo por variación en bps de `^TNX`), escala 100 veces menor que `per_pct_point` (`±0.5` del plan). Se exige declarar `rates_beta_unit` (`"decimal_per_bp"`, `"per_pct_point"`, `"percent_per_bp"` o `"bps_per_bp"`) en `evaluate_macro_rules`/`evaluate_macro_recommendations`/`compute_macro_beta_score`, y `evaluate_macro_from_betas_snapshot` fija `"decimal_per_bp"` explícitamente como adaptador de `MacroBetasSnapshot`.
+- **Causalidad temporal**: `evaluate_event_window` exige `as_of` y eventos con zona horaria (`AwareDatetime`), normaliza a UTC y solo considera inminentes eventos futuros en `(0, 48h]`.
+- **Validación manual sin archivos de test**: `doctest` (13/13) y validaciones manuales con `python -B -c "..."` sobre las 5 reglas, filtro `|correlation| < 0.35`, integración con `quant/betas.py`, causalidad `(0, 48h]` multi-zona y datos faltantes/`NaN`.
 
 ### Recursos provisionados y desplegados
 - **Cloud Run**: `wiel-api` — `https://wiel-api-yuhr7hkc7q-uc.a.run.app` (`GET /health` y `GET /api/health` verificados con `200 OK` contra PostgreSQL 16.16 vía `cloudsql_socket`).
 - **Cloud SQL PostgreSQL 16**: `wiel-pg` (`nasa-tango-horizon:us-central1:wiel-pg`), base `wiel`, usuario `wiel_app`, password en Secret Manager (`wiel-db-password`).
 - **Artifact Registry**: `us-central1-docker.pkg.dev/nasa-tango-horizon/wiel`.
-- **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` (Vertex AI + Cloud SQL + Secret Manager) y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com` (CD sin llaves vía WIF `wiel-github-pool` para `agustindiazcano/dragonfly-iol`).
+- **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com`.
 - **Vertex AI (keyless ADC)**: `https://aiplatform.googleapis.com/v1beta1/projects/nasa-tango-horizon/locations/global/endpoints/openapi` con `google/gemini-4-carbon`, `google/gemini-4-neon` y `google/gemini-4-hydrogen`.
 
 ### Contexto de integraciones previas
@@ -23,12 +32,9 @@ Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-ma
 - El CLI local `backend/app/ingestion/snapshots.py` integra indicadores diarios de las tareas 7 y 8 y persiste también el régimen (tarea 10) con velas cerradas de PostgreSQL. El snapshot conserva BBW y ADR% en puntos porcentuales. Quedan pendientes el consumo en API/MCP y la exposición de la evaluación de comisiones.
 
 ## Decisiones
-- FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local. Cloud Run inyecta `K_SERVICE` y conserva las rutas de health con un mensaje genérico si falla PostgreSQL. Docker Compose publica FastAPI y PostgreSQL en `127.0.0.1`.
-- Todos los recursos GCP de Wiel se prefijan con `wiel` para convivir limpiamente con `tango-horizon` dentro del proyecto `nasa-tango-horizon`.
-- Conexión Cloud Run → Cloud SQL vía Unix socket `/cloudsql/nasa-tango-horizon:us-central1:wiel-pg` + `roles/cloudsql.client` y password inyectado desde Secret Manager (`wiel-db-password:latest`).
-- `TrustedHostMiddleware` en `backend/app/main.py` habilita `*.run.app` y `*.a.run.app` además de `localhost`/`127.0.0.1`.
-- Deploy automatizado en `deploy.sh` y `.github/workflows/deploy.yml` mediante Workload Identity Federation (sin secretos estáticos en el repo y sin tests según `AGENTS.md`).
-- Stack: Next.js + TS (`frontend/`), FastAPI (`backend/`), PostgreSQL 16 con psycopg 3 y esquema en `backend/db/schema.sql`, MCP de InvertirOnline, paper trading y `dry_run` por defecto.
+- No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio cuando se pasan valores numéricos finitos en las funciones generales de `macro.py`, evitando confundir `-0.005` (`decimal_per_bp` de `betas.py`) con `-0.5` (`per_pct_point` de la matriz 10.C).
+- El filtro `|correlation| >= 0.35` rige por defecto sobre los tres factores, incluyendo la regla 4 de diversificación (aplicable a activos defensivos de baja beta relativa), con `require_correlation_for_diversifier=False` disponible para admitir activos ortogonales (`|corr| < 0.35`).
+- FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local (`K_SERVICE` en Cloud Run). Conexión Cloud Run → Cloud SQL vía Unix socket y deploy con WIF sin tests según `AGENTS.md`.
 
 ## Próximos pasos
-Ver `PENDING.md`: aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, completar el consentimiento OAuth de IOL con cuenta demo, conectar el frontend y avanzar con warm start e integración de indicadores (Sync Point 1).
+Ver `PENDING.md`: integrar `backend/app/quant/macro.py` con `quant/score.py` (tarea 11), el pipeline de indicadores/warm start y la tool MCP `get_macro_context` (completando la tarea 14), además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
