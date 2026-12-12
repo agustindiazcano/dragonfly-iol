@@ -15,6 +15,8 @@ La tarea 10 incorporó la clasificación de mercado lateral y la evaluación de 
 
 La tarea 9 incorporó el ranking Top 10/20 y los candidatos a tracking en `backend/app/quant/volume.py`. Quedan pendientes la persistencia del ranking y el alta en la base de datos.
 
+La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC. Queda pendiente integrarlos al warm start.
+
 ## Decisiones
 - FastAPI consulta `get_portfolio` en el MCP oficial de IOL. Next.js presenta los datos mediante una ruta local del servidor.
 - El botón Vincular IOL inicia OAuth desde la terminal local. Elegir Solo lectura en IOL. Los tokens se guardan en el backend local.
