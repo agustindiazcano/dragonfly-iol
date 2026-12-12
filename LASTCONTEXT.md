@@ -31,6 +31,10 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 - La tarea 15 (parcial) incorporó el evaluador puro y determinístico `backend/app/execution/dsl.py` para `CustomStrategyDSL` sin ejecución dinámica de código.
 - La tarea 16 (parcial) incorporó el módulo puro `backend/app/backtest/metrics.py` para construir `BacktestReport`: `net_return_pct` y `max_drawdown_pct` en puntos porcentuales, `sharpe` anualizado con frecuencia explícita (sin asumir `252` para intradiario, `None` con < 2 retornos, equity previo `<= 0` o varianza cero), `win_rate` en `[0, 1]`, `profit_factor` (`None` sin pérdidas para cumplir `FiniteFloat >= 0`) y `total_commissions`. Se agregó [simulación diaria](backend/app/backtest/README.md) en `app.backtest.runner.run_backtest` y el router independiente `app.api.backtest.router` para `POST /backtest/run` (`BacktestConfig` → `BacktestReport`). Señal al cierre, ejecución en la próxima apertura, riesgo y costos con datos de PostgreSQL. Validación manual con PostgreSQL 16 y dos símbolos sintéticos. Pendiente acordar con Lucas el registro y consumo en la terminal, integrar macro (actualmente neutro), intradía y demás modos.
 
+## Coordinación de la demo
+
+Se revisaron los pendientes de datos contra el código de ingestión. El [plan de integración de la demo](docs/integracion-demo.md) separa las lecturas históricas del bot en vivo y propone el contrato del backtest diario. Falta confirmarlo con Lucas antes de registrar rutas y conectar la terminal.
+
 ## Decisiones
 - No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio en `macro.py` para convertir explícitamente desde `decimal_per_bp` de `betas.py` a `per_pct_point` de la matriz 10.C.
 - Riesgo y simulación (`backend/app/execution/risk.py`): `CollisionPolicy.CONSERVATIVE` prioriza stops adversos sobre `TAKE_PROFIT` en colisiones intra-vela y ejecuta gaps al precio `bar.open`; no se creó `backend/app/execution/__init__.py`.
