@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Bot, Compass, Plug, Zap } from 'lucide-react';
 import { Wieli } from '@/components/tour/Wieli';
+import { TourMenu } from '@/components/tour/TourMenu';
 import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
@@ -233,6 +234,7 @@ export function Header() {
       <nav className="flex items-center gap-1 bg-white/[0.05] border border-white/10 p-1 rounded-[10px]">
         <button
           type="button"
+          data-tour="nav-mercado"
           onClick={() => navigateAndScroll('mercado', 'center', 'chart')}
           className={navBtnClass('mercado')}
         >
@@ -240,6 +242,7 @@ export function Header() {
         </button>
         <button
           type="button"
+          data-tour="nav-cartera"
           onClick={() => goPortfolioTab('cartera', 0)}
           className={navBtnClass('cartera')}
         >
@@ -247,6 +250,7 @@ export function Header() {
         </button>
         <button
           type="button"
+          data-tour="nav-ordenes"
           onClick={() => goPortfolioTab('ordenes', 1)}
           className={navBtnClass('ordenes')}
         >
@@ -261,6 +265,7 @@ export function Header() {
         </button>
         <Link
           href={isTradingSystem ? '/' : '/trading-system'}
+          data-tour="nav-ts"
           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[13px] font-semibold transition ${
             isTradingSystem
               ? 'bg-[#42dfb1] text-[#081822] shadow-[0_2px_10px_rgba(66,223,177,0.35)]'
@@ -272,18 +277,13 @@ export function Header() {
         </Link>
         <Link
           href="/mcp"
+          data-tour="nav-mcp"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[13px] font-semibold text-[#8ee0ff] hover:bg-[#5AC8FA]/15 transition"
         >
           <Plug className="w-3.5 h-3.5" />
           <span>MCP</span>
         </Link>
-        <Link
-          href="/recorrido"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[13px] font-semibold text-[#c2afff] hover:bg-[#b8a0ff]/15 transition"
-        >
-          <Compass className="w-3.5 h-3.5" />
-          <span>Recorrido</span>
-        </Link>
+        <TourMenu />
       </nav>
 
       <div className="flex-1 hidden md:block" />

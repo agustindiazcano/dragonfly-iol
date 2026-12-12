@@ -40,3 +40,6 @@ Frontend Next.js y TypeScript en GitHub Pages. Backend FastAPI en Google Cloud R
 
 ## Próximos pasos
 Órdenes reales con confirmación explícita, bot en la nube para el sitio público, y perfil de inversor para sugerir estrategias.
+
+## Recorrido sobre la app real
+Desde el botón «Recorrido» (o `/recorrido`) se lanzan tres recorridos de un minuto: la app, el agente y el bot. Wieli maneja la aplicación de verdad, con subtítulos en texto negro. Todo es simulación PAPER y no es asesoramiento financiero; el recorrido nunca compra, vende ni enciende el bot. Sin cuenta, el modo demostración DEMO / PAPER muestra la terminal real sin datos de usuario.

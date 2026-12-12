@@ -539,3 +539,12 @@ body {
 @keyframes wieliBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .wieli-bob { animation: wieliBob 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .wieli-bob { animation: none; } }
+
+/* Recorrido real: Wieli vuela sobre la app y resalta el elemento que explica. */
+.tour-wieli .tour-wieli-body { animation: wieliHover 2.4s ease-in-out infinite; }
+.tour-wieli[data-moving="1"] .tour-wieli-body { animation: wieliFly 0.5s ease-in-out infinite; }
+.tour-ring { animation: tourRing 1.4s ease-in-out infinite; transition: opacity 200ms; }
+@keyframes tourRing { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .tour-wieli .tour-wieli-body, .tour-wieli[data-moving="1"] .tour-wieli-body, .tour-ring { animation: none; }
+}

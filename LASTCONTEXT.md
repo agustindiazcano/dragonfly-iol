@@ -26,6 +26,19 @@ Nuevo panel plegable «Bot · plan de inversión» (`frontend/src/components/bot
 Validación manual en Chrome local contra un mock fuera del repo (el backend lo implementa P1 en `feat/bot-plan-api`): plan vacío marca capital, activos y riesgo; ALL_IN sin tilde deja deshabilitado «Confirmar»; encendido y apagado; error de backend sin soporte. Dependencia: el formato exacto de `missing_fields` del backend (se tolera prefijo por punto). Observación previa en main: abrir `/trading-system` directo sin caché de cotizaciones falla porque `Monitor` se renderiza fuera de `TerminalProvider`.
 
 ## Recorrido guiado
+
+## Recorrido real (P6)
+El recorrido ya no usa pantallas de mentira: `TourProvider` (montado en `layout.tsx`, sobrevive a los cambios de ruta) navega la app real con el router de Next. Wieli vuela hasta cada botón (posición con `getBoundingClientRect`, recalculada cada cuadro) y, si es seguro, lo «aprieta» con un clic programático. Subtítulo fijo abajo (negro sobre blanco, `aria-live="polite"`), barra de progreso con tiempo restante, pausa/reanudar, anterior/siguiente, selector de recorrido y de velocidad, Salir (Esc). Tres recorridos de ≈60 s en `tours.ts` (guion: ruta, selectores con alternativas, acción, subtítulo, duración).
+
+Decisiones:
+- Seguridad: solo se aprieta navegación y vistas de lectura. `canClick` exige un elemento clicable y rechaza textos como vender, comprar, confirmar, enviar, encender, iniciar bot, conectar, guardar, etc. Esas acciones (enviar chat, Encender bot, Conectar IOL, casilla Cartera IOL, voz) solo se señalan. El texto de ejemplo del chat se escribe en el campo, no se envía, y se borra al cambiar de paso.
+- Un clic o tecla real de la persona pausa el recorrido; Esc lo cierra y devuelve el agente a su estado previo.
+- Autenticación: con sesión se recorre la cuenta real. Sin sesión, `/recorrido` (público) ofrece iniciar sesión o el modo demostración: `DemoAuthProvider` monta la terminal real sin cuenta ni token, rotulada «DEMO / PAPER», sin escribir en el almacenamiento de sesión. Se guarda solo una marca en sessionStorage.
+- Si un elemento no aparece en 4 s: si el paso tiene `softSub` se narra igual; si no, se salta. Tres saltos seguidos detienen el recorrido con un aviso.
+- Dependencia con el panel Bot (P5, `#bot-plan`): los pasos del bot lo apuntan por `#bot-plan` y `aria-label`, con alternativas y subtítulo de respaldo si no existe. Sin el monitor local (`#monitor`) también se degrada a narración.
+- Atributos `data-tour` agregados (aditivos) en Header, botón flotante y AgentDrawer. Se eliminaron `MockScreens.tsx` y `Mascot.tsx`.
+
+## Recorrido guiado (versión anterior)
 Nueva página `/recorrido` (botón «Recorrido» en el menú) con 3 recorridos: la app, el agente y el bot. Wieli, un robot volador, vuela a cada botón de una pantalla de ejemplo y lo aprieta; hay pausa, anterior, siguiente y lista de pasos, y se respeta `prefers-reduced-motion`. Incluye funcionalidades y límites. Documento de presentación en `docs/PRESENTACION.md`. Código en `frontend/src/components/tour/`.
 
 Identidad: nueva mascota kawaii «Wieli» (`components/tour/Wieli.tsx`) animada, usada en el botón flotante, el encabezado del chat, el logo y el recorrido; se reemplazaron las estrellas genéricas. La W del logo se rediseñó (sólida y angular en el tema NERV; en el tema normal el logo es la mascota). El logo de IOL se muestra en blanco para contraste.

@@ -251,3 +251,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - [ ] 🟡 El agente de chat debe usar estas rutas (pedir activos, estrategia, reparto y riesgo antes de prender) y no abrir/cerrar a mano.
 - [ ] 🟢 El monitor no ejecuta `CUSTOM_DSL`, `FIXED`, `sizing` ni cripto todavía.
 
+
+
+## Recorrido real
+- [x] Recorrido sobre la app real con Wieli, subtítulos, 3 guiones de ≈60 s, controles y modo demostración DEMO / PAPER.
+- [ ] 🟡 Validar el recorrido con sesión real, con el panel Bot (P5) ya mergeado y con el monitor local encendido; ajustar tiempos si cambian los textos.
+- [ ] 🟢 Probar `prefers-reduced-motion` y celular en un dispositivo real; agregar `data-tour` al panel Bot cuando exista.

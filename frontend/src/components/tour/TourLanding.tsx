@@ -1,69 +1,28 @@
 'use client';
 
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react';
-import { Mascot } from './Mascot';
-import { MockBot, MockChat, MockTerminal } from './MockScreens';
-import { FEATURES, LIMITS, TOURS, agentUi, appUi, botUi, type TourId } from './tours';
-
-const FLIGHT_MS = 950;
-const DWELL_MS = 3200;
+import { ArrowLeft, Play } from 'lucide-react';
+import { Wieli } from './Wieli';
+import { useTour } from './TourProvider';
+import { FEATURES, LIMITS, TOURS, tourMs, type TourId } from './tours';
 
 export function TourLanding() {
-  const [tourId, setTourId] = useState<TourId>('app');
-  const [step, setStep] = useState(0);
-  const [uiStep, setUiStep] = useState(-1);
-  const [playing, setPlaying] = useState(true);
-  const [moving, setMoving] = useState(false);
-  const [pressing, setPressing] = useState(false);
-  const [pos, setPos] = useState({ x: 40, y: 40 });
-  const stage = useRef<HTMLDivElement>(null);
-  const tour = TOURS.find((t) => t.id === tourId) ?? TOURS[0];
-  const current = tour.steps[step];
-  const last = tour.steps.length - 1;
+  const { start, demo, setDemo } = useTour();
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
 
-  const place = useCallback(() => {
-    const root = stage.current;
-    const el = root?.querySelector<HTMLElement>(`[data-tour="${current.target}"]`);
-    if (!root || !el) return;
-    const a = root.getBoundingClientRect();
-    const b = el.getBoundingClientRect();
-    setPos({ x: b.left - a.left + b.width / 2, y: b.top - a.top + b.height / 2 });
-  }, [current.target]);
-
-  useLayoutEffect(place, [place, uiStep, tourId]);
   useEffect(() => {
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [place]);
-
-  // Sin animaciones si la persona lo pidió en su sistema: se navega paso a paso a mano.
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setPlaying(false);
+    try { setHasSession(!!localStorage.getItem('wiel.auth.v1')); } catch { setHasSession(false); }
   }, []);
 
-  useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    setMoving(true);
-    timers.push(setTimeout(() => { setMoving(false); setPressing(true); setUiStep(step); }, reduced ? 0 : FLIGHT_MS));
-    timers.push(setTimeout(() => setPressing(false), (reduced ? 0 : FLIGHT_MS) + 380));
-    if (playing) {
-      timers.push(setTimeout(() => {
-        if (step < last) setStep((s) => s + 1); else setPlaying(false);
-      }, FLIGHT_MS + DWELL_MS));
-    }
-    return () => timers.forEach(clearTimeout);
-  }, [tourId, step, playing, last]);
-
-  const choose = (id: TourId) => { setTourId(id); setStep(0); setUiStep(-1); setPlaying(true); };
-  const restart = () => { setStep(0); setUiStep(-1); setPlaying(true); };
-  const go = (i: number) => { setStep(Math.max(0, Math.min(last, i))); setPlaying(false); };
-  const shown = uiStep < 0 && tourId !== 'bot' ? -1 : uiStep;
+  // Sin sesión se usa la terminal real en modo demostración DEMO / PAPER; con sesión, la cuenta de la persona.
+  const launch = (id: TourId) => {
+    if (!hasSession) setDemo(true);
+    start(id);
+  };
 
   return (
-    <main className="mx-auto min-h-screen max-w-6xl px-4 pb-16 pt-6 text-[#eef3fc]">
+    <main className="mx-auto min-h-screen max-w-6xl px-4 pb-40 pt-6 text-[#eef3fc]">
       <div className="mb-6 flex items-center justify-between">
         <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] text-[#afbdd1] hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Volver a Wiel
@@ -71,62 +30,51 @@ export function TourLanding() {
         <span className="text-[13px] font-semibold text-[#c2afff]">Recorrido</span>
       </div>
 
-      <h1 className="m-0 text-3xl font-bold sm:text-4xl">Conocé Wiel en 3 recorridos</h1>
-      <p className="mt-2 max-w-2xl text-[15px] text-[#afbdd1]">
-        Wieli, nuestro robot volador, te muestra cómo se usa cada parte: aprieta los botones por vos.
-        Podés dejar que avance solo o ir paso a paso.
-      </p>
-
-      <div className="mt-6 grid gap-3 sm:grid-cols-3" role="tablist" aria-label="Recorridos">
-        {TOURS.map((t, i) => (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === tourId} onClick={() => choose(t.id)}
-            className={`rounded-xl border p-4 text-left transition cursor-pointer ${t.id === tourId ? 'border-[#b8a0ff]/70 bg-[#b8a0ff]/15' : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.07]'}`}>
-            <span className="text-[12px] font-semibold text-[#8ee0ff]">Recorrido {i + 1}</span>
-            <span className="mt-0.5 block text-[16px] font-bold">{t.label}</span>
-            <span className="mt-1 block text-[13px] text-[#afbdd1]">{t.blurb}</span>
-          </button>
-        ))}
+      <div className="flex items-center gap-4">
+        <Wieli size={72} />
+        <div>
+          <h1 className="m-0 text-3xl font-bold sm:text-4xl">Conocé Wiel en 3 recorridos</h1>
+          <p className="mt-2 max-w-2xl text-[15px] text-[#afbdd1]">
+            Wieli, nuestro robot volador, maneja la app de verdad: cambia de pantalla, vuela hasta cada botón y te lo explica
+            con subtítulos. Cada recorrido dura cerca de un minuto. Es simulación PAPER y no es asesoramiento financiero.
+          </p>
+        </div>
       </div>
 
-      <section className="mt-6 grid gap-5 lg:grid-cols-[1.35fr_1fr]" aria-label={tour.label}>
-        <div ref={stage} className="relative min-h-[340px] rounded-2xl border border-white/10 bg-[#070b14]/80 p-2 sm:min-h-[400px]">
-          {tourId === 'app' && <MockTerminal ui={appUi(shown)} target={current.target} pressed={pressing} />}
-          {tourId === 'agent' && <MockChat ui={agentUi(shown)} target={current.target} pressed={pressing} />}
-          {tourId === 'bot' && <MockBot ui={botUi(shown)} target={current.target} pressed={pressing} />}
-          <Mascot x={pos.x} y={pos.y} pressing={pressing} moving={moving} flip={false} />
-        </div>
-
-        <div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4" aria-live="polite">
-            <p className="m-0 text-[12px] font-semibold text-[#8ee0ff]">Paso {step + 1} de {tour.steps.length}</p>
-            <h2 className="m-0 mt-1 text-xl font-bold">{current.title}</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-[#d5deec]">{current.text}</p>
-            <div className="mt-4 flex items-center gap-2">
-              <button type="button" onClick={() => go(step - 1)} disabled={step === 0} aria-label="Paso anterior"
-                className="rounded-lg border border-white/15 p-2 disabled:opacity-40 cursor-pointer"><SkipBack className="h-4 w-4" /></button>
-              <button type="button" onClick={() => setPlaying((p) => !p)} aria-label={playing ? 'Pausar' : 'Reproducir'}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#b8a0ff] px-3 py-2 text-[13px] font-bold text-[#140d31] cursor-pointer">
-                {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}{playing ? 'Pausar' : 'Reproducir'}
-              </button>
-              <button type="button" onClick={() => go(step + 1)} disabled={step === last} aria-label="Paso siguiente"
-                className="rounded-lg border border-white/15 p-2 disabled:opacity-40 cursor-pointer"><SkipForward className="h-4 w-4" /></button>
-              <button type="button" onClick={restart} aria-label="Repetir el recorrido"
-                className="ml-auto rounded-lg border border-white/15 p-2 cursor-pointer"><RotateCcw className="h-4 w-4" /></button>
-            </div>
+      {hasSession === false && (
+        <div className="mt-5 rounded-xl border border-amber-300/40 bg-amber-300/10 p-4 text-[14px]" role="note">
+          <b className="text-amber-200">La terminal pide iniciar sesión.</b>{' '}
+          <span className="text-[#d5deec]">
+            {demo
+              ? 'Estás en el modo demostración DEMO / PAPER: la app real con datos de mercado y sin tu cuenta.'
+              : 'Podés iniciar sesión para recorrer tu propia cuenta, o probar el modo demostración DEMO / PAPER: la app real sin cuenta, con paneles de cuenta vacíos.'}
+          </span>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/" className="rounded-lg border border-white/25 px-3 py-1.5 text-[13px] font-semibold hover:bg-white/10">Iniciar sesión</Link>
+            {demo
+              ? <button type="button" onClick={() => setDemo(false)} className="rounded-lg border border-white/25 px-3 py-1.5 text-[13px] font-semibold hover:bg-white/10 cursor-pointer">Salir del modo demostración</button>
+              : <button type="button" onClick={() => setDemo(true)} className="rounded-lg bg-amber-300 px-3 py-1.5 text-[13px] font-bold text-[#1a1300] cursor-pointer">Usar modo demostración</button>}
           </div>
-          <ol className="m-0 mt-3 list-none space-y-1 p-0">
-            {tour.steps.map((s, i) => (
-              <li key={s.title + i}>
-                <button type="button" onClick={() => go(i)} aria-current={i === step ? 'step' : undefined}
-                  className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] cursor-pointer ${i === step ? 'bg-[#b8a0ff]/20 font-semibold' : 'text-[#afbdd1] hover:bg-white/[0.05]'}`}>
-                  <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${i <= step ? 'bg-[#42dfb1] text-[#07241b]' : 'bg-white/10'}`}>{i + 1}</span>
-                  {s.title}
-                </button>
-              </li>
-            ))}
-          </ol>
         </div>
-      </section>
+      )}
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {TOURS.map((t, i) => (
+          <article key={t.id} className="flex flex-col rounded-xl border border-white/10 bg-white/[0.04] p-4">
+            <span className="text-[12px] font-semibold text-[#8ee0ff]">Recorrido {i + 1} · ≈ {Math.round(tourMs(t) / 1000)} s · {t.steps.length} pasos</span>
+            <h2 className="m-0 mt-0.5 text-[17px] font-bold">{t.label}</h2>
+            <p className="mt-1 flex-1 text-[13px] text-[#afbdd1]">{t.blurb}</p>
+            <button type="button" onClick={() => launch(t.id)} disabled={hasSession === null}
+              className="mt-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#b8a0ff] px-3 py-2 text-[13px] font-bold text-[#140d31] hover:brightness-105 disabled:opacity-60 cursor-pointer">
+              <Play className="h-4 w-4" /> {hasSession ? 'Iniciar recorrido' : 'Iniciar en modo demostración'}
+            </button>
+          </article>
+        ))}
+      </div>
+      <p className="mt-3 text-[12.5px] text-[#8fa0b8]">
+        Controles: pausar, anterior y siguiente, velocidad y Salir (tecla Esc). Si tocás la app, el recorrido se pausa solo.
+        Los clics del recorrido solo abren pantallas y paneles de lectura: nunca compra, vende ni enciende el bot por vos.
+      </p>
 
       <section className="mt-12 grid gap-8 lg:grid-cols-2">
         <div>

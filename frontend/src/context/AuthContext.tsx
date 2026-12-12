@@ -123,3 +123,23 @@ export function useAuth(): AuthValue {
   if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider');
   return ctx;
 }
+
+/**
+ * Sesión de demostración del recorrido: deja ver la terminal real sin cuenta ni token.
+ * No guarda nada en el almacenamiento de sesión y no habla con el backend de cuentas.
+ */
+export function DemoAuthProvider({ children, onExit }: { children: React.ReactNode; onExit: () => void }) {
+  const value = useMemo<AuthValue>(() => ({
+    status: 'authed',
+    user: { id: 'demo', email: 'DEMO / PAPER', verified: true },
+    token: null,
+    notice: '',
+    dismissNotice: () => undefined,
+    resetToken: null,
+    finishReset: () => undefined,
+    signIn: async () => undefined,
+    signOut: onExit,
+    refreshUser: async () => undefined,
+  }), [onExit]);
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

@@ -210,6 +210,7 @@ export function AgentDrawer() {
         </button>
         <button
           type="button"
+          data-tour="agent-guide"
           onClick={() => setShowGuide((v) => !v)}
           aria-expanded={showGuide}
           aria-label="Cómo usar el agente"
@@ -229,6 +230,7 @@ export function AgentDrawer() {
         <button
           type="button"
           onClick={handleClose}
+          data-tour="agent-close"
           aria-label="Cerrar agente"
           className="macos-btn px-2 py-2 cursor-pointer"
         >
@@ -305,7 +307,7 @@ export function AgentDrawer() {
         </label>}
       </div>
 
-      <div className="mb-2 shrink-0">
+      <div className="mb-2 shrink-0" data-tour="agent-voice">
         <VoiceControls
           startDisabled={isChatStreaming}
           state={voice.state}
@@ -371,6 +373,7 @@ export function AgentDrawer() {
       <form onSubmit={handleSubmit} className="flex items-center gap-[9px]">
         <input
           ref={inputRef}
+          data-tour="agent-input"
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -390,6 +393,7 @@ export function AgentDrawer() {
         ) : (
           <button
             type="submit"
+            data-tour="agent-send"
             disabled={!input.trim()}
             className="bg-[#b8a0ff] text-[#140d31] font-bold px-4 py-2.5 rounded-[7px] hover:brightness-105 active:scale-[0.97] disabled:opacity-50 transition cursor-pointer"
           >

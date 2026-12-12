@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Maximize2, MessageSquareCode } from 'lucide-react';
 import { Wieli } from '@/components/tour/Wieli';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
-import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AuthProvider, DemoAuthProvider, useAuth } from '@/context/AuthContext';
+import { useTour } from '@/components/tour/TourProvider';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { MonitorSync } from '@/components/terminal/MonitorSync';
 import { AgentDrawer } from '@/components/terminal/AgentDrawer';
@@ -94,6 +95,7 @@ function FloatingAgentButton() {
     <div className="fixed! right-4 bottom-4 z-[100] border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
       <button
         type="button"
+        data-tour="agent-btn"
         onClick={openAgent}
         title="Hablar con el Agente IA"
         className="inline-flex items-center gap-2 bg-[#16132b]/95 backdrop-blur-xl text-[#eef3fc] font-semibold px-4 py-2.5 rounded-full hover:bg-[#1e193b] active:scale-[0.97] transition cursor-pointer"
@@ -181,15 +183,31 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   );
 }
 
+function hasStoredSession(): boolean {
+  try { return !!localStorage.getItem('wiel.auth.v1'); } catch { return false; }
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const publicPath = pathname.replace(/\/$/, '');
+  const { demo, setDemo } = useTour();
+  const router = useRouter();
   if (publicPath === '/mcp' || publicPath === '/recorrido') {
     return (
       <>
         <SequoiaWallpaper />
         {children}
       </>
+    );
+  }
+
+  // Modo demostración del recorrido: terminal real sin cuenta, rotulada DEMO / PAPER.
+  if (demo && !hasStoredSession()) {
+    const leave = () => { setDemo(false); router.push('/recorrido'); };
+    return (
+      <DemoAuthProvider onExit={leave}>
+        <AuthedTerminal>{children}</AuthedTerminal>
+      </DemoAuthProvider>
     );
   }
 
