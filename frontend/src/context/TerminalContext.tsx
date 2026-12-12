@@ -475,7 +475,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
   if (!selectedAsset) {
     return <main className="p-10 text-white space-y-4">
-      <h1 className="text-xl">Wield · Terminal</h1>
+      <h1 className="text-xl">Wiel · Terminal</h1>
       {!quotes.error && <div aria-hidden="true" className="h-1 w-40 animate-pulse rounded bg-teal-300" />}
       <p role="status">{quotes.error ?? (quotes.data && !quotes.pending ? 'Sin cotizaciones disponibles.' : process.env.NEXT_PUBLIC_BASE_PATH ? 'Cargando demo…' : 'Conectando con IOL…')}</p>
       {quotes.reconnect && <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">

@@ -198,7 +198,7 @@ export function McpLanding() {
       <header className="macos-glass-bar sticky top-0 z-20 flex flex-wrap items-center gap-3 px-[4%] py-3">
         <Link href="/" className="flex items-center gap-2 text-left">
           <strong className="text-[20px] tracking-[-0.03em] font-bold text-white/95">
-            <em className="not-italic text-[#5AC8FA]">◢◤</em> Wield
+            <em className="not-italic text-[#5AC8FA]">◢◤</em> Wiel
           </strong>
           <small className="text-[11px] font-medium tracking-wide text-[#b8a0ff] uppercase bg-[#b8a0ff]/15 border border-[#b8a0ff]/30 px-2 py-0.5 rounded-full">
             MCP Hub

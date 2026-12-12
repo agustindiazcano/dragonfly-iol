@@ -3,7 +3,7 @@
 import React from 'react';
 import { Wieli } from '@/components/tour/Wieli';
 
-export function WieldLogo({
+export function WielLogo({
   eva = false,
   size = 28,
 }: {

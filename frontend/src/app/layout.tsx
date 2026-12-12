@@ -16,7 +16,7 @@ const shareTechMono = Share_Tech_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Wield · Terminal',
+  title: 'Wiel · Terminal',
   description: 'Terminal financiero multi-activo con datos del MCP de IOL y Trading System',
 };
 

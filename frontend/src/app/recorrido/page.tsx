@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { TourLanding } from '@/components/tour/TourLanding';
 
 export const metadata: Metadata = {
-  title: 'Wield · Recorrido',
+  title: 'Wiel · Recorrido',
   description: 'Recorrido guiado por Wiel: la app, el agente y el bot, con un robot que te muestra cómo se usa.',
 };
 

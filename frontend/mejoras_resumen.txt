@@ -1,4 +1,4 @@
-RESUMEN DE MEJORAS VISUALES UI/UX - WIELD FRONTEND
+RESUMEN DE MEJORAS VISUALES UI/UX - WIEL FRONTEND
 ===================================================
 Documento completo: frontend/mejoras.md
 Estado: Pendiente de confirmacion (sin cambios aplicados en codigo).

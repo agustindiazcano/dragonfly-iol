@@ -1,13 +1,13 @@
-# Catálogo Extenso de Mejoras Visuales UI/UX · Wield Frontend
+# Catálogo Extenso de Mejoras Visuales UI/UX · Wiel Frontend
 
-> **Objetivo:** Elevar el diseño de **Wield** (`frontend/`) hacia una estética **macOS Sequoia / Dark Fintech institucional**, elegante, no genérica y **100% ligera de correr** (CSS + React/Tailwind puro, sin dependencias WebGL/Three.js pesadas).  
+> **Objetivo:** Elevar el diseño de **Wiel** (`frontend/`) hacia una estética **macOS Sequoia / Dark Fintech institucional**, elegante, no genérica y **100% ligera de correr** (CSS + React/Tailwind puro, sin dependencias WebGL/Three.js pesadas).
 > **Estado:** Documento de propuesta y diseño. Pendiente de confirmación antes de aplicar cambios en código.
 
 ---
 
 ## 1. Fuentes Reales Investigadas y Verificadas
 
-| Plataforma | URLs Verificadas | Qué aportan a Wield |
+| Plataforma | URLs Verificadas | Qué aportan a Wiel |
 |---|---|---|
 | **Figma Community · Apple macOS 27 UI Kit** | `https://www.figma.com/community/file/1651309434229735362/macos-27` | Liquid Glass (`blur(24px–28px) saturate(185%)`), biseles especulares `inset 0 1px 0`, bordes `0.5px`, `SF Pro` + `tabular-nums`, radios concéntricos. |
 | **Figma Community · FrontDEX Trading Kit** | `https://www.figma.com/community/file/1081520624421222872` | Superficies oscuras `#0B0E14` / `#12161C`, jerarquía de order book, profundidad de puntas y paneles modulares de trading. |
