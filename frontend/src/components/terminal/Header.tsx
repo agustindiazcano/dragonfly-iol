@@ -3,7 +3,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bot, Compass, Plug, Sparkles, Zap } from 'lucide-react';
+import { Bot, Compass, Plug, Zap } from 'lucide-react';
+import { Wieli } from '@/components/tour/Wieli';
 import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
@@ -126,7 +127,7 @@ export function Header() {
             <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#f08724]/45" />
             <img
               src={assetPath('/logos/iol.svg')}
-              className="w-[95px] h-auto brightness-110"
+              className="w-[95px] h-auto brightness-0 invert"
               width="95"
               height="23"
               alt="IOL invertironline"
@@ -223,7 +224,7 @@ export function Header() {
             Wield
           </strong>
           <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
-          <img src={assetPath('/logos/iol.svg')} className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
+          <img src={assetPath('/logos/iol.svg')} className="w-[105px] h-auto brightness-0 invert" width="105" height="25" alt="IOL invertironline" />
         </Link>
       </div>
 
@@ -308,7 +309,7 @@ export function Header() {
           onClick={openAgent}
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 !rounded-full text-[12.5px]"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <Wieli size={22} animated={false} />
           <span>Agente</span>
         </ShimmerButton>
         <button

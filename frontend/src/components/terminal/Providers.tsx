@@ -3,6 +3,7 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { History, Maximize2, MessageSquareCode } from 'lucide-react';
+import { Wieli } from '@/components/tour/Wieli';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -76,7 +77,7 @@ function FloatingAgentButton() {
 
   if (isEvangelionMode) {
     return (
-      <div className="fixed right-4 bottom-5 z-25">
+      <div className="fixed! right-4 bottom-4 z-[100]">
         <EvaButton
           type="button"
           variant="primary"
@@ -92,16 +93,15 @@ function FloatingAgentButton() {
   }
 
   return (
-    <div className="fixed right-4 bottom-5 z-25 border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
+    <div className="fixed! right-4 bottom-4 z-[100] border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
       <button
         type="button"
         onClick={openAgent}
         title="Hablar con el Agente IA"
         className="inline-flex items-center gap-2 bg-[#16132b]/95 backdrop-blur-xl text-[#eef3fc] font-semibold px-4 py-2.5 rounded-full hover:bg-[#1e193b] active:scale-[0.97] transition cursor-pointer"
       >
-        <span className="w-2 h-2 rounded-full bg-[#b8a0ff] shadow-[0_0_8px_#b8a0ff] animate-pulse" />
-        <MessageSquareCode className="w-4 h-4 text-[#b8a0ff]" />
-        <span className="text-[13px]">Chat Agente IA</span>
+        <Wieli size={34} className="-my-1.5 -ml-1.5" />
+        <span className="text-[13px]">Chat con Wieli</span>
       </button>
     </div>
   );

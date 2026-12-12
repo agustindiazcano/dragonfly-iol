@@ -3,7 +3,8 @@ import { Proposal } from './PaperPanel';
 import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CircleHelp, History, Plus, ShieldCheck, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, History, Plus, ShieldCheck, Square, Trash2, X } from 'lucide-react';
+import { Wieli } from '@/components/tour/Wieli';
 import { useTerminal } from '@/context/TerminalContext';
 import { fetchAiStatus, type VoiceName } from '@/lib/aiClient';
 import { useGeminiVoice } from '@/lib/useGeminiVoice';
@@ -143,6 +144,9 @@ export function AgentDrawer() {
   if (!isAgentOpen) return null;
 
   const suggestions = [
+    { label: 'Revisar IOL', prompt: 'Verificá mi conexión con IOL y decime qué puedo hacer' },
+    { label: 'Mi saldo', prompt: '¿Cuál es mi saldo?' },
+    { label: 'Operaciones abiertas', prompt: '¿Tengo operaciones abiertas?' },
     { label: 'Cómo usar MCP', prompt: '¿Cómo uso el MCP de Wiel?' },
     { label: 'Simulador', prompt: '¿Cómo uso el simulador desde el chat?' },
     { label: `Analizá ${selectedAsset.symbol}`, prompt: `Analizá ${selectedAsset.symbol} con indicadores técnicos y régimen` },
@@ -184,11 +188,11 @@ export function AgentDrawer() {
   return (
     <aside
       aria-label="Agente Wiel"
-      className="fixed! right-4 bottom-4 w-[min(400px,calc(100vw_-_2rem))] h-[min(680px,calc(100vh_-_2rem))] macos-glass bg-[#0b1020]/[0.97]! border-[#b8a0ff]/35 p-[15px] flex flex-col z-30 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)]"
+      className="fixed! right-4 bottom-4 w-[min(400px,calc(100vw_-_2rem))] h-[min(680px,calc(100vh_-_2rem))] macos-glass bg-[#0b1020]/[0.97]! border-[#b8a0ff]/35 p-[15px] flex flex-col z-[100] shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)]"
     >
       <div className="flex items-center gap-2">
         <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
-          <Sparkles className="inline w-4 h-4 mr-1.5" />
+          <Wieli size={26} className="inline-block align-middle mr-1.5 -mt-1" />
           {showHistory ? 'Historial' : 'Wiel'}
         </h3>
         <button

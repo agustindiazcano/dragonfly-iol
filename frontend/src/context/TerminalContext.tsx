@@ -17,6 +17,7 @@ import { streamAiChat } from '@/lib/aiClient';
 import { useChats } from '@/lib/useChats';
 import { useAuth } from '@/context/AuthContext';
 import { useCloudSync } from '@/lib/useCloudSync';
+import { api } from '@/lib/auth';
 import type {
   Alert,
   Asset,
@@ -151,6 +152,37 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [isAgentOpen, setIsAgentOpen] = useState<boolean>(false);
   const [isChatStreaming, setIsChatStreaming] = useState<boolean>(false);
   const [portfolioAuthorized, setPortfolioAuthorized] = useState<boolean>(false);
+
+  // El backend asocia cada sesión de chat y de voz con el usuario, para usar su cuenta de IOL conectada.
+  useEffect(() => {
+    if (!token || !aiIdentity.sessionId || !aiIdentity.userId) return;
+    api('/api/ai/bind', { method: 'POST', token, body: JSON.stringify({ user_id: aiIdentity.userId, session_id: aiIdentity.sessionId }) })
+      .catch(() => { /* sin vínculo el agente sigue funcionando sin la cuenta */ });
+  }, [token, aiIdentity.sessionId, aiIdentity.userId]);
+
+  // Al volver de autenticar en IOL, el agente verifica la conexión y cuenta qué quedó habilitado.
+  useEffect(() => {
+    if (!token) return;
+    let flagged = false;
+    try { flagged = sessionStorage.getItem('wiel.iol.check') === '1'; } catch { /* sin storage */ }
+    if (!flagged) return;
+    try { sessionStorage.removeItem('wiel.iol.check'); } catch { /* sin storage */ }
+    type Check = { ok?: boolean; reason?: string; accessMode?: string | null; tools?: string[]; otherTools?: string[] };
+    api<Check>('/api/iol/me/check', { token })
+      .then((c) => {
+        setIsAgentOpen(true);
+        if (!c.ok) {
+          notify(`No pude verificar la conexión con IOL: ${c.reason ?? 'sin respuesta'}. Probá «Conectar IOL» de nuevo.`);
+          return;
+        }
+        const extra = c.otherTools?.length
+          ? `IOL también habilita: ${c.otherTools.join(', ')}.`
+          : 'Con este permiso puedo consultar tu saldo, cartera, operaciones y stops. Las operaciones que me pidas son simuladas y las confirmás vos.';
+        notify(`Conexión con IOL verificada. Permiso: ${c.accessMode ?? 'no informado'}. Herramientas disponibles: ${(c.tools ?? []).join(', ') || 'ninguna'}. ${extra} Probá preguntarme «¿cuál es mi saldo?» o «¿tengo operaciones abiertas?».`);
+      })
+      .catch(() => notify('No pude verificar la conexión con IOL. Probá «Conectar IOL» de nuevo.'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
   const chatAbortRef = useRef<AbortController | null>(null);
 
 
@@ -260,7 +292,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       setPending(null);
       const monitor = isMonitorAction(text);
       const action = monitor ? null : proposeAction(text, selectedAsset, paper);
-      const account = accountReply(text, portfolioAuthorized,
+      // En el sitio público, conectar IOL es la autorización: no hay casilla aparte.
+      const authorized = portfolioAuthorized || (!!process.env.NEXT_PUBLIC_BASE_PATH && !!argentina.data);
+      const account = accountReply(text, authorized,
         argentina.error ? null : argentina.data, usa.error ? null : usa.data);
       const localRequest = monitor || !!action || !!account;
 

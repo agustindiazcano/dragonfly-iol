@@ -19,6 +19,7 @@ from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 from websockets.exceptions import WebSocketException
 
+from app.ai import binding
 from app.ai.guard import allowed
 from app.ai.history import HISTORY_RULE, HistoryFrame, conversation_history
 from app.ai.sessions import (
@@ -173,12 +174,14 @@ def _build_tool_context(
     session_id: str,
     selected_symbol: str | None,
     portfolio_authorized: bool,
+    wiel_user_id: str | None = None,
 ) -> ToolSessionContext:
     return ToolSessionContext(
         user_id=user_id,
         session_id=session_id,
         selected_symbol=selected_symbol,
         portfolio_authorized=portfolio_authorized,
+        wiel_user_id=wiel_user_id,
     )
 
 
@@ -393,6 +396,9 @@ async def gemini_live_voice(
         await _close_client_safe(websocket, code=1008, reason="Límite de frecuencia excedido")
         return
 
+    wiel_user_id = binding.lookup(clean_user_id, clean_session_id)
+    if wiel_user_id:
+        portfolio_authorized = True
     session = await get_or_create_session(
         user_id=clean_user_id,
         session_id=clean_session_id,
@@ -410,6 +416,7 @@ async def gemini_live_voice(
         session_id=clean_session_id,
         selected_symbol=selected_symbol,
         portfolio_authorized=portfolio_authorized,
+        wiel_user_id=wiel_user_id,
     )
 
     upstream_ws: Any = None

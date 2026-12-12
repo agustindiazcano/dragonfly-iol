@@ -536,3 +536,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .wieli-hover, .wieli-fly, .wieli-wing, .wieli-ripple { animation: none; }
 }
+@keyframes wieliBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.wieli-bob { animation: wieliBob 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .wieli-bob { animation: none; } }

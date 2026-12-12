@@ -23,12 +23,13 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 // Los enlaces de los emails traen ?verify=TOKEN o ?reset=TOKEN.
-function takeLinkParams(): { verify: string | null; reset: string | null } {
+function takeLinkParams(): { verify: string | null; reset: string | null; iol: string | null } {
   const params = new URLSearchParams(window.location.search);
-  const out = { verify: params.get('verify'), reset: params.get('reset') };
-  if (out.verify || out.reset) {
+  const out = { verify: params.get('verify'), reset: params.get('reset'), iol: params.get('iol') };
+  if (out.verify || out.reset || out.iol) {
     params.delete('verify');
     params.delete('reset');
+    params.delete('iol');
     const query = params.toString();
     window.history.replaceState(null, '', window.location.pathname + (query ? `?${query}` : '') + window.location.hash);
   }
@@ -60,6 +61,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const link = takeLinkParams();
     if (link.reset) setResetToken(link.reset);
+    if (link.iol === 'connected') {
+      setNotice('Cuenta de IOL conectada.');
+      try { sessionStorage.setItem('wiel.iol.check', '1'); } catch { /* sin storage */ }
+    }
+    if (link.iol === 'error') setNotice('No se pudo conectar IOL. Probá de nuevo con «Conectar IOL».');
     const saved = loadSession();
     if (!saved) {
       setStatus('anon');

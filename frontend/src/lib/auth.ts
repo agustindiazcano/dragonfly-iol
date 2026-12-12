@@ -77,6 +77,16 @@ export const resetPassword = (token: string, password: string) =>
 export const deleteState = (token: string, key: StateKey) =>
   api<void>(`/api/user/state/${key}`, { method: 'DELETE', token });
 
+/** Pide al backend la URL de IOL para autenticarse; el front redirige ahí. */
+export const iolConnectStart = (token: string) =>
+  api<{ url: string }>('/api/iol/connect/start', { method: 'POST', token });
+
+export const iolConnection = (token: string) =>
+  api<{ connected: boolean; connectedAt: string | null; accessMode: string | null }>('/api/iol/connection', { token });
+
+export const iolDisconnect = (token: string) =>
+  api<void>('/api/iol/connection', { method: 'DELETE', token });
+
 export const fetchState = (token: string) => api<CloudState>('/api/user/state', { token });
 
 export const putState = (token: string, key: StateKey, value: Record<string, unknown>) =>

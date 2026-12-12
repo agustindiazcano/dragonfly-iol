@@ -3,7 +3,14 @@
 ## Recorrido guiado
 Nueva página `/recorrido` (botón «Recorrido» en el menú) con 3 recorridos: la app, el agente y el bot. Wieli, un robot volador, vuela a cada botón de una pantalla de ejemplo y lo aprieta; hay pausa, anterior, siguiente y lista de pasos, y se respeta `prefers-reduced-motion`. Incluye funcionalidades y límites. Documento de presentación en `docs/PRESENTACION.md`. Código en `frontend/src/components/tour/`.
 
+Identidad: nueva mascota kawaii «Wieli» (`components/tour/Wieli.tsx`) animada, usada en el botón flotante, el encabezado del chat, el logo y el recorrido; se reemplazaron las estrellas genéricas. La W del logo se rediseñó (sólida y angular en el tema NERV; en el tema normal el logo es la mascota). El logo de IOL se muestra en blanco para contraste.
+
 Detectado: en el sitio público el agente responde «El monitor del bot solo está disponible en la terminal local» al pedir abrir operaciones. Pendiente de resolver con un bot en la nube, siempre con confirmación.
+## Conexión de IOL por usuario desde el front
+
+«Conectar IOL» (header) pide a `POST /api/iol/connect/start` la URL de autenticación de IOL y redirige ahí (OAuth con PKCE; Wiel se registra una vez como cliente en IOL). `GET /api/iol/callback` canjea el código, valida el `state` contra el usuario que inició el flujo y guarda los tokens cifrados con Fernet (`wiel-iol-token-key` en Secret Manager) en `iol_connections`. Los tokens se renuevan solos. Con la cuenta conectada, el sitio público lee cartera, actividad y stops de `/api/iol/me/*` con la sesión del usuario, y el chat responde saldo, cartera y «no tenés operaciones abiertas». Al volver de IOL el agente verifica la conexión (`/api/iol/me/check`) y lista permiso y herramientas habilitadas. `POST /api/ai/bind` asocia cada sesión de chat y de voz con el usuario, así las herramientas del agente (`get_portfolio_composition`, `get_iol_connection`) usan su cuenta. Se reescribió la regla 6 del prompt, que prohibía hasta hablar de operar. Los botones flotantes del agente quedan fijos abajo a la derecha por encima de todo (`.border-beam-wrap` pisaba el `fixed`).
+
+Límites actuales: las operaciones del chat siguen siendo simuladas con confirmación en pantalla. Enviar órdenes reales a IOL exige conocer las herramientas de órdenes que habilita el permiso del usuario; `/api/iol/me/check` las lista, y el MCP HTTP público de Wiel todavía no usa la cuenta conectada.
 
 ## Monitor y cartera IOL
 

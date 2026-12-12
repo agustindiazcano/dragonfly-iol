@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Bot, CircleHelp, History, Link2, CircleCheck, Mic, Plus, Sparkles } from 'lucide-react';
+import { Bot, CircleHelp, History, Link2, CircleCheck, Mic, Plus } from 'lucide-react';
+import { Wieli } from './Wieli';
 import type { AgentUi, AppUi, BotUi } from './tours';
 
 type Props<T> = { ui: T; target: string; pressed: boolean };
@@ -90,7 +91,7 @@ export function MockTerminal({ ui, target, pressed }: Props<AppUi>) {
         </div>
       )}
       <span data-tour="agent-btn" className={`absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-[#b8a0ff]/50 bg-[#16132b] px-3 py-1.5 font-semibold text-[#e8defc] ${ring(target, 'agent-btn', pressed)}`}>
-        <Sparkles className="h-3 w-3 text-[#b8a0ff]" /> Chat Agente IA
+        <Wieli size={24} animated={false} className="-my-1" /> Chat con Wieli
       </span>
     </div>
   );
@@ -101,7 +102,7 @@ export function MockChat({ ui, target, pressed }: Props<AgentUi>) {
   return (
     <div className={`${shell} flex flex-col`}>
       <div className="flex items-center gap-1.5 border-b border-white/10 px-3 py-2">
-        <b className="mr-auto text-[#c2afff]"><Sparkles className="mr-1 inline h-3 w-3" />Wiel</b>
+        <b className="mr-auto text-[#c2afff]"><Wieli size={22} animated={false} className="mr-1 inline-block align-middle" />Wieli</b>
         <span data-tour="history" className={`inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 ${ring(target, 'history', pressed)}`}><History className="h-3 w-3" />Historial</span>
         <span data-tour="guide-btn" className={`rounded border border-white/10 px-1.5 py-1 ${ring(target, 'guide-btn', pressed)}`}><CircleHelp className="h-3 w-3" /></span>
         <span className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1"><Plus className="h-3 w-3" />Nuevo chat</span>
