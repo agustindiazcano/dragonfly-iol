@@ -6,10 +6,9 @@ Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlo
 
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 1 | 🔴 | Inicializar proyecto Next.js + TypeScript en `frontend/` | — |
-| 2 | 🔴 | Inicializar proyecto FastAPI en `backend/` | — |
-| 3 | 🟡 | Integrar el MCP de InvertirOnline en el backend | 2 |
-| 4 | 🟡 | Conectar frontend con el backend | 1, 2 |
-| 5 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
-| 6 | 🟢 | GitHub Actions para build y deploy | 5 |
-| 7 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
+| 1 | 🔴 | Inicializar proyecto FastAPI en `backend/` | — |
+| 2 | 🟡 | Integrar el MCP de InvertirOnline en el backend | 1 |
+| 3 | 🟡 | Conectar frontend con el backend | 1 |
+| 4 | 🟢 | Terraform para Google Cloud en `infra/` | 1 |
+| 5 | 🟢 | GitHub Actions para build y deploy | 4 |
+| 6 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
