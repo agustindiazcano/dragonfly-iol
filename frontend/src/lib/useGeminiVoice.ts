@@ -530,6 +530,9 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
           break;
         }
         case 'turn_complete': {
+          // Los mensajes definitivos reemplazan las dos burbujas en vivo.
+          setLiveInputTranscript('');
+          setLiveOutputTranscript('');
           if (typeof parsed.input_transcript === 'string') opts.onUserTranscript?.(parsed.input_transcript, true);
           if (typeof parsed.output_transcript === 'string') opts.onAssistantTranscript?.(parsed.output_transcript, true);
           if (activeSourcesRef.current.size === 0 && isConnectedRef.current) {
