@@ -20,9 +20,9 @@ import {
 } from 'lucide-react';
 import { AssetAvatar } from '@/components/terminal/AssetAvatar';
 import { MacToggle, PanelMinimizeToggle } from '@/components/terminal/MacToggle';
-import { buildFallbackCandles, TIMEFRAMES } from '@/data/assets';
+import { TIMEFRAMES } from '@/data/assets';
 import { useTerminal } from '@/context/TerminalContext';
-import { fmt, fmtPct, money } from '@/lib/format';
+import { candleLabel, fmt, fmtPct, money } from '@/lib/format';
 import {
   computeIndicatorSuite,
   computeSMA,
@@ -67,10 +67,6 @@ export function TradingSystemView() {
     timeframe,
     setTimeframe,
     openAgent,
-    setTicketSide,
-    setTicketType,
-    setTicketQty,
-    executeTrade,
     minimizePanel,
     isPanelMinimized,
   } = useTerminal();
@@ -95,9 +91,7 @@ export function TradingSystemView() {
   // Trading Bot state
   const [strategy, setStrategy] = useState<BotStrategyId>('confluence');
   const [botRunning, setBotRunning] = useState<boolean>(false);
-  const [autoExecute, setAutoExecute] = useState<boolean>(false);
   const [useRiskLimits, setUseRiskLimits] = useState<boolean>(true);
-  const [orderUsd, setOrderUsd] = useState<string>('500');
   const [stopLossPct, setStopLossPct] = useState<string>('2.5');
   const [takeProfitPct, setTakeProfitPct] = useState<string>('5.0');
   const [botLogs, setBotLogs] = useState<BotLogEntry[]>([
@@ -106,7 +100,7 @@ export function TradingSystemView() {
       time: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
       symbol: selectedAsset.symbol,
       action: 'INFO',
-      detail: 'Motor cuantitativo listo. Seleccioná una estrategia y activá el bot.',
+      detail: 'Motor cuantitativo listo. Seleccioná una estrategia y iniciá el análisis.',
     },
   ]);
 
@@ -117,12 +111,7 @@ export function TradingSystemView() {
   const atrCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Compute indicators on full available history, then slice visible window for zoom
-  const fullSeries = useMemo(() => {
-    return candles.length > 0
-      ? candles
-      : buildFallbackCandles(selectedAsset, timeframe, 84);
-  }, [candles, selectedAsset, timeframe]);
-
+  const fullSeries = candles;
   const fullSuite = useMemo(() => computeIndicatorSuite(fullSeries), [fullSeries]);
 
   const sliceStart = Math.max(0, fullSeries.length - visibleCount);
@@ -148,7 +137,7 @@ export function TradingSystemView() {
 
   // Bot interval evaluation when active
   useEffect(() => {
-    if (!botRunning) return;
+    if (!botRunning || !series.length) return;
     const id = setInterval(() => {
       const nowStr = new Date().toLocaleTimeString('es-AR', {
         hour: '2-digit',
@@ -175,6 +164,7 @@ export function TradingSystemView() {
     return () => clearInterval(id);
   }, [
     botRunning,
+    series.length,
     selectedAsset.currency,
     selectedAsset.price,
     selectedAsset.symbol,
@@ -183,35 +173,6 @@ export function TradingSystemView() {
     stopLossPct,
     takeProfitPct,
   ]);
-
-  const executeBotOrder = () => {
-    if (signal.action === 'NEUTRAL') return;
-    const usdAmount = Math.max(10, Number(orderUsd) || 500);
-    const qty = Math.max(0.0001, Number((usdAmount / (selectedAsset.price || 1)).toFixed(4)));
-    setTicketSide(signal.action === 'COMPRA' ? 'Compra' : 'Venta');
-    setTicketType('Mercado');
-    setTicketQty(String(qty));
-    setTimeout(() => {
-      const ok = executeTrade();
-      const nowStr = new Date().toLocaleTimeString('es-AR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      });
-      setBotLogs((prev) => [
-        {
-          id: `exec-${Date.now()}`,
-          time: nowStr,
-          symbol: selectedAsset.symbol,
-          action: signal.action === 'COMPRA' ? 'COMPRA' : 'VENTA',
-          detail: ok
-            ? `Orden ejecutada (${qty} ${selectedAsset.symbol}) por señal ${strategy}.`
-            : `Orden rechazada: revisá saldo/tenencia disponible.`,
-        },
-        ...prev.slice(0, 14),
-      ]);
-    }, 20);
-  };
 
   // ================= BINANCE / THINKORSWIM STYLE DRAWING =================
   const drawLineSeries = (
@@ -297,7 +258,6 @@ export function TradingSystemView() {
     }
 
     // X-axis time grid + labels
-    const r = TIMEFRAMES.indexOf(timeframe);
     const step = Math.max(1, Math.ceil(n / (w < 460 ? 4 : 7)));
     for (let j = 0; j < n; j += step) {
       const px = x(j);
@@ -307,7 +267,7 @@ export function TradingSystemView() {
       ctx.strokeStyle = '#1b2638';
       ctx.stroke();
       const t = new Date(series[j].time);
-      const label = r < 2 ? t.toISOString().slice(11, 16) : t.toISOString().slice(5, 10);
+      const label = candleLabel(t, timeframe);
       ctx.fillStyle = '#7f91ad';
       ctx.fillText(label, px - 14, H - 6);
     }
@@ -424,7 +384,7 @@ export function TradingSystemView() {
 
       // X-axis timestamp pill
       const t = new Date(series[k].time);
-      const tLabel = r < 2 ? t.toISOString().slice(11, 16) : t.toISOString().slice(5, 10);
+      const tLabel = candleLabel(t, timeframe);
       ctx.fillStyle = '#334155';
       ctx.fillRect(Math.max(0, cx - 22), H - 20, 44, 16);
       ctx.fillStyle = '#eef3fc';
@@ -1193,26 +1153,17 @@ export function TradingSystemView() {
 
           <div className="space-y-2 bg-white/[0.04] border border-white/10 rounded-[10px] p-2.5">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-white/80">Auto-ejecutar señales</span>
-              <MacToggle checked={autoExecute} onChange={setAutoExecute} accentColor="#0A84FF" />
+              <span>Solo análisis · Sin ejecución</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-[12px] text-white/80">Gestión Stop Loss / TP</span>
+              <span className="text-[12px] text-white/80">Referencias locales SL / TP</span>
               <MacToggle checked={useRiskLimits} onChange={setUseRiskLimits} accentColor="#42dfb1" />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-2 tabular-nums">
             <div>
-              <label className="block text-[11px] text-white/60 mb-1">
-                Orden ({selectedAsset.currency})
-              </label>
-              <input
-                type="number"
-                value={orderUsd}
-                onChange={(e) => setOrderUsd(e.target.value)}
-                className="w-full macos-inset p-2 text-[13px]"
-              />
+              <small>Datos de IOL</small>
             </div>
             <div>
               <label className="block text-[11px] text-white/60 mb-1">Stop Loss %</label>
@@ -1249,23 +1200,22 @@ export function TradingSystemView() {
               }`}
             >
               {botRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              <span>{botRunning ? 'Pausar Bot' : 'Activar Bot'}</span>
+              <span>{botRunning ? 'Pausar análisis' : 'Iniciar análisis'}</span>
             </button>
 
             <button
               type="button"
-              disabled={signal.action === 'NEUTRAL'}
-              onClick={executeBotOrder}
+              disabled
               className="bg-[#192335] border border-[#2c3950] px-3 py-2.5 rounded-[7px] text-[13px] font-medium hover:bg-[#263960] disabled:opacity-45 cursor-pointer"
             >
-              Ejecutar
+              Solo lectura
             </button>
           </div>
 
           <hr className="border-0 border-t border-[#273145]" />
 
           <div>
-            <b className="block text-[12px] text-[#9baac1] mb-1.5">Reglas evaluadas en vivo</b>
+            <b className="block text-[12px] text-[#9baac1] mb-1.5">Reglas evaluadas sobre velas de IOL</b>
             <ul className="space-y-1 text-[12px] text-[#eef3fc]">
               {signal.reasons.map((r, i) => (
                 <li key={i} className="bg-white/[0.04] border border-white/10 rounded-[10px] px-2.5 py-1.5">

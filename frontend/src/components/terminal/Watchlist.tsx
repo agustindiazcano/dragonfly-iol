@@ -11,14 +11,17 @@ import type { AssetCategory, SortMode } from '@/types/market';
 
 const SORT_LABELS: Record<SortMode, string> = {
   0: 'Ordenar',
-  1: 'Var. 24h',
+  1: 'Var. diaria',
   2: 'A–Z',
 };
 
 export function Watchlist() {
-  const { assets, selectedAssetIndex, selectAsset, positionsBySymbol, minimizePanel, isPanelMinimized } = useTerminal();
+  const { assets, selectedAssetIndex, selectAsset, argentina, usa, minimizePanel, isPanelMinimized } = useTerminal();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'Todos' | AssetCategory>('Todos');
+  const positionsBySymbol = useMemo(() => Object.fromEntries(
+    [...(argentina.data?.positions ?? []), ...(usa.data?.positions ?? [])].map(p => [p.asset.symbol, p.quantity])
+  ), [argentina.data, usa.data]);
   const [sortMode, setSortMode] = useState<SortMode>(0);
   const [onlyHoldings, setOnlyHoldings] = useState<boolean>(false);
 
@@ -121,12 +124,7 @@ export function Watchlist() {
             const isSelected = idx === selectedAssetIndex;
             const isUp = asset.change24h >= 0;
 
-            const spark =
-              asset.sparkline && asset.sparkline.length > 2
-                ? asset.sparkline
-                : isUp
-                ? [10, 10.6, 10.3, 11.2, 11.9, 11.6, 12.6, 13.4]
-                : [13.4, 12.8, 13.1, 12.2, 11.5, 11.8, 10.7, 10];
+            const spark = asset.sparkline ?? [];
             const min = Math.min(...spark);
             const max = Math.max(...spark);
             const range = max - min || 1;

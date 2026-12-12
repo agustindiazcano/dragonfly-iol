@@ -1,3 +1,4 @@
+import os
 import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -12,7 +13,7 @@ from mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAu
 from pydantic import AnyUrl, BaseModel
 
 IOL_MCP_URL = "https://mcp.invertironline.com"
-LOCAL_AUTH = Path(__file__).resolve().parents[1] / ".iol"
+LOCAL_AUTH = Path(os.environ.get("WIEL_AUTH_DIR", Path(__file__).resolve().parents[1] / ".iol"))
 CALLBACK_URL = "http://127.0.0.1:8765/callback"
 Model = TypeVar("Model", bound=BaseModel)
 

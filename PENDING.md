@@ -60,7 +60,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 18 | ✅ | Cliente de solo lectura del MCP oficial de IOL y pestaña de cartera y saldos | — |
-| 18a | 🟡 | Validar la actualización desde el navegador con consentimiento de la cuenta demo | 18 |
+| 18a | ✅ | Validar en Chrome la cartera autorizada de ambos países | 18 |
+| 18b | ✅ | Terminal local con cotizaciones, puntas, opciones, velas y actividad del MCP. Ejecución deshabilitada | 18 |
+| 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
 | 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
