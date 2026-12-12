@@ -3,18 +3,19 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-mars-tango-horizon` al proyecto **Wiel** (`nasa-tango-horizon`, `us-central1`) sin colisionar con `tango-horizon`, se agregó el cliente keyless de **Vertex AI** (Gemini 4 **Carbon**, **Neon** e **Hydrogen**) y los endpoints `/health` y `/api/health` conectados a **PostgreSQL** en `backend/` (integrados con los endpoints de IOL de `main`), se aprovisionó la infraestructura con Terraform y se desplegó `wiel-api` en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`) con verificación live de `/health`.
+Se implementó el módulo puro y determinístico de filtros para modo daytrading en `backend/app/quant/daytrading.py` (avance parcial de la **tarea 12** en rama `feat/quant-daytrading`), sin acceso a base de datos, red, reloj del sistema ni órdenes reales.
 
-### Recursos provisionados y desplegados
-- **Cloud Run**: `wiel-api` — `https://wiel-api-yuhr7hkc7q-uc.a.run.app` (`GET /health` y `GET /api/health` verificados con `200 OK` contra PostgreSQL 16.16 vía `cloudsql_socket`).
-- **Cloud SQL PostgreSQL 16**: `wiel-pg` (`nasa-tango-horizon:us-central1:wiel-pg`), base `wiel`, usuario `wiel_app`, password en Secret Manager (`wiel-db-password`).
-- **Artifact Registry**: `us-central1-docker.pkg.dev/nasa-tango-horizon/wiel`.
-- **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` (Vertex AI + Cloud SQL + Secret Manager) y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com` (CD sin llaves vía WIF `wiel-github-pool` para `agustindiazcano/dragonfly-iol`).
-- **Vertex AI (keyless ADC)**: `https://aiplatform.googleapis.com/v1beta1/projects/nasa-tango-horizon/locations/global/endpoints/openapi` con `google/gemini-4-carbon`, `google/gemini-4-neon` y `google/gemini-4-hydrogen`.
+### Alcance implementado (`backend/app/quant/daytrading.py`)
+- **Ventanas de sesión arbitrarias (`evaluate_session_window`)**: evalúa `timestamp`, `session_open` y `session_close` como `datetime` timezone-aware obligatorios (rechaza *naive* con `ValueError` y exige `session_close > session_open`), comparando instantes absolutos en UTC sin asumir duración fija (soporta BYMA, NYSE, medias sesiones, feriados y distintas zonas horarias entre argumentos).
+- **Blackout inicial y EOD Flat**: bloquea nuevas aperturas durante los primeros `opening_blackout_minutes=15` y fuerza el cierre / bloquea entradas desde `eod_flat_minutes=15` antes de `session_close`. En sesiones muy cortas (`opening_blackout + eod_flat >= duración`), no hay ventana activa de entrada y `EOD_FLAT` tiene prioridad sobre el blackout de apertura.
+- **Filtro Top 10/20 por volumen (`evaluate_top_volume_filter`)**: normaliza símbolos (`strip().upper()`) y valida pertenencia al Top `top_volume_limit` (default `20`, configurable a `10`/`20`) recibiendo `ranked_symbols` (strings, dicts, objetos con `.symbol`/`.rank` o `VolumeRankingResult`) o el booleano `is_in_top_volume`.
+- **Filtro de actividad (`quant/activity.py`)**: reutiliza explícitamente `evaluate_daytrading_activity`, `bps_to_pct` y `DaytradingActivityEvaluation` para validar `RVOL >= 1.3` y `ADR% >= 4 × comisión ida y vuelta`, convirtiendo `commission_bps` (puntos básicos ida y vuelta) a puntos porcentuales.
+- **Prioridad al cierre y modo desactivado (`evaluate_daytrading`)**: cuando `daytrading_enabled=True` y `has_open_position=True`, ante `EOD_FLAT` / `CLOSED` (`FORCE_CLOSE_EOD`) o `PRE_SESSION` (`CLOSE`) prioriza el cierre incluso si fallan filtros de entrada o faltan indicadores (`rvol`, `adr_pct`, Top N, `commission_bps`). Cuando `daytrading_enabled=False`, retorna `DaytradingDecision.DISABLED` con `allow_entry=True` y `force_close=False` sin bloquear por blackout/EOD/TopN/actividad.
 
 ### Contexto de integraciones previas
-- Cuenta IOL en la terminal de Balta consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
-- PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start carga velas diarias de 180 d?as e intradiarias por rango expl?cito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
+- **Cloud Run / Cloud SQL / Vertex AI**: `wiel-api` desplegado en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`, proyecto `nasa-tango-horizon`, `us-central1`) vía Terraform y WIF, con cliente keyless de Vertex AI (`google/gemini-4-carbon`, `google/gemini-4-neon`, `google/gemini-4-hydrogen`).
+- Cuenta IOL consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
+- PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start (`backend/app/ingestion/warm_start.py`) carga velas diarias de 180 días e intradiarias por rango explícito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
 - La tarea 7 incorporó EMA, MACD, DEA, histograma, bandas de Bollinger con BBW (`backend/app/quant/trend.py`), ADX/+DI/-DI/Choppiness (`backend/app/quant/direction.py`) y RVOL/ADR% (`backend/app/quant/activity.py`).
 - La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC.
 - La tarea 9 persiste el Top 10/20 por mercado y activa el seguimiento en la misma transacción PostgreSQL desde `backend/app/ingestion/rankings.py`. Validado localmente con PostgreSQL 16.
@@ -24,12 +25,10 @@ Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-ma
 - La tarea 16 (parcial) incorporó el módulo puro `backend/app/backtest/metrics.py` para construir `BacktestReport`: `net_return_pct` y `max_drawdown_pct` en puntos porcentuales, `sharpe` anualizado con frecuencia explícita (sin asumir `252` para intradiario, `None` con < 2 retornos, equity previo `<= 0` o varianza cero), `win_rate` en `[0, 1]`, `profit_factor` (`None` sin pérdidas para cumplir `FiniteFloat >= 0`) y `total_commissions`. Faltan el simulador completo y el endpoint `POST /backtest/run`.
 
 ## Decisiones
-- FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local. Cloud Run inyecta `K_SERVICE` y conserva las rutas de health con un mensaje genérico si falla PostgreSQL. Docker Compose publica FastAPI y PostgreSQL en `127.0.0.1`.
-- Todos los recursos GCP de Wiel se prefijan con `wiel` para convivir limpiamente con `tango-horizon` dentro del proyecto `nasa-tango-horizon`.
-- Conexión Cloud Run → Cloud SQL vía Unix socket `/cloudsql/nasa-tango-horizon:us-central1:wiel-pg` + `roles/cloudsql.client` y password inyectado desde Secret Manager (`wiel-db-password:latest`).
-- `TrustedHostMiddleware` en `backend/app/main.py` habilita `*.run.app` y `*.a.run.app` además de `localhost`/`127.0.0.1`.
-- Deploy automatizado en `deploy.sh` y `.github/workflows/deploy.yml` mediante Workload Identity Federation (sin secretos estáticos en el repo y sin tests según `AGENTS.md`).
-- Stack: Next.js + TS (`frontend/`), FastAPI (`backend/`), PostgreSQL 16 con psycopg 3 y esquema en `backend/db/schema.sql`, MCP de InvertirOnline, paper trading y `dry_run` por defecto.
+- `backend/app/quant/daytrading.py` permanece 100 % puro (solo biblioteca estándar + import relativo de `.activity`, sin crear `__init__.py` ni dependencias nuevas).
+- Unidades alineadas con `BacktestConfig`, `IndicatorSnapshot` y `activity.py`: `commission_bps` en bps ida y vuelta, `adr_pct` en puntos porcentuales (`2.5` = `2.5 %`), `rvol` adimensional `>= 0` y timestamps estrictamente timezone-aware.
+- En sesiones ultracortas con solapamiento entre blackout inicial y EOD Flat, `EOD_FLAT` prevalece para asegurar cierres puntuales y deshabilitar aperturas.
+- Sin tests unitarios ni en CI según `AGENTS.md`; validación ejecutada por CLI con `python -B -c` y `doctest`.
 
 ## Próximos pasos
-Ver `PENDING.md`: aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, completar el consentimiento OAuth de IOL con cuenta demo, conectar el frontend y avanzar con warm start e integración de indicadores (Sync Point 1).
+Ver `PENDING.md`: integrar `backend/app/quant/daytrading.py` con el motor de score (tarea 11), comisiones/trailing/SL (tarea 13), backtester configurable (tarea 16) y lectura de `system_config` vía API/MCP (tarea 19), aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, completar el consentimiento OAuth de IOL y avanzar con Sync Point 1.
