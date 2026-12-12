@@ -6,9 +6,13 @@ El monitor suma al árbol de mercado y al ajuste por estrategia dos señales del
 
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
-## Última tarea · Snapshots intradiarios 5m/15m (tarea A del reparto)
+## Carga local intradiaria · Agente 2
 
-Se completó [`intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md): velas cerradas por `as_of`, RVOL por franja contra sesiones previas, calentamiento causal y upsert idempotente solo en `5m`/`15m` (nunca toca `1d`). Se ajustó la firma acordada `materialize_intraday_snapshots(conn, *, symbol, timeframe, start, end) -> int` (UTC `[start, end)`); el resumen completo queda en `materialize_intraday_snapshots_summary`. Validación manual en memoria y con conexión simulada: idempotencia, `1d` intacto, ventana igual al recorte causal. No se probó contra PostgreSQL real. Falta que `feat/backtest-integracion` lo invoque y cargar velas intradiarias.
+La [demo intradiaria](backend/app/ingestion/intraday_demo.md) genera velas sintéticas del activo SYN_INTRADAY en una base exclusiva, agrega 5m a 15m y calcula indicadores con el materializador de #50. Se verificaron en PostgreSQL 16.16 dos cargas idénticas de 1512 y 504 pares vela/snapshot, el aislamiento de una fila diaria y la exclusión de una vela abierta por intervalo a las 19:59 UTC. La rueda del 6 de marzo de 2026 tiene RVOL 2 y ADR 3,3695 %. Queda verificar cobertura de datos reales y C5.
+
+## Snapshots intradiarios 5m/15m (tarea A del reparto)
+
+Se completó [`intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md): velas cerradas por `as_of`, RVOL por franja contra sesiones previas, calentamiento causal y upsert idempotente solo en `5m`/`15m` (nunca toca `1d`). Se ajustó la firma acordada `materialize_intraday_snapshots(conn, *, symbol, timeframe, start, end) -> int` (UTC `[start, end)`); el resumen completo queda en `materialize_intraday_snapshots_summary`. Validación manual en memoria y con conexión simulada: idempotencia, `1d` intacto, ventana igual al recorte causal. La validación posterior con PostgreSQL se detalla en la carga local intradiaria.
 
 ## Tarea previa · Backtest diario (16)
 
