@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .execution.trial import LOT, exposure, marked_value, option_book, settlement
+from . import shorts
 from .execution.risk import compute_stop_loss_level, compute_trailing_stop_level
 from .scanner import UNIVERSE, WEIGHTS, analyze, ranking, region, feedback, choose, minute_bars
 
@@ -42,6 +43,7 @@ class Rules(BaseModel):
     options: bool = Field(default=False, strict=True)
     rotate: bool = False
     fast: bool = False
+    short: bool = False
     slots: int = Field(default=20, ge=1, le=20)
     ars: float = Field(default=1_000_000, gt=0, le=10_000_000)
     usd: float = Field(default=1000, gt=0, le=10000)
@@ -57,6 +59,8 @@ class Rules(BaseModel):
 
     @model_validator(mode="after")
     def validate_rules(self):
+        if self.short and (not self.fast or self.rotate or self.options):
+            raise ValueError("Cortos requieren modo rápido sin rotación ni opciones")
         if any(s not in UNIVERSE or v not in WEIGHTS for s,v in self.overrides.items()):
             raise ValueError("Activo o estrategia desconocidos")
         if self.strategy not in ["Todas", *WEIGHTS] or self.entry <= self.exit:
@@ -97,6 +101,10 @@ class Monitor:
         self.positions, self.events, self.notices = {}, [], []
         self.sent = {}
         self.cycle = 0
+        self.session_balance = {}
+        self.regimes = {}
+        self.short_history = []
+        self.genes = shorts.WEIGHTS
         self.failures = 0
         self.minutes = {}
         self.last_history = None
@@ -108,6 +116,10 @@ class Monitor:
             if data.get("deadline"):
                 self.deadline = datetime.fromisoformat(data["deadline"])
             self.rules = Rules(**data["rules"])
+            self.session_balance = data.get("session_balance",{})
+            self.short_history = data.get("short_history",[])
+            self.genes = shorts.evolve(self.short_history)
+            self.regimes = data.get("regimes",{})
             self.alerts = Alerts(**data["alerts"])
             self.running = data.get("running", False)
             self.last = data.get("last")
@@ -143,7 +155,9 @@ class Monitor:
     def check_limit(self):
         totals = self.pnl()
         for m, risk in self.risk().items():
-            if (risk["loss"] >= risk["limit"] - 1e-8 or
+            session_base = self.session_balance.get(m) if self.rules.short else None
+            session_loss = (session_base and CAPITAL[m]+totals[m]["total"] <= session_base*.9)
+            if (session_loss or risk["loss"] >= risk["limit"] - 1e-8 or
                     totals[m]["total"] <= -risk["limit"]):
                 self.locked = True
         if self.locked:
@@ -152,7 +166,7 @@ class Monitor:
 
     def save(self):
         self.check_limit()
-        store("simulation.json", dict(locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
+        store("simulation.json", dict(session_balance=self.session_balance, short_history=self.short_history, regimes=self.regimes, locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
               cash=self.cash, positions=self.positions, events=self.events, notices=self.notices))
         store("dot-alerts.json", self.notices if self.alerts.dots else [])
 
@@ -198,7 +212,7 @@ class Monitor:
             raise ValueError("El monitor local ya tiene actividad. No se pisa con datos de la cuenta.")
         number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and isfinite(v)
         plain = lambda v: isinstance(v, (str, int, float, bool, type(None))) and (not isinstance(v, float) or isfinite(v))
-        rules = Rules(**{**state.get("rules", {}), "leverage": False, "options": False})
+        rules = Rules(**{**state.get("rules", {}), "leverage": False, "options": False, "short": False})
         alerts = Alerts(**state.get("alerts", {}))
         if alerts.telegram and not (LOCAL / "telegram.json").exists():
             alerts.telegram = False
@@ -210,7 +224,7 @@ class Monitor:
         spot_keys = ("entry", "price", "peak", "qty", "cost", "floor", "target")
         if (isinstance(raw_cash, dict) and isinstance(raw_positions, dict)
                 and all(number(raw_cash.get(k)) and 0 <= raw_cash[k] <= CAPITAL[k] * 10 for k in CAPITAL)
-                and all(k in UNIVERSE and isinstance(v, dict) and v.get("debt") == 0 and not v.get("option")
+                and all(k in UNIVERSE and isinstance(v, dict) and v.get("debt") == 0 and not v.get("option") and not v.get("short")
                         and all(number(v.get(f)) for f in spot_keys)
                         and all(isinstance(v.get(f), str) for f in ("strategy", "time", "opened"))
                         and v["strategy"] in WEIGHTS and len(v) <= 20 and all(plain(x) for x in v.values())
@@ -230,11 +244,12 @@ class Monitor:
         return dict(positions=len(self.positions), events=len(self.events))
 
     def snapshot(self):
-        return dict(locked=self.locked, risk=self.risk(), optionError=self.option_error,
+        return dict(session_balance=self.session_balance, regimes=self.regimes, generation=len(self.short_history)//10,
+                    locked=self.locked, risk=self.risk(), optionError=self.option_error,
                     optionQuotes=list(self.option_quotes.values()) if self.rules.options else [],
-                    confirmed=self.confirmed, markets={s:region(s) for s in UNIVERSE}, authRequired=self.auth_required, failures=self.failures, pnl=self.pnl(), rewards=feedback(self.events), deadline=self.deadline, rules=self.rules, alerts=self.alerts, running=self.running, phase=self.phase,
+                    confirmed=self.confirmed, markets={s:region(s) for s in UNIVERSE}, authRequired=self.auth_required, failures=self.failures, pnl=self.pnl(), rewards=feedback(self.short_history[::-1] if self.rules.short else self.events), deadline=self.deadline, rules=self.rules, alerts=self.alerts, running=self.running, phase=self.phase,
                     last=self.last, progress=self.progress, total=len(UNIVERSE), coverage=len(self.history),
-                    rows=self.rows, weights=WEIGHTS, positions=self.positions, cash=self.cash,
+                    rows=self.rows, weights=self.genes if self.rules.short else WEIGHTS, positions=self.positions, cash=self.cash,
                     events=self.events, notices=self.notices, account=self.account_status,
                     proposals=self.proposals, telegramReady=(LOCAL / "telegram.json").exists(),
                     dotPath=str(LOCAL / "dot-alerts.json") if self.alerts.dots else None)
@@ -246,7 +261,7 @@ class Monitor:
     async def loop(self):
         while True:
             try:
-                if not self.history and not self.rows and not self.positions:
+                if not self.rules.short and not self.rows and not self.positions:
                     await self.load_history()
                 await self.scan()
                 await self.holdings()
@@ -255,13 +270,13 @@ class Monitor:
                 self.auth_required = False
                 self.save()
                 self.phase = "Seguimiento activo"
-                if not self.last_history or (now()-datetime.fromisoformat(self.last_history)).total_seconds()>1800:
+                if not self.rules.short and (not self.rows or not self.last_history or (now()-datetime.fromisoformat(self.last_history)).total_seconds()>1800):
                     await self.load_history()
             except Exception as exc:
                 self.failures += 1
                 self.auth_required = getattr(exc,"status_code",None)==401
                 logger.warning("Simulador: %s", type(exc).__name__)
-            delay = 8 if self.rules.fast else 30
+            delay = 2 if self.rules.short and self.running else 8 if self.rules.fast else 30
             if self.failures:
                 delay = min(30, 2 ** min(5,self.failures))
                 reason = "Volvé a vincular IOL" if self.auth_required else "Datos incompletos"
@@ -270,8 +285,9 @@ class Monitor:
 
     async def batch(self, symbols, function):
         results = {}
-        for i in range(0,len(symbols),6):
-            chunk = symbols[i:i+6]
+        width = 12 if self.rules.short else 6
+        for i in range(0,len(symbols),width):
+            chunk = symbols[i:i+width]
             async with self.connection() as session:
                 data = await asyncio.gather(*(function(session,s) for s in chunk),return_exceptions=True)
             for s, value in zip(chunk,data):
@@ -366,6 +382,7 @@ class Monitor:
     async def scan(self):
         self.phase = "Actualizando precios y señales"
         fast = self.rules.fast
+        short_mode = self.rules.short
         async def quote(session,s):
             if fast:
                 day=str(now().date())
@@ -397,7 +414,14 @@ class Monitor:
             return dict(price=price, time=timestamp.isoformat(), change=t["variation"], nominal=t["total_nominal_volume"])
 
         symbols = list(dict.fromkeys(list(self.positions) + [r["symbol"] for r in self.rows]))
+        if short_mode:
+            symbols = list(dict.fromkeys([*self.positions, *UNIVERSE]))
         prices = await self.batch([s for s in symbols if s in UNIVERSE],quote)
+        if short_mode != self.rules.short:
+            return
+        if short_mode:
+            self.short_scan(prices)
+            return
         prices.update(await self.option_prices())
         if not prices or fast != self.rules.fast:
             raise ValueError("No hay cotizaciones actuales")
@@ -435,6 +459,59 @@ class Monitor:
         self.cache()
         if set(self.positions) - prices.keys():
             raise ValueError("Posiciones con precio pendiente")
+
+    def short_scan(self, prices):
+        stamp = now()
+        valid = {s:q for s,q in prices.items()
+                 if -30 <= (stamp-datetime.fromisoformat(q["time"])).total_seconds() <= 120}
+        if not valid:
+            raise ValueError("Sin precios para cortos")
+        rules = self.rules
+        expired = not self.deadline or stamp >= self.deadline
+        held = set(self.positions)
+        self.proposals.clear()
+        self.genes = shorts.evolve(self.short_history)
+        rows = {}
+        for s,q in valid.items():
+            bars = q.get("bars", [])
+            if len(bars)<15:
+                continue
+            try:
+                info = shorts.signal(bars,self.genes)
+            except (ValueError, ArithmeticError,TypeError):
+                continue
+            rows[s] = dict(symbol=s,market=region(s),volume=sum(b["volume"] for b in bars[-15:]),
+                           price=q["price"],time=q["time"],basis="1 min",last=q["time"][:10],
+                           sessions=1,**info)
+        for s,pos in list(self.positions.items()):
+            if s not in valid or valid[s]["time"] < pos["time"]:
+                continue
+            q = valid[s]
+            score = rows.get(s,{}).get("scores",{}).get(pos["strategy"])
+            cause = shorts.exit_reason(pos,q,rules,expired,score)
+            if expired or marked_value(pos,pos["price"])<=0:
+                self.fill(dict(symbol=s,side="VENTA",price=pos["price"],time=pos["time"],
+                               strategy=pos["strategy"],reason=cause or "Margen agotado"))
+            elif cause and self.running:
+                self.propose(s,"VENTA",pos["price"],pos["strategy"],cause,pos["time"])
+        self.regimes = shorts.rank(list(rows.values()),rules,self.short_history,str(self.deadline))
+        self.rows = sorted(rows.values(), key=lambda x:(not x["accepted"],-x["priority"]))
+        self.last = stamp.isoformat()
+        if expired:
+            self.running = False
+        if not self.check_limit() and self.running and rules.entries and held.issubset(valid):
+            for row in self.rows:
+                s = row["symbol"]
+                if not row["accepted"] or s in held:
+                    continue
+                if any(e["symbol"]==s and e["time"]>=row["time"] for e in self.short_history[-100:]):
+                    continue
+                self.propose(s,"COMPRA",row["price"],row["strategy"],
+                             f"Corto · prioridad {row['priority']}",row["time"])
+        self.save()
+        self.cache()
+        if set(self.positions) - valid.keys():
+            raise ValueError("Pendiente cotización de corto")
 
     def decide(self, prices):
         r = self.rules
@@ -525,7 +602,7 @@ class Monitor:
                     self.propose(s,"COMPRA",row["price"],row["strategy"],reason,row["time"])
 
     def propose(self,s,side,price,strategy,reason,time):
-        if side == "COMPRA":
+        if side == "COMPRA" and not self.rules.short:
             if self.locked or (self.rules.leverage and self.risk()[region(s)]["available"] < price / 2):
                 return
             if self.rules.leverage:
@@ -581,6 +658,40 @@ class Monitor:
             if s in self.positions or len(self.positions)>=r.slots or sum(self.market(x)==m for x in self.positions)>=10:
                 return False
             cap = r.ars if m=="AR" else r.usd
+            if r.short:
+                if m not in self.session_balance or len(self.positions) >= r.slots:
+                    return False
+                row = next((x for x in self.rows if x["symbol"]==s and x.get("accepted")),None)
+                if (not row or row["time"] != item["time"] or row["price"] != price
+                        or row["strategy"] != item["strategy"] or not self.deadline or option):
+                    return False
+                base = self.session_balance[m]
+                cap = min(cap,base/10)
+                market_slots = sum(self.market(x)==m for x in self.positions)
+                multiple = 1
+                if (r.leverage and market_slots==9 and not any(
+                    self.market(x)==m and p.get("multiple",1)>1 for x,p in self.positions.items()
+                )):
+                    multiple = 2 if m=="AR" else 3
+                budget = min(cap,self.cash[m])
+                if multiple>1:
+                    budget = min(budget,self.risk()[m]["available"])
+                qty = int(budget/(price*(1/multiple+r.fee/100)))
+                if qty < 1:
+                    return False
+                margin = qty*price/multiple
+                cost = margin + qty*price*r.fee/100
+                if cost > budget+1e-8:
+                    return False
+                self.cash[m] -= cost
+                self.positions[s] = dict(short=True, multiple=multiple, margin=margin,
+                    opened=item["time"],entry=price,price=price,peak=price,qty=qty,cost=cost,
+                    strategy=item["strategy"],time=item["time"],floor=price*(1+r.stop/100),
+                    target=price*(1-r.target/100))
+                self.events = [dict(**item,short=True,multiple=multiple,qty=qty,pnl=None,
+                                    executed=now().isoformat()),*self.events[:199]]
+                self.check_limit()
+                return True
             leveraged = r.leverage and option is None
             budget = self.cash[m]
             if leveraged or option:
@@ -613,7 +724,10 @@ class Monitor:
             proceeds=marked_value(pos, price, r.fee)
             self.cash[m]+=proceeds
             pnl=proceeds-pos["cost"]
-            if pos.get("debt") or pos.get("option"):
+            if pos.get("short"):
+                item.update(short=True,multiple=pos["multiple"],returnPct=100*pnl/pos["cost"])
+                self.short_history.append(dict(**item,pnl=pnl))
+            if pos.get("multiple",1)>1 or pos.get("debt") or pos.get("option"):
                 self.trial_losses[m] += max(0.0, -pnl)
         self.check_limit()
         self.events=[dict(**item,qty=qty,pnl=pnl,executed=now().isoformat()),*self.events[:199]]

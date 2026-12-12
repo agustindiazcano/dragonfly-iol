@@ -8,21 +8,21 @@ import {fmt, money} from '@/lib/format';
 
 type Order = {symbol:string; time:string; price:number; side:string; reason:string; strategy:string; qty:number; pnl:number|null};
 type Outcome = {bonus:number;wins:number;losses:number;count:number};
-type Row = {learning?:{asset:Outcome;pair:Outcome;strategy:number;branch:number};priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
+type Row = {rsi?:number;reason?:string;learning?:{asset:Outcome;pair:Outcome;strategy:number;branch:number};priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
   strategy:string; score?:number; accepted:boolean; adx:number; rvol:number; macd:number; dea:number;
   lower:number; upper:number; scores:Record<string,number>};
-type Position = {debt?:number;option?:OptionQuote|null;cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
+type Position = {short?:boolean;multiple?:number;margin?:number;debt?:number;option?:OptionQuote|null;cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
 const numbers = {
   slots:'Posiciones simultáneas', ars:'Tope por compra ARS', usd:'Tope por compra USD', entry:'Entrada ≥', exit:'Salida ≤',
   stop:'Stop loss %', trail:'Distancia trailing %', target:'Objetivo %', giveback:'Retroceso de ganancia %', fee:'Comisión por lado %'
 };
-type Rules = Record<keyof typeof numbers,number> & {leverage?:boolean;options?:boolean;entries:boolean; overrides: Record<string,string>; mode:string; strategy:string; rotate:boolean; fast:boolean; trailing:boolean; protect:boolean};
+type Rules = Record<keyof typeof numbers,number> & {short?:boolean;leverage?:boolean;options?:boolean;entries:boolean; overrides: Record<string,string>; mode:string; strategy:string; rotate:boolean; fast:boolean; trailing:boolean; protect:boolean};
 type Alerts = {decline:number; cooldown:number; telegram:boolean; dots:boolean; trades:boolean; stops:boolean};
 type MarketPnl = {realized:number;floating:number;total:number;percent:number;count:number};
 type Total = {value:number; rate:number; time:string};
 type OptionQuote = {symbol:string;kind:'C'|'P';strike:number;expiry:string;bid:number;ask:number;time:string};
 type Budget = {limit:number;loss:number;reserved:number;available:number};
-type Snapshot = {locked?:boolean;risk?:Record<'AR'|'US',Budget>;optionQuotes?:OptionQuote[];optionError?:string;confirmed?:Total; markets:Record<string,string>; failures:number; authRequired:boolean;
+type Snapshot = {regimes?:Record<string,{trend:string;bears:number;count:number}>;generation?:number;locked?:boolean;risk?:Record<'AR'|'US',Budget>;optionQuotes?:OptionQuote[];optionError?:string;confirmed?:Total; markets:Record<string,string>; failures:number; authRequired:boolean;
   pnl: Record<'AR'|'US',MarketPnl>;
   rewards: Record<string,{wins:number;losses:number;count:number;bonus:number}>;
   deadline:string|null;
@@ -41,59 +41,117 @@ function Result({value, currency}:{value:number;currency:'ARS'|'USD'}) {
   </span>;
 }
 
-export function PnlStrip({data,rate}:{data: Snapshot;rate?:number|null}) {
-  const {AR,US}=data.pnl;
-  const [saved,setSaved]=useState<Total|null>(() => {
-    try {
-      const value=JSON.parse(localStorage.getItem('wiel.paper.pnl') || 'null');
-      return Number.isFinite(value?.value) && value.rate>0 && Date.parse(value.time) ? value : null;
-    } catch { return null; }
-  });
-  const current = rate && rate>0 && data.last && !data.failures && Date.now()-Date.parse(data.last)<90000
-    ? {value:AR.total+US.total*rate,rate,time:data.last} : null;
-  const confirmed=data.confirmed;
-  const backup = confirmed && (!saved || Date.parse(confirmed.time)>Date.parse(saved.time)) ? confirmed : saved;
-  const total=current ?? backup;
-  const value=total?.value, exchange=total?.rate, time=total?.time;
-  useEffect(()=>{
-    if (value==null || !Number.isFinite(value) || !exchange || !time) return;
-    const snapshot={value,rate:exchange,time};
-    setSaved(snapshot);
-    try {localStorage.setItem('wiel.paper.pnl',JSON.stringify(snapshot));} catch { /* Navegación privada */ }
-  },[value,exchange,time]);
+export function PnlStrip({data,rate}:{data?: Snapshot;rate?:number|null}) {
+  const {argentina} = useTerminal();
+  const pf = argentina.data;
+  const totalVal = pf?.total_valuation ?? null;
+  const exchange = pf?.exchange_rate ?? rate ?? data?.confirmed?.rate ?? null;
+  const pnlPost = pf?.portfolio_gain_amount ?? null;
+  const pnlPostPct = pf?.portfolio_gain_pct ?? null;
+
+  const positions = pf?.positions ?? [];
+  const usdCedears = positions.filter(p => p.asset.currency === 'USD');
+  const arsPositions = positions.filter(p => p.asset.currency === 'ARS');
+  const usdValArs = usdCedears.reduce((acc, p) => acc + (p.valuation ?? 0), 0);
+  const arsValArs = arsPositions.reduce((acc, p) => acc + (p.valuation ?? 0), 0);
+  const usdValUsd = exchange && exchange > 0 ? usdValArs / exchange : null;
+  const arsFree = pf?.balances.arg_ars?.available.t0 ?? 0;
+  const usdFree = pf?.balances.arg_usd?.available.t0 ?? 0;
+  const usdAvgChg = usdCedears.length
+    ? usdCedears.reduce((acc, p) => acc + p.daily_change_pct, 0) / usdCedears.length
+    : 0;
+  const arsAvgChg = arsPositions.length
+    ? arsPositions.reduce((acc, p) => acc + p.daily_change_pct, 0) / arsPositions.length
+    : 0;
+
   return <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-    <div className="rounded-xl border border-sky-300/20 bg-gradient-to-r from-sky-500/15 to-violet-500/10 px-5 py-4">
-      <div className="flex items-center justify-between text-sky-100 text-xs font-bold uppercase tracking-wider">PnL total · ARS
-        <Activity size={17}/></div>
-      <div className="text-[27px] leading-tight my-2 font-bold">{total?<Result value={total.value} currency="ARS"/>:'—'}</div>
-      <div className="text-xs text-slate-300">{total?(current?'IOL':'Último confirmado')+' · '+clock(total.time)+' · US$ 1 = $ '+fmt(total.rate):'Sin historial de conversión'}</div>
+    <div className="rounded-xl border border-teal-300/30 bg-gradient-to-r from-teal-500/15 to-sky-500/10 px-5 py-4 tabular-nums">
+      <div className="flex items-center justify-between text-teal-100 text-xs font-bold uppercase tracking-wider">
+        <span>Cuenta IOL · Resultado de cartera</span>
+        <button
+          type="button"
+          onClick={() => argentina.refresh()}
+          className="text-[11px] font-semibold px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+        >
+          Actualizar
+        </button>
+      </div>
+      <div className="text-[26px] leading-tight my-1.5 font-bold">
+        {pnlPost !== null ? <Result value={pnlPost} currency="ARS"/> : '—'}
+        {pnlPostPct !== null && (
+          <small className="ml-2 text-sm text-slate-300">
+            {pnlPostPct >= 0 ? '+' : ''}{fmt(pnlPostPct)} %
+          </small>
+        )}
+      </div>
+      <div className="text-xs text-slate-200 flex flex-wrap gap-x-3 gap-y-0.5">
+        <span>Patrimonio: <strong>{totalVal !== null ? money(totalVal, 'ARS') : '—'}</strong></span>
+      </div>
+      <div className="text-[11px] text-slate-400 mt-1">
+        IOL · {argentina.cached ? 'Último dato disponible · ' : ''} {positions.length} posiciones abiertas{exchange ? ` · US$ 1 = $ ${fmt(exchange)}` : ''}
+      </div>
     </div>
-    {(['AR','US'] as const).map(k=>{
-      const v=data.pnl[k], currency=k==='AR'?'ARS':'USD';
-      return <div key={k} className="rounded-xl border border-white/10 bg-slate-950/40 px-5 py-4 tabular-nums">
-        <div className="flex justify-between items-center text-xs text-slate-300">
-          <b>{k==='AR'?'Argentina · ARS':'EE. UU. · USD'} · PnL simulado</b>
-          <span>{v.count}/10 abiertas</span>
-        </div>
-        <div className="text-[24px] font-semibold my-1">
-          <Result value={v.total} currency={currency}/> <small className="text-sm text-slate-400">{v.percent.toLocaleString('es-AR',{maximumFractionDigits:3,signDisplay:'always'})} %</small>
-        </div>
-        <div className="flex gap-4 flex-wrap text-sm">
-          <span>Realizado <Result value={v.realized} currency={currency}/></span>
-          <span>Abierto <Result value={v.floating} currency={currency}/></span>
-        </div>
-      </div>;
-    })}
+
+    <div className="rounded-xl border border-white/10 bg-slate-950/45 px-5 py-4 tabular-nums">
+      <div className="flex justify-between items-center text-xs text-slate-300">
+        <b>Activos en USD · Cuenta IOL</b>
+        <span className="text-teal-300">{usdCedears.length} abiertas</span>
+      </div>
+      <div className="text-[23px] font-semibold my-1 text-white">
+        {usdValUsd !== null ? money(usdValUsd, 'USD') : money(usdValArs, 'ARS')}{' '}
+        <small className={`text-sm ${usdAvgChg >= 0 ? 'text-teal-300' : 'text-rose-300'}`}>
+          {usdAvgChg >= 0 ? '+' : ''}{fmt(usdAvgChg)} % día
+        </small>
+      </div>
+      <div className="flex gap-4 flex-wrap text-xs text-slate-300">
+        <span>Equiv. {money(usdValArs, 'ARS')}</span>
+        <span>Libre: <strong className="text-white">{money(usdFree, 'USD')}</strong></span>
+      </div>
+    </div>
+
+    <div className="rounded-xl border border-white/10 bg-slate-950/45 px-5 py-4 tabular-nums">
+      <div className="flex justify-between items-center text-xs text-slate-300">
+        <b>Activos en ARS · Cuenta IOL</b>
+        <span className="text-teal-300">{arsPositions.length} abiertas</span>
+      </div>
+      <div className="text-[23px] font-semibold my-1 text-white">
+        {money(arsValArs, 'ARS')}{' '}
+        <small className={`text-sm ${arsAvgChg >= 0 ? 'text-teal-300' : 'text-rose-300'}`}>
+          {arsAvgChg >= 0 ? '+' : ''}{fmt(arsAvgChg)} % día
+        </small>
+      </div>
+      <div className="flex gap-4 flex-wrap text-xs text-slate-300">
+        <span>{arsPositions.length} posiciones en ARS</span>
+        <span>Libre: <strong className="text-white">{money(arsFree, 'ARS')}</strong></span>
+      </div>
+    </div>
   </div>;
 }
 
 export function DashboardPnl() {
   const rate=useTerminal().argentina.data?.exchange_rate;
-  const feed=useIol<Snapshot>(url,6000);
-  return feed.data?.pnl ? <div className="px-3 pb-2"><PnlStrip data={feed.data} rate={feed.error?null:rate}/></div> : null;
+  return <div className="px-3 pb-2"><PnlStrip rate={rate}/></div>;
 }
 
+type IolOperation = {
+  symbol: string;
+  quantity: number;
+  amount: number;
+  price: number;
+  currency: 'ARS' | 'USD';
+  market: string;
+  term: string;
+  transaction_id: number;
+  order_date: string;
+  type: string;
+  status: string;
+  description?: string;
+};
+type IolActivities = { operations?: IolOperation[]; movements?: unknown[] };
+
 export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
+  const {argentina} = useTerminal();
+  const activities = useIol<IolActivities>('/api/iol/activities', 30000);
   const feed=useIol<Snapshot>(url,4000);
   const [contract,pick]=useState('');
   const [lots,size]=useState(1);
@@ -139,7 +197,7 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   const r=draft??m.rules, a=custom??m.alerts;
   const proposals=Object.values(m.proposals);
   const approve=(o:Order)=><div key={o.symbol} className="flex items-center flex-wrap gap-2 bg-violet-900/30 p-2">
-    Simulación · {o.side} {o.symbol} a {fmt(o.price)} · {o.strategy} · {o.reason}
+    Simulación · {m.rules.short?(o.side==='COMPRA'?'Abrir corto':'Cubrir corto'):o.side} {o.symbol} a {fmt(o.price)} · {o.strategy} · {o.reason}
     <button className={btn} disabled={busy} onClick={()=>command('confirm',{symbol:o.symbol,time:o.time})}>Confirmar simulación</button>
   </div>;
   if(chat)return m.rules.mode==='agent'?<div>{proposals.map(approve)}{message}</div>:null;
@@ -169,8 +227,8 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   return <section id="monitor" className="space-y-3 text-[13px] tabular-nums max-w-[1800px] mx-auto pt-2">
     <div className="flex flex-wrap gap-3 items-center px-1 lg:sticky lg:top-[56px] z-10 bg-[#080f1f] py-2 rounded-xl">
       <span className="rounded-xl bg-teal-300/10 text-teal-200 p-2.5"><Bot size={24}/></span>
-      <div><h2 className="text-[21px] font-bold leading-tight">Bot multiactivo</h2>
-      <span className="text-slate-400">Simulación · {positions.length}/{m.rules.slots} posiciones · {m.running?'Activo':'Pausado'}</span></div>
+      <div><h2 className="text-[21px] font-bold leading-tight">Bot multiactivo · Cuenta IOL</h2>
+      <span className="text-slate-400">Simulación de Wiel · {positions.length}/{m.rules.slots} posiciones · {m.running?'Bot activo':'Pausado'}</span></div>
       <div className="flex items-center gap-1 rounded-xl p-1 border border-white/10 bg-slate-950/70 sm:ml-auto" role="group" aria-label="Modo del bot">
         {Object.entries({auto:'Automático',agent:'Con agente',manual:'Manual'}).map(([mode,label])=>
           <button key={mode} type="button" disabled={busy || mode===m.rules.mode} aria-pressed={mode===m.rules.mode}
@@ -207,7 +265,8 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
     </p>}
     {m.pnl && <PnlStrip data={m} rate={feed.error?null:rate}/>}
     <div className="flex gap-4 flex-wrap text-slate-300">
-      <span>{m.rules.fast?'Intradiario · 1 min':'Diario'}</span>
+      <span>{m.rules.short?'Cortos simulados · 1 min':m.rules.fast?'Intradiario · 1 min':'Diario'}</span>
+      {m.rules.short && Object.entries(m.regimes??{}).map(([k,v])=><span key={k}>{k} · {v.trend} · {v.bears}/{v.count} en baja</span>)}
       {m.deadline && <span>Fin de sesión · {clock(m.deadline)}</span>}
       <span>Comisión por lado · {m.rules.fee} %</span>
       {m.rules.rotate && <span className="text-amber-200">Rotación activa · permite entradas bajo el umbral</span>}
@@ -217,7 +276,7 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
     {message && <p role="status" className="text-amber-200">{message}</p>}
     <details id="riesgo" ref={riskPanel} open={riskOpen} onToggle={e=>showRisk(e.currentTarget.open)}
       className="scroll-mt-28 rounded-xl border border-indigo-300/25 bg-indigo-950/25 p-3">
-      <summary className="cursor-pointer font-semibold">Riesgo simulado · {m.risk ? <>{m.rules.leverage?'Margen 2×':'Sin apalancamiento'} · Opciones {m.rules.options?'habilitadas':'apagadas'}</> : 'Configuración no disponible'}</summary>
+      <summary className="cursor-pointer font-semibold">Riesgo simulado · {m.risk ? <>{m.rules.leverage?(m.rules.short?'Margen escalonado':'Margen 2×'):'Sin apalancamiento'} · Opciones {m.rules.options?'habilitadas':'apagadas'}</> : 'Configuración no disponible'}</summary>
       {!m.risk ? <p role="status" className="mt-3 text-amber-200">
         El backend conectado todavía no ofrece margen 2× ni opciones GGAL. Actualizá y reiniciá el backend de Wiel para habilitar los controles. Solo se aplican al simulador local.
       </p> : <>
@@ -234,8 +293,8 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       <p className="mb-3 text-slate-300">Margen y primas comparten el 10% inicial de cada moneda. Las ganancias no reponen pérdidas. Si se pierde ese 10% en una moneda, se bloquean todas las entradas. La simulación 2× no cobra intereses.</p>
       <div className="flex gap-3 flex-wrap">
         <button className={btn} disabled={busy||(!m.rules.leverage&&m.locked)} aria-pressed={!!m.rules.leverage}
-          onClick={()=>apply({leverage:!m.rules.leverage})}>{m.rules.leverage?'Desactivar':'Activar'} margen aislado 2× para nuevas compras de acciones</button>
-        <button className={btn} disabled={busy||(!m.rules.options&&m.locked)} aria-pressed={!!m.rules.options}
+          onClick={()=>apply({leverage:!m.rules.leverage})}>{m.rules.leverage?'Desactivar':'Activar'} {m.rules.short?'margen en el décimo cupo por mercado (AR 2×, US 3×)':'margen aislado 2× para nuevas compras de acciones'}</button>
+        <button className={btn} disabled={busy||m.rules.short||(!m.rules.options&&m.locked)} aria-pressed={!!m.rules.options}
           onClick={()=>apply({options:!m.rules.options})}>{m.rules.options?'Desactivar':'Activar'} compra manual de opciones GGAL</button>
       </div>
       {m.rules.options && !m.locked && <div className="mt-3 space-y-2">
@@ -263,21 +322,22 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
         </select></label>
         {(Object.keys(numbers) as (keyof typeof numbers)[]).map(k=><label key={k}>{numbers[k]}
           <input type="number" step="any" className={field} value={r[k]} onChange={e=>edit({...r,[k]:Number(e.target.value)})}/></label>)}
-        <label><input type="checkbox" checked={r.fast} onChange={e=>edit({...r,fast:e.target.checked})}/> Sesión rápida · 3 horas</label>
-        <label><input type="checkbox" checked={r.rotate} onChange={e=>edit({...r,rotate:e.target.checked})}/> Completar cupos bajo el umbral</label>
+        <label><input type="checkbox" disabled={positions.length>0} checked={!!r.short}
+          onChange={e=>edit({...r,short:e.target.checked,fast:true,rotate:false,options:false,leverage:false})}/> Solo cortos simulados · 50 min</label>
+        <label><input type="checkbox" disabled={r.short} checked={r.fast} onChange={e=>edit({...r,fast:e.target.checked})}/> {r.short?'Sesión intradiaria':'Sesión rápida · 3 horas'}</label>
+        <label><input type="checkbox" disabled={r.short} checked={r.rotate} onChange={e=>edit({...r,rotate:e.target.checked})}/> Completar cupos bajo el umbral</label>
         <label><input type="checkbox" checked={r.trailing} onChange={e=>edit({...r,trailing:e.target.checked})}/> Trailing stop</label>
         <label><input type="checkbox" checked={r.protect} onChange={e=>edit({...r,protect:e.target.checked})}/> Seguir ganancia desde el objetivo</label>
       </div>
       <p className="text-slate-300 mb-2">Sin seguimiento de ganancia se vende al alcanzar el objetivo. Pausar detiene también las salidas. Los stops ya ajustados no retroceden.</p>
       <button className={btn} disabled={busy} onClick={()=>command(m.running?'start':'configure',{rules:r})}>Aplicar configuración</button>
-      <p className="mt-3">Pesos % · MACD / ADX direccional / Bollinger / volumen / impulso</p>
+      <p className="mt-3">Pesos % · MACD / ADX direccional / Bollinger / volumen / impulso{m.rules.short?' / RSI':''}</p>
       {Object.entries(m.weights).map(([k,v])=><p key={k}>{k} · {v.join(' / ')}</p>)}
     </details>
     {proposals.map(approve)}
-    <div className="grid gap-3 grid-cols-1 xl:grid-cols-[minmax(0,1.9fr)_minmax(320px,1fr)]">
       <section className="macos-glass overflow-hidden min-w-0">
         <div className="flex flex-wrap justify-between gap-2 items-center px-4 py-3">
-          <h3 className="text-base font-bold">Posiciones abiertas · {positions.length}</h3>
+          <h3 className="text-base font-bold">Posiciones simuladas de Wiel · {positions.length}</h3>
           <span className="text-xs text-slate-400">Efectivo · {money(m.cash.AR,'ARS')} / {money(m.cash.US,'USD')}</span>
         </div>
         <div className="overflow-auto max-h-[345px]">
@@ -287,11 +347,11 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
               const row=m.rows.find(x=>x.symbol===s);
               const sync=(!!v.option || (row?.time===v.time && row.price===v.price && !!row.scores)) && Date.now()-Date.parse(v.time)<120000;
               return <tr key={s} className="border-t border-white/5 hover:bg-white/5">
-                <td className="text-left px-3 py-1.5"><b>{s}</b> × {v.qty}{v.debt?' · 2×':''}
+                <td className="text-left px-3 py-1.5"><b>{s}</b> × {v.qty}{v.short?' · Corto '+v.multiple+'×':v.debt?' · 2×':''}
                   <div className={sync?'text-teal-300 text-[10px]':'text-amber-300 text-[10px]'}>{sync?(v.option?'Demanda':row?.basis):'Sin sincronizar'} · {v.time.slice(11,19)}</div></td>
                 <td>{v.option?<>GGAL · {v.strategy} · {v.qty/100} lotes</>:strategyPicker(s,v.strategy)}</td>
                 <td className="px-2">{fmt(v.entry)}</td><td className="px-2">{fmt(v.price)}</td>
-                <td className="px-2 font-semibold"><Result value={Math.max(0,v.price*v.qty-(v.debt??0))-v.cost} currency={currency(s)}/></td>
+                <td className="px-2 font-semibold"><Result value={Math.max(0,v.short?(v.margin??0)+(v.entry-v.price)*v.qty:v.price*v.qty-(v.debt??0))-v.cost} currency={currency(s)}/></td>
                 <td className="px-2 text-rose-200">{fmt(v.floor)}</td><td className="px-2 text-teal-200">{fmt(v.target)}</td>
                 <td><button className="mx-2 px-2 py-1 rounded-md border border-white/15 hover:bg-rose-400/20" disabled={busy} onClick={()=>command('manual',{side:'VENTA',symbol:s,time:v.time})}>Cerrar</button></td>
               </tr>;
@@ -300,17 +360,94 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
           {!positions.length && <p className="p-5">Sin posiciones abiertas.</p>}
         </div>
       </section>
+    <div className="grid gap-3 grid-cols-1 xl:grid-cols-[minmax(0,1.9fr)_minmax(320px,1fr)]">
       <section className="macos-glass overflow-hidden min-w-0">
-        <h3 className="text-base font-bold px-4 py-3">Operaciones simuladas · {m.events.length}</h3>
-        <div className="max-h-[345px] overflow-y-auto">
-          {m.events.map((o,i)=><div key={i} className="flex gap-3 px-4 py-2.5 border-t border-white/10 items-center">
-            <span className={o.side==='COMPRA'?'text-teal-300':'text-rose-300'}>{o.side==='COMPRA'?<ArrowDownRight size={18}/>:<ArrowUpRight size={18}/>}</span>
-            <div className="flex-1"><b>{o.side} · {o.symbol}</b>
-              <div className="text-xs text-slate-400">{o.time.slice(11,19)} · {o.strategy} · {o.reason}</div></div>
-            <div className="text-right">{o.qty} × {money(o.price,currency(o.symbol))}
-              {o.pnl!=null && <div className="font-bold"><Result value={o.pnl} currency={currency(o.symbol)}/></div>}</div>
-          </div>)}
-          {!m.events.length && <p className="p-4">Sin operaciones.</p>}
+        <div className="flex flex-wrap justify-between gap-2 items-center px-4 py-3">
+          <h3 className="text-base font-bold">
+            Posiciones abiertas en IOL · {argentina.data?.positions.length ?? 0}
+          </h3>
+          <span className="text-xs text-slate-300">
+            Efectivo libre IOL ·{' '}
+            {argentina.data?.balances.arg_ars ? money(argentina.data.balances.arg_ars.available.t0, 'ARS') : '—'}
+            {' / '}
+            {argentina.data?.balances.arg_usd ? money(argentina.data.balances.arg_usd.available.t0, 'USD') : '—'}
+          </span>
+        </div>
+        <div className="overflow-auto max-h-[380px]">
+          <table className="w-full text-right whitespace-nowrap text-[12px]">
+            <thead className="sticky top-0 bg-[#142137] text-slate-300">
+              <tr>
+                {['Activo', 'Mercado', 'Cantidad', 'Precio unit. (ARS)', 'Var. diaria', 'Valuación (ARS)'].map(t => (
+                  <th key={t} className={`px-3 py-2 ${t === 'Activo' ? 'text-left' : ''}`}>{t}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...(argentina.data?.positions ?? [])]
+                .sort((a, b) => b.daily_change_pct - a.daily_change_pct)
+                .map((pos, idx) => (
+                  <tr key={`${pos.asset.symbol}-${idx}`} className="border-t border-white/5 hover:bg-white/5">
+                    <td className="text-left px-3 py-2">
+                      <b>{pos.asset.symbol}</b>
+                      <div className="text-[10.5px] text-slate-400 max-w-[200px] truncate">{pos.asset.description}</div>
+                    </td>
+                    <td className="px-3 text-slate-400">{pos.asset.market}</td>
+                    <td className="px-3">{fmt(pos.quantity)}</td>
+                    <td className="px-3">{money(pos.unit_price, 'ARS')}</td>
+                    <td className={`px-3 font-semibold ${pos.daily_change_pct > 0 ? 'text-teal-300' : pos.daily_change_pct < 0 ? 'text-rose-300' : 'text-slate-300'}`}>
+                      {pos.daily_change_pct > 0 ? '+' : ''}{fmt(pos.daily_change_pct)} %
+                    </td>
+                    <td className="px-3 font-semibold text-white">
+                      {pos.valuation !== null ? money(pos.valuation, 'ARS') : '—'}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          {!(argentina.data?.positions.length) && (
+            <p className="p-5 text-slate-400">{argentina.error ?? (argentina.data ? 'Sin posiciones en IOL.' : 'Consultando IOL…')}</p>
+          )}
+        </div>
+      </section>
+      <section className="macos-glass overflow-hidden min-w-0">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h3 className="text-base font-bold">
+            Operaciones en IOL · {activities.data?.operations?.length ?? 0}
+          </h3>
+          <button
+            type="button"
+            onClick={() => { argentina.refresh(); activities.refresh(); }}
+            className="text-xs px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-slate-200 cursor-pointer"
+          >
+            Actualizar
+          </button>
+        </div>
+        <div className="max-h-[380px] overflow-y-auto">
+          {(activities.data?.operations ?? []).map((op) => {
+            const isBuy = op.type.toLowerCase().includes('compra');
+            return (
+              <div key={op.transaction_id} className="flex gap-3 px-4 py-2.5 border-t border-white/10 items-center">
+                <span className={isBuy ? 'text-teal-300' : 'text-rose-300'}>
+                  {isBuy ? <ArrowDownRight size={18}/> : <ArrowUpRight size={18}/>}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <b>{op.type.toUpperCase()} · {op.symbol}</b>
+                  <div className="text-xs text-slate-400 truncate">
+                    {op.order_date.slice(11, 19)} · #{op.transaction_id} · {op.status} ({op.term.toUpperCase()})
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="font-semibold text-white">
+                    {money(op.amount, op.currency === 'USD' ? 'USD' : 'ARS')}
+                  </div>
+                  <div className="text-[11px] text-slate-400">{op.market}</div>
+                </div>
+              </div>
+            );
+          })}
+          {!(activities.data?.operations?.length) && (
+            <p className="p-4 text-slate-400">{activities.error ?? 'Consultando operaciones en IOL…'}</p>
+          )}
         </div>
       </section>
     </div>
@@ -323,22 +460,22 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
     </div>
     <div className="flex flex-wrap gap-2 items-center">
       {(['AR','US'] as const).map(k=><button key={k} className={btn+(market===k?' text-teal-300':'')} onClick={()=>select(k)}>{k==='AR'?'Merval':'EE. UU.'} · Top 10</button>)}
-      <span>Volumen nominal · 30 días · {m.coverage}/{m.total} símbolos con historial</span>
+      <span>{m.rules.short?'Volumen de 15 velas · '+m.rows.length+' activos · Generación '+m.generation:'Volumen nominal · 30 días · '+m.coverage+'/'+m.total+' símbolos con historial'}</span>
     </div>
     <div className="overflow-auto max-h-96">
       <table className="w-full text-right whitespace-nowrap">
-        <thead className="sticky top-0 bg-slate-900"><tr>{['#','Activo','Volumen','Precio','MACD / DEA','ADX','RVOL','Bandas','Estrategia','Base','Prioridad','Entrada'].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
+        <thead className="sticky top-0 bg-slate-900"><tr>{['#','Activo','Volumen','Precio','MACD / DEA','RSI','ADX','RVOL','Bandas','Estrategia','Base','Prioridad','Entrada'].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
         <tbody>{rows.map(x=><tr className="border-t border-white/10" key={x.symbol}>
           <td>{x.rank}</td><td className="font-bold">{x.symbol}{x.basis && <small className="block text-slate-400">Indic. {x.basis}</small>}</td><td>{fmt(x.volume)}</td>
           <td>{x.price?fmt(x.price):'—'}</td>
-          {x.score==null?<td colSpan={8}>Sin señal disponible</td>:<>
-          <td>{fmt(x.macd)} / {fmt(x.dea)}</td><td>{fmt(x.adx)}</td><td>{fmt(x.rvol)}</td><td>{fmt(x.lower)} – {fmt(x.upper)}</td>
+          {x.score==null?<td colSpan={10}>Sin señal disponible</td>:<>
+          <td>{fmt(x.macd)} / {fmt(x.dea)}</td><td>{x.rsi==null?'—':fmt(x.rsi)}</td><td>{fmt(x.adx)}</td><td>{fmt(x.rvol)}</td><td>{fmt(x.lower)} – {fmt(x.upper)}</td>
           <td className="p-2">{strategyPicker(x.symbol,x.strategy)}</td><td title={JSON.stringify(x.scores)} className="text-teal-300">{fmt(x.score)}</td><td>{fmt(x.priority)}
             {x.learning && <small className="block text-slate-300">
               Activo {x.learning.asset.bonus} · Estrat. {x.learning.strategy} · Par {x.learning.pair.bonus} · Rama {x.learning.branch}
             </small>}
           </td>
-          <td>{m.locked?'Bloqueada':m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.exploratory?'Rotación':x.accepted?'Apta':'Esperar'}</td></>}
+          <td>{m.locked?'Bloqueada':m.rules.mode==='manual'?<button className={btn} disabled={busy||(m.rules.short&&!x.accepted)||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>{m.rules.short?'Abrir corto':'Simular compra'}</button>:x.exploratory?'Rotación':x.accepted?'Apta':x.reason??'Esperar'}</td></>}
         </tr>)}</tbody>
       </table>
     </div>

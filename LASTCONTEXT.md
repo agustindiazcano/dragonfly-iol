@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Monitor y cartera IOL
+
+Se integraron los cambios pendientes del monitor y del panel de IOL sobre la rama principal actualizada. Los cortos son una simulación local opcional, apagada por defecto e independiente de la cuenta IOL. El panel separa posiciones y operaciones de IOL del historial de Wiel. El resultado de cartera se toma de IOL cuando está disponible, sin saldos de referencia particulares en el código. La caché persistente del navegador se limita a datos de mercado. Verificados el build de Next y un escenario sintético aislado de apertura y cierre de 20 posiciones al vencimiento.
+
 ## Botón Conectar IOL
 
 El header muestra «Conectar IOL» apenas se inicia sesión, sin exigir email verificado. En la terminal local envía al OAuth de solo lectura de IOL y pasa a «IOL conectado» cuando la cuenta responde. En el sitio público abre una explicación de cómo vincular desde la terminal local, porque el backend desplegado no guarda credenciales de IOL por usuario. Vincular IOL por usuario en la nube queda pendiente y exige diseñar el almacenamiento seguro de tokens.
