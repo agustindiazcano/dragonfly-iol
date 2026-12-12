@@ -94,12 +94,19 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
 | 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
 | 22c | ✅ | Landing `/mcp` en el frontend para conectar Wiel MCP en 1 clic desde Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop | 19 |
+| 22a | ✅ | Asistente financiero conversacional Gemini IA + Voz bidireccional (SSE `/api/ai/chat`, WebSocket Gemini Live `/api/ai/live`, 6 tools de solo lectura y UI de voz en `AgentDrawer`) | 2 |
+| 22b | 🟡 | Validar en vivo contra Vertex AI / Gemini Live con credenciales ADC autorizadas en GCP (`nasa-tango-horizon`) y confirmar cuotas de `gemini-4-live` / `google/gemini-4-neon` | 22a |
 
 ## Infra
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL 16, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
 | 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
+
+### Integración de Lucas
+
+- [x] Compatibilizar chat, voz y página MCP con monitor, simulación y rutas locales.
+- [ ] Ensayar texto y voz con un usuario autorizado y verificar las cuotas de Gemini (22b).
 
 ### Backtest intradiario · tarea 16
 

@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Integración de Gemini, voz y MCP
+
+Se combinaron #30, #42 y #44 con el monitor, las propuestas PAPER y las rutas históricas locales. FastAPI inicia el gestor de sesiones MCP y recupera el monitor solo en local. El transporte HTTP funciona sin instalar el servidor stdio opcional. La terminal conserva el acceso a /mcp sin vinculación y usa el puerto local 8000 por defecto. Se verificaron la compilación de Next.js, el estado de IA y las siete herramientas anunciadas por MCP. Pendiente una conversación real de texto y voz con credenciales autorizadas.
+
 ## Integración de la demo
 
 El [reparto de nueve tareas](docs/reparto-demo.md) está completo en los PR #45 a #53. El PR #55 integra el motor intradiario. Se verificó la paridad de los informes intradiarios HTTP y MCP con los cambios de #55 a #58 y datos sintéticos en PostgreSQL local. Falta ensayar con históricos de mercado y confirmar con Lucas y Balta el consumo desde la interfaz. La demo offline sigue disponible con python -m demo.run_demo desde backend.
@@ -98,8 +102,16 @@ Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de l
 Además se integraron los seis módulos puros del motor determinístico, riesgo, DSL y métricas de backtest (avances parciales de las **tareas 11 a 16**):
 - **Tarea 13 (`backend/app/execution/risk.py`)**: motor puro de costos ida y vuelta sin duplicación (reutilizando `TradingCostBreakdown` de `quant/regime.py`), stop loss, take profit y trailing stop causales (porcentual y ATR con trinquete monotónico), ejecución de gaps en `bar.open` y política determinista de colisión intra-vela (`CollisionPolicy.CONSERVATIVE` por defecto).
 - **Tarea 14 (`backend/app/quant/macro.py`)**: matriz 10.C para `^TNX`, `^GSPC` y `BTCUSDT` con filtro `|correlation| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `quant/betas.py` y cálculo de `macro_beta` en `[-1, 1]`.
+## Última tarea
+Se implementó el **asistente financiero conversacional de Wiel con Gemini IA (texto en streaming + voz bidireccional en tiempo real)** en la rama `feat/gemini-ai-voice`:
+- **Chat streaming (`backend/app/ai/chat.py`, `backend/app/ai/sessions.py`)**: `POST /api/ai/chat` (SSE), `GET /api/ai/status` y `GET/DELETE /api/ai/sessions/{session_id}` reutilizando Vertex AI (ADC keyless) con fallback opcional a Gemini API, sesiones aisladas por `(user_id, session_id)` con TTL, cancelación y límites de uso/rate-limit.
+- **Voz bidireccional (`backend/app/ai/live.py`)**: relay WebSocket `WS /api/ai/live` hacia **Gemini Live API** (`gemini-4-live` en Vertex AI `global` y fallback Gemini Developer API) con validación de `Origin`, límite de duración (`600s`), `contextWindowCompression`, barge-in (`interrupted`), transcripciones compartidas con el chat y sin persistencia de audio.
+- **Inteligencia financiera solo lectura (`backend/app/ai/tools.py`)**: 6 herramientas de solo lectura (`get_quotes`, `get_technical_indicators`, `get_volume_ranking`, `get_betas_and_regime`, `get_backtest_results`, `get_portfolio_composition` condicionada a autorización explícita local) sin modificar `ingestion/`, `quant/`, `execution/`, `backtest/` ni `iol_auth.py`.
+- **Frontend (`AgentDrawer.tsx`, `VoiceControls.tsx`, `ChatMessageBubble.tsx`, `aiClient.ts`, `useGeminiVoice.ts`, `TerminalContext.tsx`, `/api/ai/*`)**: reemplazo del chat simulado por SSE real, captura PCM 16kHz + VAD/barge-in + reproducción progresiva PCM 24kHz, selector de voz, historial compartido texto↔voz y fallback seguro a texto si falla la voz.
+- **Infra y arquitectura (`docs/ai-voice-architecture.md`, `infra/terraform/main.tf`, `deploy.sh`)**: documentación de modelos verificados, IAM, costos y limitaciones; Cloud Run `timeout` subido a `900s`, `--session-affinity` y variables `VERTEX_LIVE_MODEL` / `ALLOWED_ORIGINS` alineadas.
 
 ### Contexto de integraciones previas
+- Se integraron los seis módulos puros del motor determinístico, riesgo, DSL y métricas de backtest (avances parciales de las **tareas 11 a 16**): `backend/app/execution/risk.py` (costos ida y vuelta, SL/TP/trailing stop y `CollisionPolicy.CONSERVATIVE`) y `backend/app/quant/macro.py` (matriz 10.C con filtro `|correlation| >= 0.35` y ventana causal `(0, 48h]` para FOMC/earnings).
 - **Cloud Run / Cloud SQL / Vertex AI**: `wiel-api` desplegado en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`, proyecto `nasa-tango-horizon`, `us-central1`) vía Terraform y WIF, con cliente keyless de Vertex AI (`google/gemini-4-carbon`, `google/gemini-4-neon`, `google/gemini-4-hydrogen`).
 - Cuenta IOL consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
 - PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start (`backend/app/ingestion/warm_start.py`) carga velas diarias de 180 días e intradiarias por rango explícito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
@@ -129,6 +141,7 @@ Se integraron las sesiones con el ranking histórico, señales, costos, stops y 
 - No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio en `macro.py` para convertir explícitamente desde `decimal_per_bp` de `betas.py` a `per_pct_point` de la matriz 10.C.
 - Riesgo y simulación (`backend/app/execution/risk.py`): `CollisionPolicy.CONSERVATIVE` prioriza stops adversos sobre `TAKE_PROFIT` en colisiones intra-vela y ejecuta gaps al precio `bar.open`; no se creó `backend/app/execution/__init__.py`.
 - FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local (`K_SERVICE` en Cloud Run). Conexión Cloud Run → Cloud SQL vía Unix socket y deploy con WIF sin tests según `AGENTS.md`.
+- El asistente Gemini IA + Voz usa exclusivamente herramientas de solo lectura (allowlist cerrada, sin ejecución de órdenes), no almacena audio ni loguea secretos, y mantiene la consulta de cartera IOL bloqueada salvo opt-in explícito en entorno local.
 
 ## Próximos pasos
 Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/daytrading.py`, `quant/macro.py`, `execution/risk.py`, `execution/dsl.py` y `backtest/metrics.py`) en el backtester completo (`POST /backtest/run`), el ejecutor simulado (`execute_deterministic_order`) y FastMCP, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.

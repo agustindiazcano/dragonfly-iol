@@ -161,7 +161,7 @@ resource "google_cloud_run_v2_service" "backend" {
   template {
     service_account  = google_service_account.backend.email
     session_affinity = true
-    timeout          = "300s"
+    timeout          = "900s"
 
     scaling {
       min_instance_count = 0
@@ -237,6 +237,22 @@ resource "google_cloud_run_v2_service" "backend" {
       env {
         name  = "VERTEX_MODEL_FAST"
         value = "google/gemini-4-hydrogen"
+      }
+      env {
+        name  = "VERTEX_LIVE_LOCATION"
+        value = var.vertex_location
+      }
+      env {
+        name  = "VERTEX_LIVE_MODEL"
+        value = "gemini-4-live"
+      }
+      env {
+        name  = "GEMINI_LIVE_MODEL"
+        value = "gemini-4-live"
+      }
+      env {
+        name  = "AI_VOICE_MAX_DURATION_SEC"
+        value = "600"
       }
       env {
         name  = "DB_HOST"

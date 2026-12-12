@@ -17,6 +17,8 @@ from mcp.types import TextContent
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.ai.chat import router as ai_chat_router
+from app.ai.live import router as ai_live_router
 from app.config import get_settings
 from app.db import check_postgres_health
 from app.llm.vertex import get_llm_config_summary
@@ -452,6 +454,9 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
     m.save()
     return m.snapshot()
 
+
+app.include_router(ai_chat_router)
+app.include_router(ai_live_router)
 
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):

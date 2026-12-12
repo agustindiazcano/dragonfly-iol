@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { usePathname } from 'next/navigation';
 import { Monitor } from '@/components/terminal/Monitor';
@@ -11,6 +11,12 @@ import Link from 'next/link';
 import { instruments } from '@/data/assets';
 import { useIol, type Portfolio } from '@/lib/account';
 import { fmt, fmtQty, money } from '@/lib/format';
+import {
+  clearAiSession,
+  getOrCreateAiIdentity,
+  resetAiSession,
+  streamAiChat,
+} from '@/lib/aiClient';
 import type {
   Alert,
   Asset,
@@ -41,6 +47,11 @@ interface TerminalContextValue {
   activePortfolioTab: PortfolioTab;
   isAgentOpen: boolean;
   chatMessages: ChatMessage[];
+  isChatStreaming: boolean;
+  aiSessionId: string;
+  aiUserId: string;
+  portfolioAuthorized: boolean;
+  setPortfolioAuthorized: (authorized: boolean) => void;
   activeModal: ModalType;
   activeView: TerminalView;
   setActiveView: (view: TerminalView) => void;
@@ -61,6 +72,9 @@ interface TerminalContextValue {
   openAgent: () => void;
   closeAgent: () => void;
   sendChatMessage: (text: string) => void;
+  cancelChatMessage: () => void;
+  clearChatSession: () => void;
+  appendVoiceTranscript: (role: 'user' | 'assistant', text: string, toolsUsed?: string[]) => void;
   openModal: (modal: ModalType) => void;
   closeModal: () => void;
 }
@@ -105,14 +119,26 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [activePortfolioTab, setActivePortfolioTab] = useState<PortfolioTab>(0);
   const [isAgentOpen, setIsAgentOpen] = useState<boolean>(false);
+  const [aiIdentity, setAiIdentity] = useState<{ userId: string; sessionId: string }>(() => ({
+    userId: '',
+    sessionId: '',
+  }));
+  const [isChatStreaming, setIsChatStreaming] = useState<boolean>(false);
+  const [portfolioAuthorized, setPortfolioAuthorized] = useState<boolean>(false);
+  const chatAbortRef = useRef<AbortController | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
+      modality: 'text',
       content:
-        'Conectado a precios reales de Merval, Bolsa USA, ETFs y Opciones. Elegí un activo y preguntame por su cotización, tu posición o tu saldo.',
+        'Soy el asistente financiero de Wiel (Gemini IA). Podés escribirme o hablarme por micrófono para consultar cotizaciones, indicadores técnicos, volumen, betas/régimen o tu cartera autorizada.',
     },
   ]);
+
+  useEffect(() => {
+    setAiIdentity(getOrCreateAiIdentity());
+  }, []);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeView, setActiveView] = useState<TerminalView>('terminal');
   const [minimizedPanels, setMinimizedPanels] = useState<MinimizedPanel[]>([]);
@@ -140,10 +166,59 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const openAgent = useCallback(() => setIsAgentOpen(true), []);
   const closeAgent = useCallback(() => setIsAgentOpen(false), []);
 
+  const cancelChatMessage = useCallback(() => {
+    if (chatAbortRef.current) {
+      chatAbortRef.current.abort();
+      chatAbortRef.current = null;
+    }
+    setIsChatStreaming(false);
+    setChatMessages((prev) =>
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
+    );
+  }, []);
+
+  const clearChatSession = useCallback(() => {
+    cancelChatMessage();
+    const prevSessionId = aiIdentity.sessionId;
+    const prevUserId = aiIdentity.userId;
+    if (prevSessionId && prevUserId) {
+      void clearAiSession(prevSessionId, prevUserId);
+    }
+    const nextIdentity = resetAiSession();
+    setAiIdentity(nextIdentity);
+    setChatMessages([
+      {
+        id: makeId('welcome'),
+        role: 'assistant',
+        modality: 'text',
+        content:
+          'Nueva sesión iniciada. Podés escribirme o activar el micrófono para continuar con Wiel.',
+      },
+    ]);
+  }, [aiIdentity.sessionId, aiIdentity.userId, cancelChatMessage]);
+
+  const appendVoiceTranscript = useCallback(
+    (role: 'user' | 'assistant', rawText: string, toolsUsed?: string[]) => {
+      const text = rawText.trim();
+      if (!text) return;
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: makeId(role === 'user' ? 'vusr' : 'vast'),
+          role,
+          content: text,
+          modality: 'voice',
+          toolsUsed: toolsUsed && toolsUsed.length > 0 ? [...toolsUsed] : undefined,
+        },
+      ]);
+    },
+    []
+  );
+
   const sendChatMessage = useCallback(
     (rawText: string) => {
       const text = rawText.trim();
-      if (!text) return;
+      if (!text || !selectedAsset) return;
 
       setIsAgentOpen(true);
 
@@ -167,13 +242,139 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         const sorted = [...assets].sort((a,b) => b.change24h - a.change24h);
         reply = sorted.map(a => a.symbol + ' ' + fmt(a.change24h) + '%').join(' · ');
       }
+
+      // Cancel any in-flight stream before starting a new turn
+      if (chatAbortRef.current) cancelChatMessage();
+      const controller = new AbortController();
+      chatAbortRef.current = controller;
+
+      const identity =
+        aiIdentity.sessionId && aiIdentity.userId ? aiIdentity : getOrCreateAiIdentity();
+      if (!aiIdentity.sessionId) {
+        setAiIdentity(identity);
+      }
+
+      const userMsgId = makeId('usr');
+      const assistantMsgId = makeId('ast');
+
       setChatMessages((prev) => [
         ...prev,
-        { id: makeId('usr'), role: 'user', content: text },
-        { id: makeId('ast'), role: 'assistant', content: reply },
+        { id: userMsgId, role: 'user', content: text, modality: 'text' },
+        {
+          id: assistantMsgId,
+          role: 'assistant',
+          content: '',
+          modality: 'text',
+          toolsUsed: [],
+          isStreaming: true,
+        },
       ]);
+      setIsChatStreaming(true);
+
+      const frontendContext: Record<string, unknown> = {
+        selected_asset: {
+          symbol: selectedAsset.symbol,
+          name: selectedAsset.name,
+          category: selectedAsset.category,
+          price: selectedAsset.price,
+          currency: selectedAsset.currency,
+          change24h: selectedAsset.change24h,
+          source: selectedAsset.source ?? 'En vivo',
+        },
+        quotes_snapshot: assets.slice(0, 12).map((a) => ({
+          symbol: a.symbol,
+          price: a.price,
+          currency: a.currency,
+          change24h: a.change24h,
+          source: a.source ?? 'En vivo',
+        })),
+      };
+
+      void streamAiChat(
+        {
+          message: text,
+          sessionId: identity.sessionId,
+          userId: identity.userId,
+          tier: 'neon',
+          selectedSymbol: selectedAsset.symbol,
+          portfolioAuthorized,
+          frontendContext,
+        },
+        {
+          onDelta: (delta) => {
+            setChatMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, content: m.content + delta } : m
+              )
+            );
+          },
+          onToolCall: (toolName) => {
+            setChatMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const current = m.toolsUsed ?? [];
+                return current.includes(toolName)
+                  ? m
+                  : { ...m, toolsUsed: [...current, toolName] };
+              })
+            );
+          },
+          onDone: (payload) => {
+            setChatMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const tools =
+                  payload.tools_used && payload.tools_used.length > 0
+                    ? payload.tools_used
+                    : m.toolsUsed;
+                return {
+                  ...m,
+                  content:
+                    m.content.trim() ||
+                    'No se recibió contenido de respuesta. Intentá reformular tu consulta.',
+                  toolsUsed: tools,
+                  isStreaming: false,
+                };
+              })
+            );
+            if (chatAbortRef.current === controller) {
+              chatAbortRef.current = null;
+              setIsChatStreaming(false);
+            }
+          },
+          onError: (detail) => {
+            setChatMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      content: m.content
+                        ? `${m.content}\n\n[Error: ${detail}]`
+                        : `${detail}\n\nResumen local de IOL · ${reply}`,
+                      isStreaming: false,
+                      isError: true,
+                    }
+                  : m
+              )
+            );
+            if (chatAbortRef.current === controller) {
+              chatAbortRef.current = null;
+              setIsChatStreaming(false);
+            }
+          },
+        },
+        controller.signal
+      );
     },
-    [assets, argentina.data, usa.data, selectedAsset]
+    [
+      aiIdentity,
+      cancelChatMessage,
+      assets,
+      argentina.data,
+      usa.data,
+      portfolioAuthorized,
+      selectedAsset,
+    ]
   );
 
   const openModal = useCallback((modal: ModalType) => setActiveModal(modal), []);
@@ -214,6 +415,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   }
 
   const value: TerminalContextValue = {
+    isChatStreaming, aiSessionId: aiIdentity.sessionId, aiUserId: aiIdentity.userId,
+    portfolioAuthorized, setPortfolioAuthorized, cancelChatMessage, clearChatSession, appendVoiceTranscript,
     paper, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
     isAgentOpen, chatMessages, activeModal, candles, historySource, timeframe, setTimeframe,
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
