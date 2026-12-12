@@ -10,7 +10,7 @@ Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlo
 _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
 |---|---|---|---|
-| C1 | 🔴 | Contrato inicial (45 min): `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` mergeados a `main` | A + B |
+| C1 | ✅ | Contrato inicial: `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` implementados | A + B |
 | C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
 | C3 | ✅ | Ejemplos JSON de los seis contratos en `backend/mocks/`, disponibles hasta el Sync Point 1 | B |
@@ -26,7 +26,7 @@ La tarea 6 está completada. Los adaptadores de respaldo quedan disponibles para
 _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
+| 2 | ✅ | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL (`/health` desplegado en Cloud Run + Cloud SQL y cliente Vertex AI) | — |
 | 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`). Implementado en rama propia. | 2 |
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
@@ -66,8 +66,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ## Infra
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 23 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
-| 24 | 🟢 | GitHub Actions para build y deploy (sin tests) | 23 |
+| 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL 16, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
+| 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
 
 ## Fase 4 · Opcional
 | # | Prioridad | Tarea | Depende de |

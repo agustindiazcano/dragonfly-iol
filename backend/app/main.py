@@ -5,20 +5,85 @@ from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
-from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 from mcp.types import TextContent
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from app.config import get_settings
+from app.db import check_postgres_health
+from app.llm.vertex import get_llm_config_summary
 
 from .iol_auth import IOL_MCP_URL, LocalTokenStorage, authorize, iol_oauth
 
-app = FastAPI(title="Wiel · Cuenta IOL")
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+settings = get_settings()
+
+app = FastAPI(
+    title="Wiel API",
+    version="0.1.0",
+    description="Backend FastAPI de Wiel con PostgreSQL, Vertex AI (Gemini 4 Neon/Carbon/Hydrogen) e IOL MCP.",
+)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=["127.0.0.1", "localhost", "*.run.app", "*.a.run.app"],
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 oauth_lock = asyncio.Lock()
 storage = LocalTokenStorage()
 login: asyncio.Task[None] | None = None
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"service": settings.service_name, "status": "running"}
+
+
+def _health_response() -> JSONResponse:
+    vertex_info = get_llm_config_summary()
+    try:
+        postgres_info = check_postgres_health()
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "ok",
+                "service": settings.service_name,
+                "postgres": postgres_info,
+                "vertex_ai": vertex_info,
+            },
+        )
+    except Exception as exc:  # noqa: BLE001
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "service": settings.service_name,
+                "postgres": {
+                    "status": "error",
+                    "error": str(exc),
+                },
+                "vertex_ai": vertex_info,
+            },
+        )
+
+
+@app.get("/health")
+def health() -> JSONResponse:
+    return _health_response()
+
+
+@app.get("/api/health")
+def api_health() -> JSONResponse:
+    return _health_response()
 
 
 @app.post("/iol/connect")
