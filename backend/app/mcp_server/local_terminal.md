@@ -20,9 +20,18 @@ El cliente de IA inicia un proceso por `stdio` en el mismo equipo que Wiel. No h
 | `read_market` | Cotización y puntas por símbolo en mayúsculas. Con `timeframe` devuelve las últimas velas disponibles. |
 | `read_iol` | `balances` o `positions` por país (`argentina` o `estados_Unidos`), `operations`, `movements`, `stops` y `order_status` con `order_id`. La actividad se limita a los campos conocidos. Un registro vacío indica que no se reconocieron campos. |
 | `read_paper_monitor` | Estado virtual, reglas, cartera simulada, resultados, propuestas y configuración de avisos. Consultar el monitor activa el seguimiento local. |
-| `control_paper_monitor` | `start` usa las reglas vigentes, incluso el modo automático si está seleccionado. `pause` detiene decisiones y salidas sin cerrar posiciones. `open` y `close` requieren `symbol` y usan precio y hora del monitor. `close_all` solicita vender toda la cartera virtual al último precio registrado y requiere la versión del backend que admite esa acción. |
+| `get_bot_plan` | Lee el plan del bot (capital, activos, estrategia, reparto, riesgo) con `valid`, `missing_fields` y `warnings`. |
+| `set_bot_plan` | Cambia solo los campos indicados (merge parcial, siempre PAPER). Si la respuesta trae `missing_fields`, el agente debe preguntar al usuario por cada uno en vez de inventarlos. Ante «invertir toda la plata» debe pedir activos, estrategia, reparto y límites de riesgo. |
+| `start_bot` | Prende el bot con el plan guardado. Con capital `ALL_IN` exige `confirm_all_in=true` (solo si el usuario lo aceptó expresamente) y la ventana muestra el resumen del plan (activos, estrategia, reparto, riesgo). Si el backend responde 409, devuelve `missing_fields` con la instrucción de preguntar. |
+| `stop_bot` | Apaga el bot sin cerrar posiciones. |
+| `get_bot_status` | Estado del bot: si corre, posiciones y resultado simulados. |
+| `control_paper_monitor` | Solo emergencia: `close_all` solicita vender toda la cartera virtual al último precio registrado y requiere la versión del backend que admite esa acción. El agente ya no abre ni cierra operaciones sueltas (`open`, `close`) ni usa `start` y `pause`: lo hace el bot. |
 | `set_paper_alerts` | Configura caída porcentual (`decline`), minutos de silencio (`cooldown`), avisos de operaciones (`trades`) y de stops (`stops`). Conserva los canales existentes. |
 
 Cada lectura privada y cada cambio requiere aceptar una ventana nativa de Windows. La opción predeterminada es **No**. Si el cambio necesita consultar el monitor primero, hay dos confirmaciones. Sin escritorio interactivo de Windows o con `K_SERVICE` se rechazan estas solicitudes. El modelo no recibe un parámetro para aprobarlas.
 
-El único POST permitido se dirige al simulador local de Wiel. El servidor no vincula cuentas, no cambia permisos, no configura destinos ni envía mensajes de prueba. El seguimiento y las operaciones virtuales pueden activar los avisos ya configurados. Si hay un error de comunicación, revisá el estado en Wiel antes de repetir una acción.
+Las únicas escrituras permitidas (`PUT /api/bot/plan`, `POST /api/bot/start`, `POST /api/bot/stop` y el monitor local) se dirigen al backend local de Wiel. `start_bot` pide dos confirmaciones: una para leer el plan y otra con el resumen. El servidor no vincula cuentas, no cambia permisos, no configura destinos ni envía mensajes de prueba. El seguimiento y las operaciones virtuales pueden activar los avisos ya configurados. Si hay un error de comunicación, revisá el estado en Wiel antes de repetir una acción.
+
+## Validación manual
+
+Sin suites de tests. Se probó con un backend simulado del contrato en `127.0.0.1:8000` (`http.server` con `GET/PUT /api/bot/plan`, `POST /api/bot/start` con 409 y `missing_fields`, `POST /api/bot/stop`, `GET /api/bot/status`), un cliente `fastmcp.Client` en memoria y `_confirm` reemplazado para registrar los textos de las ventanas. Verificado: merge parcial, rechazo de enums inválidos, bloqueo de `start_bot` ALL_IN sin `confirm_all_in`, resumen en la ventana, y que `open` ya no es una acción válida. Falta probar con el backend real (`feat/bot-plan-api`) y las ventanas nativas.

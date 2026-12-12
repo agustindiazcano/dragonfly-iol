@@ -218,3 +218,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance · Reparto del portfolio (feat/bot-allocation)
 - **Hecho:** [`backend/app/execution/allocation.py`](backend/app/execution/allocation.py) con `allocate_portfolio(*, method, cash, assets, max_position_pct, one_way_total_rate)` (EQUAL, MANUAL, SCORE, VOL_PARITY, tope por activo con redistribución, exceso en caja con aviso). Firma, unidades y validación manual en [allocation.md](backend/app/execution/allocation.md). Sin suites.
 - 🟡 Importarla desde el router del bot (P1) sin cambiar la firma. Decidir de dónde salen `score` y `vol` por activo (señales de `quant` y volatilidad realizada hasta la última barra cerrada).
+
+## MCP local: control del bot
+- [x] Herramientas `get_bot_plan`, `set_bot_plan`, `start_bot`, `stop_bot` y `get_bot_status`; `control_paper_monitor` queda solo con `close_all`.
+- [ ] 🟡 Probar el MCP contra el backend real de `feat/bot-plan-api` (contrato y 409) y con las ventanas nativas de Windows.
+- [ ] 🟡 Actualizar el prompt del agente del sitio (`backend/app/ai/`) para que use el plan y no opere a mano.
