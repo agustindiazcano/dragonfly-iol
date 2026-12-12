@@ -4,9 +4,11 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
-Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
+Se agregó la landing pública `/mcp` en el frontend (`frontend/src/app/mcp/page.tsx` y `frontend/src/components/mcp/McpLanding.tsx`) con estética Liquid Glass para conectar el servidor FastMCP de Wiel en 1 clic desde **Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop**. Incluye selector de entorno (Cloud Run / Local), copia directa de URL y comandos/JSON, catálogo de las 7 tools determinísticas con prompts de ejemplo copiables, enlace en `Header.tsx`, acceso directo desde la pantalla de vinculación de `TerminalContext.tsx` y bypass en `Providers.tsx` para que `/mcp` funcione sin requerir vinculación previa de IOL. Verificado con `tsc --noEmit` y `next build` (`○ /mcp`).
 
 ## Contexto anterior
+
+- Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
 
 ### Avance Agente 4 · Integración quant/analysis.py
 Se creó `backend/app/quant/analysis.py` integrando sin duplicar fórmulas `app.quant.regime`, `app.quant.macro` y `app.quant.score` sobre `IndicatorSnapshot`, devolviendo los contratos existentes (`IndicatorSnapshot`, `ScoreResult`, `list[BetaRecommendation]`) y los modelos Pydantic v2 de composición para API y MCP (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`).

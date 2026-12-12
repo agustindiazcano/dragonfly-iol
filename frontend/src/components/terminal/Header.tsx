@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bot, Sparkles } from 'lucide-react';
+import { Bot, Plug, Sparkles } from 'lucide-react';
 import { MacToggle } from '@/components/terminal/MacToggle';
 import { useTerminal } from '@/context/TerminalContext';
 import { fmt } from '@/lib/format';
@@ -143,6 +143,13 @@ export function Header() {
         >
           <Bot className="w-3.5 h-3.5" />
           <span>Trading System</span>
+        </Link>
+        <Link
+          href="/mcp"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[13px] font-semibold text-[#8ee0ff] hover:bg-[#5AC8FA]/15 transition"
+        >
+          <Plug className="w-3.5 h-3.5" />
+          <span>MCP</span>
         </Link>
       </nav>
 

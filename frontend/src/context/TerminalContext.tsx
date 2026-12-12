@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { instruments } from '@/data/assets';
 import { useIol, type Portfolio } from '@/lib/account';
 import { fmt, fmtQty, money } from '@/lib/format';
@@ -190,7 +191,10 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       {quotes.reconnect && <form action="http://127.0.0.1:8000/iol/connect" method="post" target="_blank" rel="noopener">
         <button className="rounded bg-slate-700 p-3">Vincular IOL · Elegí Solo lectura</button>
       </form>}
-      <button onClick={() => {setIsLiveEnabled(true); quotes.refresh(); argentina.refresh(); usa.refresh();}}>Actualizar</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="rounded bg-white/10 hover:bg-white/20 px-4 py-2 text-sm cursor-pointer" onClick={() => {setIsLiveEnabled(true); quotes.refresh(); argentina.refresh(); usa.refresh();}}>Actualizar</button>
+        <Link href="/mcp" className="rounded bg-[#b8a0ff] text-[#140d31] font-semibold px-4 py-2 text-sm hover:brightness-105">Conectar MCP de Wiel →</Link>
+      </div>
     </main>;
   }
 
