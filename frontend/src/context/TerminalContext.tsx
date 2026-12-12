@@ -7,6 +7,12 @@ import {
   INITIAL_POSITIONS_BY_SYMBOL,
 } from '@/data/assets';
 import { fmt, fmtQty, money } from '@/lib/format';
+import {
+  clearAiSession,
+  getOrCreateAiIdentity,
+  resetAiSession,
+  streamAiChat,
+} from '@/lib/aiClient';
 import type {
   Alert,
   Asset,
@@ -58,6 +64,11 @@ interface TerminalContextValue {
   tradeMessage: string;
   isAgentOpen: boolean;
   chatMessages: ChatMessage[];
+  isChatStreaming: boolean;
+  aiSessionId: string;
+  aiUserId: string;
+  portfolioAuthorized: boolean;
+  setPortfolioAuthorized: (authorized: boolean) => void;
   activeModal: ModalType;
   activeView: TerminalView;
   setActiveView: (view: TerminalView) => void;
@@ -86,6 +97,9 @@ interface TerminalContextValue {
   openAgent: () => void;
   closeAgent: () => void;
   sendChatMessage: (text: string) => void;
+  cancelChatMessage: () => void;
+  clearChatSession: () => void;
+  appendVoiceTranscript: (role: 'user' | 'assistant', text: string, toolsUsed?: string[]) => void;
   openModal: (modal: ModalType) => void;
   closeModal: () => void;
 }
@@ -122,14 +136,26 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [tradeMessage, setTradeMessage] = useState<string>('');
 
   const [isAgentOpen, setIsAgentOpen] = useState<boolean>(false);
+  const [aiIdentity, setAiIdentity] = useState<{ userId: string; sessionId: string }>(() => ({
+    userId: '',
+    sessionId: '',
+  }));
+  const [isChatStreaming, setIsChatStreaming] = useState<boolean>(false);
+  const [portfolioAuthorized, setPortfolioAuthorized] = useState<boolean>(false);
+  const chatAbortRef = useRef<AbortController | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
+      modality: 'text',
       content:
-        'Conectado a precios reales de Merval, Bolsa USA, ETFs y Opciones. Elegí un activo y preguntame por su cotización, tu posición o tu saldo.',
+        'Soy el asistente financiero de Wiel (Gemini IA). Podés escribirme o hablarme por micrófono para consultar cotizaciones, indicadores técnicos, volumen, betas/régimen o tu cartera autorizada.',
     },
   ]);
+
+  useEffect(() => {
+    setAiIdentity(getOrCreateAiIdentity());
+  }, []);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeView, setActiveView] = useState<TerminalView>('terminal');
   const [isLiveEnabled, setIsLiveEnabled] = useState<boolean>(true);
@@ -413,6 +439,55 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const openAgent = useCallback(() => setIsAgentOpen(true), []);
   const closeAgent = useCallback(() => setIsAgentOpen(false), []);
 
+  const cancelChatMessage = useCallback(() => {
+    if (chatAbortRef.current) {
+      chatAbortRef.current.abort();
+      chatAbortRef.current = null;
+    }
+    setIsChatStreaming(false);
+    setChatMessages((prev) =>
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
+    );
+  }, []);
+
+  const clearChatSession = useCallback(() => {
+    cancelChatMessage();
+    const prevSessionId = aiIdentity.sessionId;
+    const prevUserId = aiIdentity.userId;
+    if (prevSessionId && prevUserId) {
+      void clearAiSession(prevSessionId, prevUserId);
+    }
+    const nextIdentity = resetAiSession();
+    setAiIdentity(nextIdentity);
+    setChatMessages([
+      {
+        id: makeId('welcome'),
+        role: 'assistant',
+        modality: 'text',
+        content:
+          'Nueva sesión iniciada. Podés escribirme o activar el micrófono para continuar con Wiel.',
+      },
+    ]);
+  }, [aiIdentity.sessionId, aiIdentity.userId, cancelChatMessage]);
+
+  const appendVoiceTranscript = useCallback(
+    (role: 'user' | 'assistant', rawText: string, toolsUsed?: string[]) => {
+      const text = rawText.trim();
+      if (!text) return;
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: makeId(role === 'user' ? 'vusr' : 'vast'),
+          role,
+          content: text,
+          modality: 'voice',
+          toolsUsed: toolsUsed && toolsUsed.length > 0 ? [...toolsUsed] : undefined,
+        },
+      ]);
+    },
+    []
+  );
+
   const sendChatMessage = useCallback(
     (rawText: string) => {
       const text = rawText.trim();
@@ -420,48 +495,150 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
       setIsAgentOpen(true);
 
-      const tokens = text.toUpperCase().split(/\W+/);
-      const matchedAsset = assets.find((a) => tokens.includes(a.symbol)) ?? selectedAsset;
-      const holding = positionsBySymbol[matchedAsset.symbol] ?? 0;
-
-      let reply = `${matchedAsset.symbol} (${matchedAsset.category}) cotiza a ${money(
-        matchedAsset.price,
-        matchedAsset.currency
-      )} [${matchedAsset.source ?? 'En vivo'}]. Variación en 24 h de ${fmt(
-        matchedAsset.change24h
-      )} %. Tenés ${fmtQty(holding)} unidades por ${money(
-        holding * matchedAsset.price,
-        matchedAsset.currency
-      )}.`;
-
-      if (/saldo|cartera|efectivo|mep/i.test(text)) {
-        reply = `Patrimonio total estimado de ${money(equity)}. Efectivo disponible ${money(
-          cash
-        )}. Invertido ${money(equity - cash)} (Dólar MEP ref: $ ${fmt(mepRate)}).`;
-      } else if (/orden/i.test(text)) {
-        reply = `${orders.length} órdenes pendientes y ${history.length} ejecuciones simuladas.`;
-      } else if (/compar|mejor/i.test(text)) {
-        const sorted = [...assets].sort((a, b) => b.change24h - a.change24h);
-        const best = sorted[0];
-        const worst = sorted[sorted.length - 1];
-        reply = `Mayor suba en 24 h: ${best.symbol} (+${fmt(
-          best.change24h
-        )} %). Mayor caída: ${worst.symbol} (${fmt(worst.change24h)} %).`;
-      } else if (
-        !/activ|precio|posici|analiz|resum|cotiza/i.test(text) &&
-        !assets.some((a) => text.toUpperCase().includes(a.symbol))
-      ) {
-        reply =
-          'Puedo consultar el saldo (y dólar MEP), resumir activos de Merval, Bolsa USA, ETF u Opciones, comparar variaciones o contar órdenes.';
+      // Cancel any in-flight stream before starting a new turn
+      if (chatAbortRef.current) {
+        chatAbortRef.current.abort();
       }
+      const controller = new AbortController();
+      chatAbortRef.current = controller;
+
+      const identity =
+        aiIdentity.sessionId && aiIdentity.userId ? aiIdentity : getOrCreateAiIdentity();
+      if (!aiIdentity.sessionId) {
+        setAiIdentity(identity);
+      }
+
+      const userMsgId = makeId('usr');
+      const assistantMsgId = makeId('ast');
 
       setChatMessages((prev) => [
         ...prev,
-        { id: makeId('usr'), role: 'user', content: text },
-        { id: makeId('ast'), role: 'assistant', content: reply },
+        { id: userMsgId, role: 'user', content: text, modality: 'text' },
+        {
+          id: assistantMsgId,
+          role: 'assistant',
+          content: '',
+          modality: 'text',
+          toolsUsed: [],
+          isStreaming: true,
+        },
       ]);
+      setIsChatStreaming(true);
+
+      const frontendContext: Record<string, unknown> = {
+        selected_asset: {
+          symbol: selectedAsset.symbol,
+          name: selectedAsset.name,
+          category: selectedAsset.category,
+          price: selectedAsset.price,
+          currency: selectedAsset.currency,
+          change24h: selectedAsset.change24h,
+          source: selectedAsset.source ?? 'En vivo',
+        },
+        mep_rate_ref: mepRate,
+        simulated_terminal_summary: {
+          is_simulated: true,
+          cash_usd: cash,
+          equity_usd: equity,
+          pending_orders: orders.length,
+          executed_orders: history.length,
+        },
+        quotes_snapshot: assets.slice(0, 12).map((a) => ({
+          symbol: a.symbol,
+          price: a.price,
+          currency: a.currency,
+          change24h: a.change24h,
+          source: a.source ?? 'En vivo',
+        })),
+      };
+
+      void streamAiChat(
+        {
+          message: text,
+          sessionId: identity.sessionId,
+          userId: identity.userId,
+          tier: 'neon',
+          selectedSymbol: selectedAsset.symbol,
+          portfolioAuthorized,
+          frontendContext,
+        },
+        {
+          onDelta: (delta) => {
+            setChatMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId ? { ...m, content: m.content + delta } : m
+              )
+            );
+          },
+          onToolCall: (toolName) => {
+            setChatMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const current = m.toolsUsed ?? [];
+                return current.includes(toolName)
+                  ? m
+                  : { ...m, toolsUsed: [...current, toolName] };
+              })
+            );
+          },
+          onDone: (payload) => {
+            setChatMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsgId) return m;
+                const tools =
+                  payload.tools_used && payload.tools_used.length > 0
+                    ? payload.tools_used
+                    : m.toolsUsed;
+                return {
+                  ...m,
+                  content:
+                    m.content.trim() ||
+                    'No se recibió contenido de respuesta. Intentá reformular tu consulta.',
+                  toolsUsed: tools,
+                  isStreaming: false,
+                };
+              })
+            );
+            if (chatAbortRef.current === controller) {
+              chatAbortRef.current = null;
+            }
+            setIsChatStreaming(false);
+          },
+          onError: (detail) => {
+            setChatMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      content: m.content
+                        ? `${m.content}\n\n[Error: ${detail}]`
+                        : detail,
+                      isStreaming: false,
+                      isError: true,
+                    }
+                  : m
+              )
+            );
+            if (chatAbortRef.current === controller) {
+              chatAbortRef.current = null;
+            }
+            setIsChatStreaming(false);
+          },
+        },
+        controller.signal
+      );
     },
-    [assets, cash, equity, history.length, mepRate, orders.length, positionsBySymbol, selectedAsset]
+    [
+      aiIdentity,
+      assets,
+      cash,
+      equity,
+      history.length,
+      mepRate,
+      orders.length,
+      portfolioAuthorized,
+      selectedAsset,
+    ]
   );
 
   const openModal = useCallback((modal: ModalType) => setActiveModal(modal), []);
@@ -505,6 +682,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       tradeMessage,
       isAgentOpen,
       chatMessages,
+      isChatStreaming,
+      aiSessionId: aiIdentity.sessionId,
+      aiUserId: aiIdentity.userId,
+      portfolioAuthorized,
+      setPortfolioAuthorized,
       activeModal,
       candles,
       historySource,
@@ -525,6 +707,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       openAgent,
       closeAgent,
       sendChatMessage,
+      cancelChatMessage,
+      clearChatSession,
+      appendVoiceTranscript,
       openModal,
       closeModal,
       activeView,
@@ -561,6 +746,13 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       history,
       historySource,
       isAgentOpen,
+      isChatStreaming,
+      aiIdentity.sessionId,
+      aiIdentity.userId,
+      portfolioAuthorized,
+      cancelChatMessage,
+      clearChatSession,
+      appendVoiceTranscript,
       liveStatus,
       mepRate,
       openAgent,

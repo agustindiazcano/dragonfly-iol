@@ -66,6 +66,11 @@ export interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
   content: string;
+  modality?: 'text' | 'voice';
+  toolsUsed?: string[];
+  isStreaming?: boolean;
+  isError?: boolean;
+  createdAt?: string;
 }
 
 export type Timeframe = '5m' | '15m' | '1h' | '4h' | '1D';

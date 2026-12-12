@@ -65,6 +65,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
 | 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+| 22a | ✅ | Asistente financiero conversacional Gemini IA + Voz bidireccional (SSE `/api/ai/chat`, WebSocket Gemini Live `/api/ai/live`, 6 tools de solo lectura y UI de voz en `AgentDrawer`) | 2 |
+| 22b | 🟡 | Validar en vivo contra Vertex AI / Gemini Live con credenciales ADC autorizadas en GCP (`nasa-tango-horizon`) y confirmar cuotas de `gemini-4-live` / `google/gemini-4-neon` | 22a |
 
 ## Infra
 | # | Prioridad | Tarea | Depende de |

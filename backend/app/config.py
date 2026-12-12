@@ -43,6 +43,18 @@ class Settings(BaseSettings):
     gemini_model_neon: str = "gemini-4-neon"
     gemini_model_hydrogen: str = "gemini-4-hydrogen"
 
+    # Gemini Live API (bidirectional voice)
+    vertex_live_location: str = "global"
+    vertex_live_model: str = "gemini-4-live"
+    gemini_live_model: str = "gemini-4-live"
+
+    # AI Assistant Guardrails & Session Limits
+    ai_max_turns_per_session: int = 40
+    ai_max_message_chars: int = 4000
+    ai_session_ttl_seconds: int = 1800
+    ai_rate_limit_per_minute: int = 20
+    ai_voice_max_duration_sec: int = 600
+
     # PostgreSQL (supports TCP locally or Cloud SQL Unix socket /cloudsql/...)
     database_url: str | None = None
     db_host: str = "localhost"
