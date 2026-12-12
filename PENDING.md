@@ -25,7 +25,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 |---|---|---|---|
 | 1 | 🔴 | Inicializar Next.js + TypeScript en `frontend/` | — |
 | 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
-| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`) | 2 |
+| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`). Implementado en rama propia. | 2 |
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
