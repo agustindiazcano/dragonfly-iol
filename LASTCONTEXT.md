@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Markdown en el chat del agente (P9)
+Los mensajes del agente (texto y transcripción de voz, que pasan por el mismo `ChatMessageBubble`) se renderizan con `frontend/src/components/terminal/MarkdownMessage.tsx`: `react-markdown` + `remark-gfm`, sin `rehype-raw` ni `dangerouslySetInnerHTML`. El HTML embebido se ve como texto inerte; las imágenes no se cargan (se muestra el enlace como texto); solo enlaces http/https/mailto, con `target="_blank"` y `rel="noopener noreferrer"`. Soporta encabezados, negrita/cursiva, listas (y de tareas), citas, código en línea y bloques con scroll horizontal, tablas con scroll horizontal y números tabulares, y saltos de línea. Componente y burbuja memoizados con `React.memo` (el historial no se re-renderiza por token); el Markdown incompleto en streaming se tolera. Los mensajes del usuario siguen siendo texto plano. Se reemplazó el autolink con regex anterior (remark-gfm autoenlaza).
+Validación manual en Chrome local con una página temporal (no commiteada) a 400 px: negrita, listas mixtas con tareas, tabla ancha, bloque largo, enlace externo, `javascript:`/`data:`, `<script>`/`<img onerror>`, imagen remota, streaming truncado. No probado: tema NERV (el cajón usa colores heredados, sin estilos propios), voz real, respuestas reales del modelo.
+
 ## Lectura de inversiones por voz y texto
 
 El agente usa get_portfolio directamente para cartera y rendimiento. Las operaciones y stops se consultan por separado. Se conserva la separación entre la sesión IOL del usuario y el acceso local autorizado. La interfaz borra ambas transcripciones provisionales en turn_complete. Prueba en memoria con 25 posiciones y acceso sin vínculo denegado. La consulta directa a IOL respondió por la conexión del asistente. No se verificó el token de la cuenta del navegador.

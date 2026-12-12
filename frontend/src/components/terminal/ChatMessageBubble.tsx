@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { MarkdownMessage } from './MarkdownMessage';
 import { AlertCircle, AudioLines, MessageSquare } from 'lucide-react';
 
 export interface ChatBubbleProps {
@@ -26,7 +27,7 @@ function formatToolLabel(toolName: string): string {
   return TOOL_LABELS[toolName] ?? toolName;
 }
 
-export function ChatMessageBubble({
+function ChatMessageBubbleBase({
   role,
   content,
   modality,
@@ -80,16 +81,17 @@ export function ChatMessageBubble({
         </div>
       )}
 
-      <p className="m-0 whitespace-pre-line break-words">
-        {role === 'assistant' ? content.split(/(https:\/\/(?:iol\.invertironline\.com\/User\/Articulo\?articleId=\d+(?:&search=True)?|agustindiazcano\.github\.io\/dragonfly-iol\/mcp\/|mcp\.invertironline\.com(?=\s|$)))/g)
-          .map((part, i) => i % 2 ? <a key={i} className="underline break-all" href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part) : content}
-        {isStreaming && (
-          <span
-            aria-label="Escribiendo"
-            className="inline-block w-[6px] h-[14px] align-middle ml-1 rounded-[2px] bg-[#b8a0ff] animate-pulse"
-          />
-        )}
-      </p>
+      {isUser ? (
+        <p className="m-0 whitespace-pre-line break-words">{content}</p>
+      ) : (
+        <MarkdownMessage content={content} />
+      )}
+      {isStreaming && (
+        <span
+          aria-label="Escribiendo"
+          className="inline-block w-[6px] h-[14px] align-middle ml-1 rounded-[2px] bg-[#b8a0ff] animate-pulse"
+        />
+      )}
 
       {uniqueTools.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2 pt-2 border-t border-white/10">
@@ -106,3 +108,5 @@ export function ChatMessageBubble({
     </div>
   );
 }
+
+export const ChatMessageBubble = React.memo(ChatMessageBubbleBase);
