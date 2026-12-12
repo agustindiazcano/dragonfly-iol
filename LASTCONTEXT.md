@@ -3,6 +3,9 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
+Se revisaron los pendientes de datos contra el código de ingestión. El [plan de integración de la demo](docs/integracion-demo.md) separa las lecturas históricas del bot en vivo y propone el contrato del backtest diario. Falta confirmarlo con Lucas antes de registrar rutas y conectar la terminal.
+
+## Terminal y motor
 Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones de GGAL, velas, saldos, tenencias y actividad provienen de consultas de lectura. Se retiraron los datos ficticios, las fuentes alternativas de la terminal y la ejecución manual y automática. Los indicadores y las alertas son locales.
 
 Se verificaron en Chrome las dos carteras, las cotizaciones, el libro de GGAL, el histórico y los movimientos. El backend restringe las llamadas a una lista de consultas. Las rutas locales permanecen fuera de Cloud Run. Los permisos otorgados a IOL se muestran en la cartera y se administran en IOL.

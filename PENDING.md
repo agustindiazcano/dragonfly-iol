@@ -31,14 +31,14 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 |---|---|---|---|
 | 2 | ✅ | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL (`/health` desplegado en Cloud Run + Cloud SQL y cliente Vertex AI) | — |
 | 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`). Implementado y mergeado. Pendiente aplicar a Cloud SQL. | 2 |
-| 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
+| 4 | 🟡 | OAuth2 de IOL v2 implementado. Falta validar en sandbox. | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
-| 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: carga local de velas diarias de 180 d?as y rangos intradiarios implementada en `backend/app/ingestion/warm_start.py`; falta integrar indicadores; persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
-| 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC _(módulo puro `backend/app/quant/betas.py` implementado; falta integrar con warm-start/DB)_ | 7 |
-| 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking *(en curso: cálculo puro en `backend/app/quant/volume.py`; pendiente persistencia en `volume_rankings` y actualización real en `assets.is_tracked`)* | 7 |
+| 6 | ✅ | Adaptadores de respaldo implementados para Yahoo Finance, Binance, FRED y calendario FOMC. | — |
+| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Integrar la generación de snapshots intradiarios. | 3, 4, 6 |
+| 8 | ✅ | Betas móviles y R² contra tasas, S&P 500 y BTC integrados en los snapshots diarios de PostgreSQL. | 7 |
+| 9 | ✅ | Ranking histórico Top 10/20 y seguimiento persistidos por mercado en ingestion/rankings.py. El ranking en vivo corresponde al bot. | 7 |
 
-✅ **Tarea #4 completada.** El conector OAuth2 de IOL API v2 está implementado. Queda pendiente validar la autenticación en sandbox.
+Ver [orden de integración y propuesta de contrato para la demo](docs/integracion-demo.md). Falta acordar con Lucas el registro local de los routers, las unidades de comisión y el tamaño de posición.
 
 🟡 **Avance parcial (tareas #7 y #12 siguen pendientes):** se implementó el módulo puro `backend/app/quant/activity.py` (RVOL diario e intradiario por franja horaria, ADR% en puntos porcentuales y evaluación del filtro RVOL/ADR% para daytrading).
 
