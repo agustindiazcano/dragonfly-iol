@@ -7,6 +7,19 @@ Se implementó el conector con sandbox por defecto y renovación anticipada. Que
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
+Se implementó `backend/app/quant/activity.py` como módulo puro (solo biblioteca estándar de Python, sin `__init__.py` compartidos) con el cálculo determinístico de **RVOL** diario e intradiario separado por franja horaria, **ADR%** en puntos porcentuales (diario e intradiario sobre sesiones previas completas) y el filtro de actividad para daytrading (`RVOL >= 1.3`, `ADR% >= 4 × comisión ida y vuelta`).
+
+## Decisiones (módulo quant `activity.py`)
+- Sin dependencias externas ni acceso a red/DB; opera sobre secuencias o velas OHLCV (incluyendo `Decimal` y objetos como `CandleRow`).
+- RVOL excluye estrictamente la vela actual y datos futuros del promedio histórico; en velas intradiarias separa por franja horaria (`(hora, minuto)` o `bucket_minutes`) sobre sesiones previas, con soporte opcional de `session_tz` para cambios DST.
+- ADR% sigue `(1/n) * sum((High - Low) / Low) * 100` en puntos porcentuales (`contracts.py` / `schema.sql`); en velas intradiarias agrega sesiones completadas estrictamente previas para evitar sesgo de futuro.
+- Manejo explícito de calentamiento (`None`), volumen cero, `low <= 0`, cierre cero (`close <= 0`) y valores faltantes o no finitos.
+- Validado manualmente con `python -B -m doctest` y ejecución directa en Python (sin archivos de tests).
+
+## Próximos pasos (quant)
+Completar los módulos quant restantes, el warm start (tarea #7) y las reglas horarias completas de daytrading (tarea #12), además de continuar con los pendientes de `PENDING.md`.
+
+## Contexto previo reciente
 Se agregó **Cuenta IOL** a la terminal de Balta. Muestra posiciones, efectivo disponible T0 y valor total para Argentina y Estados Unidos, con actualización manual.
 
 ## Decisiones

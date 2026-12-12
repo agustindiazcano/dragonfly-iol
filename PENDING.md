@@ -37,6 +37,8 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 
 ✅ **Tarea #4 completada.** El conector OAuth2 de IOL API v2 está implementado. Queda pendiente validar la autenticación en sandbox.
 
+🟡 **Avance parcial (tareas #7 y #12 siguen pendientes):** se implementó el módulo puro `backend/app/quant/activity.py` (RVOL diario e intradiario por franja horaria, ADR% en puntos porcentuales y evaluación del filtro RVOL/ADR% para daytrading).
+
 ## Fase 2 · Motor y backtest
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
