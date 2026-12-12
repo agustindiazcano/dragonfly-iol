@@ -637,7 +637,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
 async def ai_status(response: Response) -> dict[str, Any]:
     settings = get_settings()
     summary = get_llm_config_summary()
-    live_model = getattr(settings, "vertex_live_model", "gemini-4-live")
+    live_model = settings.vertex_live_model
     max_duration_sec = int(getattr(settings, "ai_voice_max_duration_sec", 600))
     response.headers["Cache-Control"] = "no-store"
     return {
@@ -647,6 +647,7 @@ async def ai_status(response: Response) -> dict[str, Any]:
         "chat_model": resolve_model("neon"),
         "chat_models": summary["models"],
         "live_model": live_model,
+        "live_location": settings.vertex_live_location,
         "supported_voices": SUPPORTED_VOICES,
         "max_duration_sec": max_duration_sec,
         "limits": get_ai_limits(),

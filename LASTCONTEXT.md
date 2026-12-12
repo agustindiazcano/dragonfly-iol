@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Voz en Vertex AI
+
+Se corrigió el destino del WebSocket de voz tras reproducir un rechazo 1008 del modelo anterior en el proyecto. Con gemini-3.8-live en us-central1 se obtuvo audio y fin de turno con las seis herramientas de lectura. El chat permanece en global y devolvió una respuesta SSE desde Cloud Run. Falta el ensayo con micrófono físico en el navegador.
+
 ## Publicación de la terminal en GitHub Pages
 
 Se habilitó Pages con GitHub Actions para la ruta /dragonfly-iol/. La exportación estática de Next.js incluye la terminal, Trading System y MCP. Chat y voz apuntan a Cloud Run, con el origen público configurado en el despliegue y en Terraform. La demo distingue Data912 de precios de ejemplo. La cuenta IOL y el monitor se mantienen en local. Se verificó la compilación estática con TypeScript.
