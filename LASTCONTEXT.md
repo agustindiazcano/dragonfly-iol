@@ -2,7 +2,7 @@
 
 ## Chat del agente
 
-El panel del agente pasó de ocupar toda la altura con la pantalla oscurecida a un widget anclado abajo a la derecha (400 × 680 px como máximo, se adapta a pantallas chicas) que no tapa la terminal. Suma una guía de uso (`AgentGuide`) que aparece sola en un chat nuevo y se abre con el botón «?»: mercado, ayuda de IOL, cuenta IOL y bot local (solo en la terminal local), simulador con confirmación, voz, historial y MCP. Los ejemplos reflejan la gramática real del simulador. Falta verificarlo visualmente en el sitio desplegado.
+El panel del agente pasó de ocupar toda la altura con la pantalla oscurecida a un widget anclado abajo a la derecha (400 × 680 px como máximo, se adapta a pantallas chicas) que no tapa la terminal. Suma una guía de uso (`AgentGuide`) que aparece sola en un chat nuevo y se abre con el botón «?»: mercado, ayuda de IOL, cuenta IOL y bot local (solo en la terminal local), simulador con confirmación, voz, historial y MCP. Los ejemplos reflejan la gramática real del simulador. Causa del defecto original: `.macos-glass` fija `position: relative` y pisaba al `fixed` del panel, que por eso se movía con el scroll; ahora se fuerza con `fixed!` y el fondo es casi opaco. Verificado en el navegador en local con una sesión simulada.
 
 ## Sincronización y recuperación de cuenta
 
