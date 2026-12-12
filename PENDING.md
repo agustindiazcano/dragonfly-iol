@@ -46,16 +46,19 @@ Ver [orden de integración y propuesta de contrato para la demo](docs/integracio
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL; resta exponer el régimen y la evaluación de costos en API/MCP)_ | 7 |
-| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas _(avance parcial: módulo puro `backend/app/quant/score.py` con 5 componentes normalizados en `[-1, 1]`, score ponderado y reglas simuladas LONG/cierre; falta integrar con `quant/macro.py`, API/MCP y backtest)_ | 7, 8, 10 |
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL y fachada unificada `backend/app/quant/analysis.py`; resta exponer en endpoints API/MCP)_ | 7 |
+| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas _(avance: `backend/app/quant/score.py` integrado con `quant/macro.py` y `quant/regime.py` en `backend/app/quant/analysis.py`; falta exponer en API/MCP y conectar con backtest)_ | 7, 8, 10 |
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión _(avance parcial: módulo puro `backend/app/quant/daytrading.py` implementado; falta integrar con score, backtest, `system_config` y MCP)_ | 11 |
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
-| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance parcial: módulo puro `backend/app/quant/macro.py` con matriz 10.C, filtro `\|correlation\| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `betas.py` y helper `macro_beta`; pendiente integrar con `quant/score.py`, pipeline de indicadores y API/MCP)_ | 8 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL _(avance: evaluador puro y determinístico en `backend/app/execution/dsl.py` con despacho explícito de operadores, cruces, trazabilidad por condición y soporte `IndicatorSnapshot`/OHLCV; falta integrar con `strategies`, backtester y FastMCP)_ | 11 |
 | 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, score, riesgo y métricas implementado en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, Top 10 histórico, macro, DSL, estrategias y tamaños alternativos, UI y MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
 **Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
+
+### Avance Agente 4 · Integración quant/analysis.py
+- Implementado `backend/app/quant/analysis.py` integrando `quant/regime.py`, `quant/macro.py` y `quant/score.py` sin duplicar fórmulas, con unidades explícitas (`bbw_unit`, `rates_beta_unit="decimal_per_bp"`, correlación firmada desde `r2`/`beta`), causalidad estricta (`as_of`, `prev_snapshot`), propagación de vetos por eventos `(0, 48h]` y modelos Pydantic v2 (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`) listos para API y MCP.
 
 ## Fase 3 · Doble MCP y UI
 _Ver `PLANIFICACION.md`, secciones 9 y 14._
@@ -103,3 +106,16 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - Reutiliza `backend/app/execution/risk.py` (`TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost`, `estimate_net_expected_edge`) para costos ida y vuelta, slippage y `net_expected_edge`, además de validar `max_order_notional`, `max_daily_notional` y `min_net_expected_edge`.
 - Contrato de idempotencia acordado con `execution/audit.py` (Agente 3): prefijo obligatorio `paper:` (`paper:<sha256[:24]>` o `paper:<sanitized>`), deduplicación en memoria (`idempotency_store`) y por protocolo estructural (`AuditRepositoryProtocol`: `find_by_idempotency_key` + `record_execution`).
 - Pendiente: conectar `execute_deterministic_order` al repositorio real de `execution/audit.py`, FastAPI y FastMCP (Tarea 19/20).
+
+### Avance Agente 5 · Persistencia DSL y toggle daytrading
+- **Hecho:** implementado `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` (tabla `strategies`) y configuración/toggle `daytrading_enabled` (tabla `system_config`), incluyendo `LiveModeNotAllowedError`, modelos Pydantic v2 (`StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`), protocolo `SettingsStore`, `PostgresSettingsRepository` (transaccional con `psycopg` 3 y `Jsonb`) e `InMemorySettingsRepository`.
+- **Pendiente derivado:** integrar `SettingsStore` / `PostgresSettingsRepository` en FastMCP (Agente 1, tareas #12, #15 y #19) y validar `PostgresSettingsRepository` contra una instancia real de PostgreSQL (no había Postgres local en `127.0.0.1:5432` durante la validación).
+
+### Avance Agente 1 · Tarea 19 (FastMCP local)
+- **Avance parcial tarea 19**: se implementó el servidor FastMCP estrictamente local (`stdio`) en `backend/app/mcp_server/server.py` (con `backend/requirements-mcp.txt` separado y `backend/app/mcp_server/README.md`), exponiendo las 10 tools determinísticas con adaptadores inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y rechazo incondicional de `dry_run=False`.
+- **Pendiente de integración**: inyectar el simulador completo de `backend/app/backtest/` en `BacktestRunner`, el ejecutor paper (Agente 2) en `PaperOrderExecutor` y validar contra una instancia PostgreSQL poblada.
+
+### Avance Agente 6 · Demo local reproducible
+- ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
+- 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+

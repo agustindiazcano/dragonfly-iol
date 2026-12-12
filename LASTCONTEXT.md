@@ -17,6 +17,14 @@ La terminal muestra las primeras cotizaciones disponibles mientras se completa l
 Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
 
 ## Contexto anterior
+
+### Avance Agente 4 · Integración quant/analysis.py
+Se creó `backend/app/quant/analysis.py` integrando sin duplicar fórmulas `app.quant.regime`, `app.quant.macro` y `app.quant.score` sobre `IndicatorSnapshot`, devolviendo los contratos existentes (`IndicatorSnapshot`, `ScoreResult`, `list[BetaRecommendation]`) y los modelos Pydantic v2 de composición para API y MCP (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`).
+- **Unidades explícitas**: conversión de `IndicatorSnapshot.bb_width` (puntos porcentuales -> fracción decimal vía `percent_to_fraction`) y de `bbw_history`/`bbw_p20_threshold`/`expected_range` según `bbw_unit: Literal["percent", "fraction"] = "percent"`; `rates_beta_unit: RatesBetaUnit = "decimal_per_bp"` explícito al delegar `beta_us_rates` en `quant/macro.py`; derivación explícita de correlación firmada `copysign(sqrt(r2), beta)` cuando `MacroAnalysisContext` no provee correlaciones explícitas.
+- **Causalidad y vetos**: validación estricta de `AwareDatetime` (`snapshot.timestamp <= as_of`, `prev_snapshot.timestamp < snapshot.timestamp`), delegación de ventana `(0, 48h]` de FOMC/*earnings* en `quant/macro.py` y propagación de veto (`regime="HIGH_RISK_EVENT"`, `event_veto_active=True`, bloqueo de entradas largas, sin doble penalización de `macro_beta`).
+- **Funciones públicas**: `detect_sideways_from_snapshot`, `build_macro_context_report`, `compute_weighted_score_from_snapshot`, `analyze_asset_snapshot` y `derive_signed_correlation`. Validado manualmente con escenarios `TRENDING`, `SIDEWAYS` bloqueado por comisiones (`NO_OPERAR`), `^TNX` (`decimal_per_bp`) + FOMC en 24 h, violaciones causales (`ValueError`) y serialización JSON.
+
+### Contexto de tarea anterior
 Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones de GGAL, velas, saldos, tenencias y actividad provienen de consultas de lectura. Se retiraron los datos ficticios, las fuentes alternativas de la terminal y la ejecución manual y automática. Los indicadores y las alertas son locales.
 
 Se verificaron en Chrome las dos carteras, las cotizaciones, el libro de GGAL, el histórico y los movimientos. El backend restringe las llamadas a una lista de consultas. Las rutas locales permanecen fuera de Cloud Run. Los permisos otorgados a IOL se muestran en la cartera y se administran en IOL.
@@ -77,3 +85,28 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
 - **Riesgo y costos:** reutiliza `TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost` y `estimate_net_expected_edge` de `backend/app/execution/risk.py`; valida `max_order_notional`, `daily_notional_used + notional <= max_daily_notional` y `net_expected_edge >= min_net_expected_edge`, devolviendo `status="REJECTED"` con `reasons` explicativas y auditando `action="REJECTED"` si hay repositorio.
 - **Idempotencia y coordinación con Agente 3 (`execution/audit.py`):** se definió `AuditRepositoryProtocol` (duck-typed, sin importar `app.execution.audit`) y `build_paper_idempotency_key` (siempre con prefijo `paper:`), enviando payloads validados por `PaperAuditPayload` con `mode="PAPER"` y `iol_order_id=idempotency_key`. No se creó `backend/app/execution/__init__.py`.
 - **Validación manual:** verificados en Python los escenarios de orden simulada válida, rechazo duro de `dry_run=False`/`dry_run=1`, rechazo por límite por orden y diario, rechazo por `net_expected_edge` insuficiente y deduplicación (`DUPLICATE`) tanto en `idempotency_store` como con un fake `AuditRepositoryProtocol`.
+
+### Avance Agente 5 · Persistencia DSL y toggle daytrading
+- **Qué se hizo:** se creó `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` sobre `strategies` y del toggle `daytrading_enabled` / claves editables sobre `system_config`, exponiendo `LiveModeNotAllowedError`, `StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`, el protocolo `SettingsStore`, `PostgresSettingsRepository` e `InMemorySettingsRepository`.
+- **Decisiones:**
+  - Bloqueo estricto anti-LIVE: `execution_mode` queda fuera de `EDITABLE_SYSTEM_CONFIG_KEYS`, cualquier intento de modificarlo o leer `execution_mode != "PAPER"` lanza `LiveModeNotAllowedError`.
+  - Validación estricta de tipos: `daytrading_enabled` y `active` exigen `bool` estricto (rechazan `"true"`, `1`, `0`, `None`); los DSL se validan con `validate_strategy_dsl` / `CustomStrategyDSL` sin ejecución dinámica de código.
+  - En `PostgresSettingsRepository.set_daytrading_enabled`, la verificación de `execution_mode == "PAPER"` ocurre dentro de `with conn.transaction():` antes del `INSERT ... ON CONFLICT (key) DO UPDATE`.
+  - No se creó `backend/app/execution/__init__.py` ni se tocaron archivos fuera de alcance.
+- **Validación:** se validaron manualmente todos los flujos con `InMemorySettingsRepository` y con un doble de conexión/cursor para `PostgresSettingsRepository`. No había PostgreSQL local corriendo en `127.0.0.1:5432`, por lo que la conexión real a Postgres no fue probada todavía.
+- **Próximos pasos:** conectar `SettingsStore` desde el servidor FastMCP (Agente 1) y verificar `PostgresSettingsRepository` contra PostgreSQL real.
+
+### Avance Agente 1 · FastMCP local
+- Se implementó el servidor FastMCP local (`stdio`, sin HTTP expuesto) en `backend/app/mcp_server/server.py`, junto a `backend/app/mcp_server/__init__.py`, `backend/app/mcp_server/README.md` y `backend/requirements-mcp.txt` separado de `backend/requirements.txt`.
+- Se definieron cuatro `Protocol` inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y sus implementaciones por defecto (`PostgresQuantDataProvider`, `PendingBacktestRunner`, `PostgresSettingsProvider`, `PendingPaperOrderExecutor`), además de la fábrica `create_mcp_server(...) -> FastMCP`.
+- Se expusieron las 10 tools (`get_asset_indicators`, `get_macro_context`, `detect_sideways_and_suggest`, `compute_weighted_score`, `rank_assets_by_volume`, `run_configurable_backtest`, `configure_custom_strategy`, `set_daytrading_mode`, `get_daytrading_mode`, `execute_deterministic_order`), validando contratos Pydantic v2 y rechazando `dry_run=False` de forma incondicional.
+- Validación manual ejecutada con Python en el worktree usando adaptadores en memoria sobre `backend/mocks/*.json` y contratos válidos (sin conexión a PostgreSQL ni simulador completo de backtest, declarados como pendientes).
+
+### Avance Agente 6 · Demo local reproducible
+- Se implementó `backend/demo/` (`__init__.py`, `synthetic_data.py`, `run_demo.py`, `README.md`) como demo local reproducible 100 % offline con datos sintéticos determinísticos (`is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), sin IOL, red/nube ni PostgreSQL.
+- Validación manual ejecutada con `PYTHONPATH=backend python -m demo.run_demo` (texto y `--format json`, más `--scenario trend|sideways|fomc`) usando exclusivamente los módulos reales del backend:
+  - **Escenario 1 (`SYN_TREND`)**: `TRENDING`, `score=0.6710` -> `OPEN_LONG`, trade simulado con `risk.py` cerrado por `TRAILING_STOP` (`PnL neto=+$5,472.67`, retorno neto `+5.4727%`, Sharpe `6.5415`, MaxDD `2.5896%`, `BacktestReport` válido) + BONUS `CustomStrategyDSL` (`triggered=True`, 4/4).
+  - **Escenario 2 (`SYN_SIDEWAYS`)**: `ADX=2.00 < 20`, `CHOP=83.86 > 61.8`, `BBW=2.44% < p20 (5.01%)` y `< 3× costo (4.81%)` -> `SIDEWAYS`, `NOT_VIABLE`, `NO_OPERAR`, entrada vetada (`HOLD`, 0 trades).
+  - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_us_rates=-0.008034 dec/bp` convertido explícitamente a `-0.8034/pp` (`|r|=0.9799 >= 0.35`, `R²=0.9603`) + FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `HIGH_RISK_EVENT` y veto `HOLD` (0 trades).
+- Dependencias pendientes de integración: `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`).
+
