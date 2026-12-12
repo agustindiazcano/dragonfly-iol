@@ -33,3 +33,12 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 
 ## Próximos pasos
 Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/daytrading.py`, `quant/macro.py`, `execution/risk.py`, `execution/dsl.py` y `backtest/metrics.py`) en el backtester completo (`POST /backtest/run`), el ejecutor simulado (`execute_deterministic_order`) y FastMCP, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
+
+### Avance Agente 6 · Demo local reproducible
+- Se implementó `backend/demo/` (`__init__.py`, `synthetic_data.py`, `run_demo.py`, `README.md`) como demo local reproducible 100 % offline con datos sintéticos determinísticos (`is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), sin IOL, red/nube ni PostgreSQL.
+- Validación manual ejecutada con `PYTHONPATH=backend python -m demo.run_demo` (texto y `--format json`, más `--scenario trend|sideways|fomc`) usando exclusivamente los módulos reales del backend:
+  - **Escenario 1 (`SYN_TREND`)**: `TRENDING`, `score=0.6710` -> `OPEN_LONG`, trade simulado con `risk.py` cerrado por `TRAILING_STOP` (`PnL neto=+$5,472.67`, retorno neto `+5.4727%`, Sharpe `6.5415`, MaxDD `2.5896%`, `BacktestReport` válido) + BONUS `CustomStrategyDSL` (`triggered=True`, 4/4).
+  - **Escenario 2 (`SYN_SIDEWAYS`)**: `ADX=2.00 < 20`, `CHOP=83.86 > 61.8`, `BBW=2.44% < p20 (5.01%)` y `< 3× costo (4.81%)` -> `SIDEWAYS`, `NOT_VIABLE`, `NO_OPERAR`, entrada vetada (`HOLD`, 0 trades).
+  - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_us_rates=-0.008034 dec/bp` convertido explícitamente a `-0.8034/pp` (`|r|=0.9799 >= 0.35`, `R²=0.9603`) + FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `HIGH_RISK_EVENT` y veto `HOLD` (0 trades).
+- Dependencias pendientes de integración: `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`).
+

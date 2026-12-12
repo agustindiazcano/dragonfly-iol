@@ -81,3 +81,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
 | 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
 | 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
+
+### Avance Agente 6 · Demo local reproducible
+- ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
+- 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+
