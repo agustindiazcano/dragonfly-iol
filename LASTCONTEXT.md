@@ -12,11 +12,19 @@ Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-ma
 - **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` (Vertex AI + Cloud SQL + Secret Manager) y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com` (CD sin llaves vía WIF `wiel-github-pool` para `agustindiazcano/dragonfly-iol`).
 - **Vertex AI (keyless ADC)**: `https://aiplatform.googleapis.com/v1beta1/projects/nasa-tango-horizon/locations/global/endpoints/openapi` con `google/gemini-4-carbon`, `google/gemini-4-neon` y `google/gemini-4-hydrogen`.
 
+### Contexto de integraciones previas
+- La tarea 7 incorporó EMA, MACD, DEA, histograma, bandas de Bollinger con BBW (`backend/app/quant/trend.py`), ADX/+DI/-DI/Choppiness (`backend/app/quant/direction.py`) y RVOL/ADR% (`backend/app/quant/activity.py`).
+- La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC.
+- La tarea 9 incorporó el ranking Top 10/20 y candidatos a tracking en `backend/app/quant/volume.py`.
+- La tarea 10 incorporó la clasificación de mercado lateral y evaluación de costos en `backend/app/quant/regime.py` (dividir por 100 `trend.bb_width` y `activity.adr_pct` antes de pasarlos a `regime`; mapear `INDETERMINATE` al régimen nulo del snapshot).
+- Los seis contratos Pydantic v2 de C1 viven en `backend/app/schemas/contracts.py` y sus mocks en `backend/mocks/`.
+
 ## Decisiones
 - Todos los recursos GCP de Wiel se prefijan con `wiel` para convivir limpiamente con `tango-horizon` dentro del proyecto `nasa-tango-horizon`.
 - Conexión Cloud Run → Cloud SQL vía Unix socket `/cloudsql/nasa-tango-horizon:us-central1:wiel-pg` + `roles/cloudsql.client` y password inyectado desde Secret Manager (`wiel-db-password:latest`).
 - `TrustedHostMiddleware` en `backend/app/main.py` habilita `*.run.app` y `*.a.run.app` además de `localhost`/`127.0.0.1`.
 - Deploy automatizado en `deploy.sh` y `.github/workflows/deploy.yml` mediante Workload Identity Federation (sin secretos estáticos en el repo y sin tests según `AGENTS.md`).
+- Stack: Next.js + TS (`frontend/`), FastAPI (`backend/`), PostgreSQL 16 con psycopg 3 y esquema en `backend/db/schema.sql`, MCP de InvertirOnline, paper trading y `dry_run` por defecto.
 
 ## Próximos pasos
-Ver `PENDING.md`: aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, conectar el frontend y avanzar con warm start e indicadores (Sync Point 1).
+Ver `PENDING.md`: aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, completar el consentimiento OAuth de IOL con cuenta demo, conectar el frontend y avanzar con warm start e integración de indicadores (Sync Point 1).
