@@ -10,7 +10,7 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/contracts.py`. El snapshot admite métricas nulas durante el calentamiento y distingue los timeframes. El siguiente paso es integrar los contratos con el stack y el motor quant.
 
 ## Decisiones
-- Stack: Next.js + TS (front), FastAPI (back), MCP de InvertirOnline.
+- Stack: Next.js + TS (front), FastAPI (back), PostgreSQL con persistencia OHLCV mediante psycopg 3, MCP de InvertirOnline.
 - Deploy en Google Cloud con Terraform y GitHub Actions.
 - Trading autónomo en el backend; arrancar en simulación.
 - WebSocket de IOL sin documentación oficial: confirmar antes de usarlo.
