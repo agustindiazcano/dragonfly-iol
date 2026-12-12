@@ -85,3 +85,200 @@ Primary/Matriz y Matba Rofex (derivados y futuros) no se pudieron verificar en e
 | 4 | Motor de trading en simulación + gestión de riesgo | 🟢 |
 | 5 | Terraform + GitHub Actions + deploy | 🟢 |
 | 6 | Operación con dinero real (con aprobación) | ⚪ |
+
+---
+
+# Parte II · Plan quant y de ejecución (hackathon)
+
+> Esta parte **amplía y, donde haya conflicto, reemplaza** lo de la Parte I. Cambios principales: base de datos **PostgreSQL**, **yfinance y Binance** como fallbacks gratuitos (Alpaca queda como opción), **doble MCP** y motor determinístico con score ponderado, daytrading y backtest.
+> Archivo de planificación: **`PLANIFICACION.md`** (raíz del repo). Tareas derivadas en `PENDING.md`.
+
+## 8. Fuentes de datos e indicadores
+
+La API v2 de IOL (OAuth2 Bearer) da cotizaciones, paneles, estado de cartera, órdenes y series históricas OHLCV. El MCP oficial de IOL (`https://mcp.invertironline.com`) permite consultar portafolio (Argentina y EE. UU.), evolución patrimonial, cotizaciones (acciones, bonos, opciones con griegas, ONs, letras, CEDEARs) y eventos corporativos.
+
+**IOL no entrega indicadores técnicos precalculados**, solo datos crudos (precio, volumen y velas). Estrategia: descargar el histórico OHLCV al iniciar (**warm start**), persistirlo en PostgreSQL y calcular todo en Python (numpy / pandas-ta / TA-Lib).
+
+| Dato / Mercado | Fuente primaria | Fallback gratuito |
+|---|---|---|
+| Merval, CEDEARs, bonos, ADRs | IOL API v2 (serie histórica y paneles) | yfinance (tickers `.BA` y ADRs) |
+| Acciones USA, S&P 500, Nasdaq | IOL API v2 | yfinance / Finnhub (free) / Alpha Vantage |
+| Cripto (BTC, ETH, SOL) | No disponible en IOL | API pública de Binance (klines, ticker/24hr, sin clave) |
+| Earnings USA | No disponible en IOL | Finnhub `/calendar/earnings` o yfinance |
+| Tasas USA (FOMC) | No disponible en IOL | FRED (`FEDFUNDS`, `DGS10`) + JSON estático con las 8 reuniones anuales |
+| Indicadores | Cálculo local en FastAPI | N/A (determinístico sobre las velas guardadas) |
+
+> ⚠️ yfinance no es una API oficial de Yahoo: puede romperse o limitarse sin aviso. Aceptable para el hackathon; no para producción.
+
+### Commodities y benchmarks (warm start con yfinance y Binance)
+
+| Categoría | Activos | Tickers | Uso |
+|---|---|---|---|
+| Commodities | Oro, plata, WTI, Brent, gas natural, cobre, soja, maíz | `GC=F`, `SI=F`, `CL=F`, `BZ=F`, `NG=F`, `HG=F`, `ZS=F`, `ZC=F` | Contexto macro y correlación con energía/minería/agro |
+| Bolsa USA | S&P 500, Nasdaq 100 | `^GSPC` (SPY), `^IXIC` (QQQ) | Beta SPX y filtro de tendencia general |
+| Tasa USA | Bono Tesoro 10Y | `^TNX` (y FRED `DGS10`) | Beta de tasas |
+| Cripto | Bitcoin | `BTCUSDT` (Binance) | Beta BTC y apetito de riesgo |
+
+### Definiciones de indicadores
+
+```
+ADR%(n)  = (1/n) * Σ[(High_i - Low_i) / Low_i] * 100
+RVOL     = Volumen actual / Media móvil del volumen (20 períodos)
+MACD     = EMA12 - EMA26
+DEA      = EMA9(MACD)            (línea señal)
+Hist     = MACD - DEA
+ADX(14)  con +DI y -DI
+Beta_f   = Cov(r_activo, r_factor) / Var(r_factor)   (rolling, 60 períodos por defecto)
+```
+Para la tasa `^TNX` el retorno del factor es la variación en puntos básicos.
+
+## 9. Arquitectura (FastAPI + PostgreSQL + doble MCP)
+
+```
+[ Agente IA (Claude / cliente MCP) ]
+      |  lectura cuenta/cartera          |  estrategias, filtros, ejecución
+      v                                  v
+[ MCP oficial IOL ]            [ MCP propio (FastMCP / FastAPI) ]
+                                         |
+                                         v
+                              [ Backend Core (FastAPI) ]
+                               |- Ingestion & Warm-Start (IOL + APIs gratuitas)
+                               |- Quant & Indicator Engine (MACD, BB, ADR, RVOL, ADX, betas)
+                               |- Regime Detector (tendencia vs lateral)
+                               |- Weighted Scoring & Strategy Selector
+                               |- Risk, Trailing Stop & Commission Engine
+                               |- Rule DSL Evaluator (estrategias custom seguras)
+                               |- Backtester configurable
+                                         |
+                                         v
+                              [ PostgreSQL (series temporales) ]
+```
+
+### Esquema de base de datos
+
+| Tabla | Campos principales |
+|---|---|
+| `assets` | symbol, market (BCBA, NYSE, NASDAQ, CRYPTO), asset_type, is_tracked |
+| `ohlcv_candles` | symbol, timeframe, timestamp, open, high, low, close, volume. **PK compuesta** `(symbol, timeframe, timestamp)` |
+| `indicators_snapshot` | symbol, timestamp, macd, dea, macd_hist, bb_upper, bb_mid, bb_lower, bb_width, rvol, adr_pct, adx, plus_di, minus_di, chop_index, beta_spx, beta_us_rates, beta_btc, r2_spx, r2_us_rates, r2_btc, regime |
+| `volume_rankings` | ranking_date, market, window_days, rank, symbol, total_volume, avg_daily_volume |
+| `strategies` | id, name, strategy_type (TREND, MEAN_REVERSION, CUSTOM_DSL), rules_json (JSONB), trailing_stop_pct, stop_loss_pct, commission_bps, active |
+| `system_config` | Config default (p. ej. `daytrading_enabled=true`), editable por API o MCP |
+| `execution_audit` | timestamp, symbol, strategy_id, action, price, qty, estimated_commission, net_expected_edge, mode (PAPER / LIVE), iol_order_id |
+
+### Tools del MCP propio
+
+| Tool | Qué hace |
+|---|---|
+| `rank_assets_by_volume(market, lookback_days=30, top_n=10)` | Top N por volumen, activa tracking y dispara descarga y cálculo |
+| `get_asset_indicators(symbol, timeframe="1d")` | MACD, DEA, Bollinger, RVOL, ADR%, ADX, betas y régimen |
+| `detect_sideways_and_suggest(symbol)` | Evalúa si está lateral y recomienda acción |
+| `compute_weighted_score(symbol, weights)` | Score ponderado y estrategia a activar |
+| `configure_custom_strategy(symbol, conditions, trailing_stop_pct)` | Guarda estrategia en DSL JSON (ej. `{"indicator":"close","op":"crosses_above","target":"bb_lower"}` AND `{"indicator":"macd","op":"crosses_above","target":"dea"}`) |
+| `simulate_strategy_with_fees(symbol, strategy_id, capital)` | Backtest determinístico con comisiones ida y vuelta y trailing stop |
+| `run_configurable_backtest(config)` | Backtest completo configurable (ver sección 12) |
+| `get_macro_context(symbol)` | Días a earnings y FOMC, variación de S&P 500, Nasdaq y BTC |
+| `execute_deterministic_order(symbol, strategy_id, dry_run=True)` | Verifica señales, riesgo y comisiones antes de enviar la orden a IOL |
+| Toggle de daytrading | Activa o desactiva `daytrading_enabled` |
+
+## 10. Lógica determinística
+
+### A. Detector de mercado lateral
+Un mercado lateral destruye las estrategias de tendencia (señales falsas y comisiones). Se marca `SIDEWAYS` combinando:
+- **ADX(14) < 20** (sin fuerza direccional).
+- **Choppiness Index(14) > 61.8**.
+- **Bollinger Bandwidth** por debajo de su percentil 20 de los últimos 90 días.
+
+Cuando marca `SIDEWAYS`:
+1. **Bloqueo de tendencia:** se desactivan las estrategias de cruce MACD y breakout.
+2. **Viabilidad por comisiones:** si el ancho del canal de Bollinger (%) es menor que **3 × costo total ida y vuelta** (comisión + derechos de mercado + IVA + slippage), la sugerencia es **NO OPERAR** (cash / renta fija corta).
+3. Si el rango cubre costos: **Mean Reversion** (entrada en banda inferior con RVOL creciente, salida en la media o banda superior, stop bajo el soporte).
+
+### B. Score ponderado
+Cada componente se normaliza a [-1, +1]:
+
+| Componente | Qué mide |
+|---|---|
+| S_trend (MACD/DEA) | Posición y pendiente de MACD-DEA |
+| S_adx (+DI/-DI) | Dirección: +DI > -DI con ADX creciente suma alcista; al revés, bajista |
+| S_bollinger | Posición relativa (%B) |
+| S_rvol | Confirmación por volumen (RVOL < 1 atenúa la señal) |
+| S_macro_beta | Penaliza si faltan menos de 48 h para earnings o FOMC; incluye reglas de beta |
+
+`Score = w1·S_trend + w2·S_adx + w3·S_bollinger + w4·S_rvol + w5·S_macro_beta`
+
+Cruce (régimen, score):
+- `TRENDING` y `|Score| > θ` → Momentum / Trend Following con trailing stop (3–5 % o 2·ATR, configurable).
+- `SIDEWAYS` con rango viable → Mean Reversion.
+- `HIGH_RISK_EVENT` (earnings o FOMC inminente) → reducir tamaño o esperar.
+
+### C. Betas macro y recomendaciones
+Se calcula beta rolling (default 60 períodos) y R² contra tasas USA (`^TNX`), S&P 500 (`^GSPC`) y BTC (`BTCUSDT`). **Solo se dispara una recomendación si |correlación| ≥ 0.35**, para filtrar betas espurios.
+
+| Factor | Condición | Recomendación |
+|---|---|---|
+| Tasas USA | beta_rates < -0.5 (típico tech/growth) y FOMC en < 48 h o `^TNX` al alza | Reducir tamaño al 50 %, ajustar trailing stop o esperar el dato |
+| Tasas USA | beta_rates > +0.5 (ej. bancos) con `^TNX` al alza | Priorizar en el ranking; multiplicador de score +0.15 |
+| S&P 500 | beta_SPX > 1.3 y S&P en tendencia bajista (ADX > 25, -DI > +DI) | Bloquear compras (longs); Volatility Targeting estricto |
+| S&P 500 | \|beta_SPX\| < 0.3 (descorrelacionado) | Diversificador; priorizar si la cartera ya supera beta 1.2 |
+| BTC | beta_BTC > 0.6 y BTC cae más de 3 % intradiario | Alerta de contagio, estrechar trailing stop y prohibir nuevos longs hasta que se estabilice |
+
+## 11. Configuración default, daytrading y reglas de apertura/cierre
+
+Se carga en `system_config` al iniciar y se modifica por API o MCP.
+
+**Modo daytrading (`daytrading_enabled = true` por default):**
+- Timeframe de 5m o 15m (configurable).
+- Sin entradas en los **primeros 15 minutos** de la apertura.
+- **EOD Flat:** cierre total **15 minutos antes** del cierre del mercado.
+- Solo Top 10/20 por volumen con **RVOL ≥ 1.3** y **ADR% ≥ 4 × comisión ida y vuelta**.
+- Trailing stop 1.5 % (o 1.5·ATR14) y stop loss de emergencia 2.0 %.
+
+**Pesos iniciales del score:** MACD/DEA 0.25 · ADX/+DI/-DI 0.25 · Bollinger 0.20 · RVOL 0.15 · Macro/Beta 0.15.
+
+| Regla | Condición |
+|---|---|
+| **Apertura (LONG)** | Score ≥ +0.60 **y** ADX ≥ 22 **y** sin veto por FOMC/earnings inminente **y** sin lateral sin rango viable |
+| **Cierre** | Cualquiera de: Score ≤ +0.10 · trailing stop · stop loss o take profit · cierre EOD (con daytrading activo) |
+
+## 12. Backtest configurable
+
+Endpoint `POST /backtest/run` y tool MCP `run_configurable_backtest(config)`.
+
+| Parámetro | Valores |
+|---|---|
+| `symbols` | Lista de tickers o `"TOP_10_VOLUME"` |
+| `timeframe` | `5m`, `15m`, `1h`, `1d` |
+| `start_date` / `end_date` | Rango del backtest |
+| `initial_capital` | Capital inicial |
+| `mode` | `WEIGHTED_SCORE` (default), `QUANT_MOMENTUM`, `MEAN_REVERSION`, `CUSTOM_DSL` |
+| `daytrading_enabled` | `true` / `false` (aplica cierre EOD) |
+| `weights` | Pesos del score: macd, adx, bollinger, rvol, macro_beta |
+| `entry_threshold` / `exit_threshold` | Umbrales de apertura y cierre |
+| `trailing_stop_pct`, `stop_loss_pct`, `take_profit_pct` | Gestión de salida |
+| `commission_bps`, `slippage_bps` | Costos por trade ida y vuelta |
+| `sizing_method` | `FIXED`, `VOLATILITY_TARGETING`, `QUARTER_KELLY` |
+
+**Salida:** curva de equity, retorno neto post-comisiones, Sharpe, Max Drawdown, Win Rate, Profit Factor, comisiones totales y log de operaciones.
+
+## 13. Estrategias quant de manual
+
+| # | Estrategia | Mecanismo |
+|---|---|---|
+| 1 | **Cross-Sectional Momentum** | Sobre el Top 20 por volumen, rankear por retorno ajustado por volatilidad (ventana de 20 a 120 días) y asignar capital al cuartil superior |
+| 2 | **Mean Reversion (Z-Score / Ornstein-Uhlenbeck)** | `Z = (P - media_n) / desvío_n`. Comprar si Z < -2.0 y la reversión se confirma con ADF o Hurst H < 0.45. Time-stop según half-life |
+| 3 | **Volatility Targeting / Risk Parity** | `w_i = vol_objetivo / σ_i`: el tamaño baja cuando sube la volatilidad |
+| 4 | **Kelly fraccional** | `f* = (p·b − (1−p)) / b`. Usar Quarter-Kelly (0.25·f*) o Half-Kelly. Si `f* ≤ 0`, no se opera esa estrategia en ese activo |
+| 5 | **Régimen con HMM** | 3 estados (alcista baja vol., lateral, bajista alta vol.) con `hmmlearn`. Asignar capital solo si P(alcista) > 0.70 |
+| 6 | **Meta-labeling (Triple Barrier + LightGBM/XGBoost)** | La estrategia determinística da la dirección. Un clasificador estima P(éxito); si P < 0.55 se descarta la señal y P alimenta Kelly |
+
+## 14. Roadmap priorizado (sin tests)
+
+**Se eliminan por completo los tests** (unit, integración, fixtures, pytest). La validación se hace levantando el stack y llamando a los endpoints reales vía Swagger (`/docs`) y MCP con `dry_run=true`.
+
+| Fase | Contenido | Prioridad |
+|---|---|---|
+| 1 · Base y datos | Docker Compose (FastAPI + PostgreSQL), esquema SQL con defaults, OAuth2 a IOL v2, adaptadores (yfinance, Binance, FRED/JSON), warm start de 180 días con MACD, DEA, Bollinger, RVOL, ADR%, ADX y betas, ranking Top 10/20 | 🔴 |
+| 2 · Motor y backtest | Score ponderado con apertura/cierre automáticos, daytrading + EOD Flat, detector lateral, reglas de beta, comisiones y trailing stop, DSL, backtest configurable, estrategias quant (Momentum, Z-Score, Vol Targeting, Quarter-Kelly) | 🟡 |
+| 3 · Doble MCP y UI | Cliente del MCP oficial de IOL, FastMCP propio con las tools, dashboard mínimo (Top 10, régimen, score, trailing stops, auditoría; paper por defecto y toggle explícito a live) | 🟢 |
+| 4 · Opcional | Meta-labeling (LightGBM + Triple Barrier) y sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | ⚪ |
