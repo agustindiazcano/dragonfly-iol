@@ -23,7 +23,7 @@ log = logging.getLogger("wiel.auth")
 router = APIRouter(prefix="/api")
 
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$")
-SCHEMA = Path(__file__).resolve().parents[1] / "db" / "users.sql"
+SCHEMA = Path(__file__).with_name("users.sql")  # dentro de app/: el Dockerfile solo copia app/
 MAX_STATE_BYTES = 256 * 1024
 ISSUER = "wiel"
 RENEW_AFTER_SECONDS = 24 * 3600
