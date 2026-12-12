@@ -119,9 +119,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - ✅ [Backtest diario por stdio](backend/app/mcp_server/README.md) conectado a `run_backtest` y validado con PostgreSQL 16 local y datos sintéticos. El servidor detecta el adaptador PAPER del PR #45.
 - 🟡 Integrar ambos PR y recorrer C5 con históricos de mercado. Siguen pendientes intradía, cierre EOD y validación conjunta con el MCP de lectura.
 
-### Avance Agente 6 · Demo local reproducible
-- ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
-- 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+### Avance Agente 6 / Agente F · Demo local reproducible offline
+- ✅ **Demo local offline reproducible (`backend/demo/`)** actualizada para C6: conecta los tres escenarios sintéticos determinísticos (`SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`, `is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`) a `app.quant.analysis` (`analyze_asset_snapshot` + `MacroAnalysisContext` con `bbw_unit="percent"` y `rates_beta_unit="decimal_per_bp"`), `app.execution.paper` (`execute_deterministic_order`, `dry_run=True`, `mode="PAPER"`, con verificación de idempotencia `SIMULATED` -> `DUPLICATE`) y `app.execution.audit` (`InMemoryExecutionAuditRepository`, auditando `OPEN_LONG` y vetos `VETO_HOLD` con 0 órdenes ejecutadas), junto a `risk.py`, `dsl.py` y `backtest/metrics.py`, 100 % offline sin IOL, red ni PostgreSQL.
+- 🟡 **Pendiente de integración sobre C6 completo**: conectar con `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
 
 ## Backtest · universo histórico (tarea B)
 | # | Prioridad | Tarea | Depende de |
