@@ -11,6 +11,8 @@ Se agregó **Cuenta IOL** a la terminal de Balta. Muestra posiciones, efectivo d
 
 La tarea 7 incorporó ADX, +DI, -DI y Choppiness Index con suavizado de Wilder en `backend/app/quant/direction.py`.
 
+La tarea 10 incorporó la clasificación de mercado lateral y la evaluación de costos en `backend/app/quant/regime.py`. Antes de pasarlos a regime, dividir por 100 los valores en puntos porcentuales de `trend.bb_width` (incluidos historial y umbrales BBW) y `activity.adr_pct`: regime usa fracciones decimales. Mapear `INDETERMINATE` al régimen nulo del snapshot.
+
 ## Decisiones
 - FastAPI consulta `get_portfolio` en el MCP oficial de IOL. Next.js presenta los datos mediante una ruta local del servidor.
 - El botón Vincular IOL inicia OAuth desde la terminal local. Elegir Solo lectura en IOL. Los tokens se guardan en el backend local.
