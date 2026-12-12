@@ -3,6 +3,7 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { History, Maximize2, MessageSquareCode } from 'lucide-react';
+import { Wieli } from '@/components/tour/Wieli';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
@@ -99,9 +100,8 @@ function FloatingAgentButton() {
         title="Hablar con el Agente IA"
         className="inline-flex items-center gap-2 bg-[#16132b]/95 backdrop-blur-xl text-[#eef3fc] font-semibold px-4 py-2.5 rounded-full hover:bg-[#1e193b] active:scale-[0.97] transition cursor-pointer"
       >
-        <span className="w-2 h-2 rounded-full bg-[#b8a0ff] shadow-[0_0_8px_#b8a0ff] animate-pulse" />
-        <MessageSquareCode className="w-4 h-4 text-[#b8a0ff]" />
-        <span className="text-[13px]">Chat Agente IA</span>
+        <Wieli size={34} className="-my-1.5 -ml-1.5" />
+        <span className="text-[13px]">Chat con Wieli</span>
       </button>
     </div>
   );
@@ -248,7 +248,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === '/mcp') {
+  const publicPath = pathname.replace(/\/$/, '');
+  if (publicPath === '/mcp' || publicPath === '/recorrido') {
     return (
       <>
         <SequoiaWallpaper />

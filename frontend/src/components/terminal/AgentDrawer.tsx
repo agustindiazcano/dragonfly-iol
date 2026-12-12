@@ -3,7 +3,8 @@ import { Proposal } from './PaperPanel';
 import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CircleHelp, History, Plus, ShieldCheck, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, History, Plus, ShieldCheck, Square, Trash2, X } from 'lucide-react';
+import { Wieli } from '@/components/tour/Wieli';
 import { useTerminal } from '@/context/TerminalContext';
 import { fetchAiStatus, type VoiceName } from '@/lib/aiClient';
 import { useGeminiVoice } from '@/lib/useGeminiVoice';
@@ -191,7 +192,7 @@ export function AgentDrawer() {
     >
       <div className="flex items-center gap-2">
         <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
-          <Sparkles className="inline w-4 h-4 mr-1.5" />
+          <Wieli size={26} className="inline-block align-middle mr-1.5 -mt-1" />
           {showHistory ? 'Historial' : 'Wiel'}
         </h3>
         <button

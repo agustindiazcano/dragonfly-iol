@@ -27,6 +27,10 @@
 - [ ] 🔴 Configurar el SMTP (variable `SMTP_USER` y secreto `wiel-smtp-password`) y probar el envío real. Hasta entonces esos emails devuelven 503.
 - [ ] Probar en el sitio el cambio entre cuentas, la restauración del monitor y el historial en otro equipo.
 
+## Agente y bot en el sitio público
+- [ ] 🔴 El agente del sitio no puede abrir operaciones del bot (el monitor solo corre en la terminal local). Llevar el bot simulado a la nube por usuario, con confirmación, y que el agente pueda abrirlas y cerrarlas.
+- [ ] 🟡 Perfil de inversor y recomendaciones de qué invertir (con aviso de que no es asesoramiento).
+
 ## Conexión IOL por usuario
 - [ ] 🔴 Probar con una cuenta real de IOL: autenticar desde el front, ver la verificación en el chat y consultar saldo y operaciones abiertas.
 - [ ] 🔴 Órdenes reales desde el chat: con el listado de herramientas de `/api/iol/me/check` (permiso del usuario), enlazar abrir y cerrar operaciones con confirmación explícita en pantalla.
