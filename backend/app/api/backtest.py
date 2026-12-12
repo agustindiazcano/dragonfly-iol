@@ -11,7 +11,12 @@ router = APIRouter(prefix="/backtest", tags=["backtest"])
 
 @router.post("/run")
 def simulate(config: BacktestConfig) -> BacktestReport:
-    """Simula WEIGHTED_SCORE o CUSTOM_DSL en 1d con FIXED y sin daytrading."""
+    """Devuelve BacktestReport sobre sesiones cerradas, con costos de ida y vuelta.
+
+    Para 1d usá WEIGHTED_SCORE o CUSTOM_DSL, FIXED y daytrading_enabled=false.
+    El contrato intradiario (5m/15m) requiere daytrading_enabled=true y el
+    motor intradiario instalado. Las combinaciones incompatibles devuelven 422.
+    """
     try:
         return run_backtest(config)
     except InsufficientHistory as exc:

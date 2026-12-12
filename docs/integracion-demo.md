@@ -1,19 +1,24 @@
 # Integración de la demo local de Wiel
 
-Revisión de `main` en `8c50257` y de la simulación de `feat/bot-ranking-alertas` en `7b3229e`. La demo termina con una operación simulada y auditada. Quedan fuera las órdenes reales, el acceso multiusuario en la nube y la fase 4.
+## Consumo desde la terminal
 
-## Qué funciona y qué falta
+Seguí el [arranque local](../README.md#ver-la-cuenta-iol-desde-la-terminal-local) desde `backend/`. Usá un solo proceso de Uvicorn. `app.local:app` reutiliza la aplicación, el inicio del monitor y los controles de origen de `app.main`. Con `K_SERVICE` definido quedan fuera las tres rutas históricas. El contenedor sigue iniciando `app.main:app`.
 
-| Área | Evidencia en main | Criterio de cierre |
-|---|---|---|
-| Datos | Los comandos de ingestión guardan velas, snapshots diarios con betas y régimen, y rankings por mercado en PostgreSQL. | Comparar un mismo símbolo, fecha y ventana en SQL, API y MCP. Confirmar la cobertura de históricos antes de la demo. |
-| Terminal | Los PR #13 y #23 aportan la terminal y consultas locales a IOL. | Integrar la simulación de Lucas y resolver los cambios comunes con #30 en main.py, TerminalContext y AgentDrawer. Verificar que la cartera siga siendo de solo lectura. |
-| Estrategias | Hay módulos para señales, macro, riesgo, DSL y métricas. | Pasar de señales a operaciones simuladas con costos y verificar cierres y límites. Distinguir el ranking histórico del ranking en vivo. |
-| Doble MCP | Está el cliente oficial de IOL. | Conectar FastMCP local a los servicios y recorrer C5 con auditoría en modo PAPER. |
+Configurá PostgreSQL local mediante `DATABASE_URL` o las variables `DB_*` de [Settings](../backend/app/config.py). Verificá `GET /health`, el [esquema](../backend/db/schema.sql) y la carga previa de [velas](../backend/app/ingestion/warm_start.md), [snapshots](../backend/app/ingestion/snapshots.md) y [rankings](../backend/app/ingestion/rankings.md). Consultá el esquema efectivo en [OpenAPI](http://127.0.0.1:8000/openapi.json).
 
-## Acuerdo pendiente con Lucas
+Usá `http://127.0.0.1:8000` como base, ajustando el puerto a `NEXT_PUBLIC_WIEL_PORT` si corresponde. Para llamadas desde el navegador, el origen de Next.js debe figurar en `ALLOWED_ORIGINS` al iniciar Uvicorn. No se necesita vincular IOL ni enviar tokens para estas rutas de solo lectura.
 
-Propuesta para un primer recorrido de `POST /backtest/run` con `BacktestConfig` y `BacktestReport` de [contracts.py](../backend/app/schemas/contracts.py). Registrar el router solo en el entorno local cuando se acuerde quién integra `backend/app/main.py`. Verificar primero que haya velas y snapshots del período para el símbolo elegido.
+| Solicitud | Resultado |
+|---|---|
+| `GET /quant/rankings?market=BCBA&window_days=30&top_n=10&before=2026-07-01` | Último ranking histórico hasta el 30 de junio UTC. Mostrar `ranking_date` y distinguirlo del ranking en vivo del monitor. |
+| `GET /quant/indicators?symbol=GGAL&timeframe=1d&limit=30&before=2026-07-01` | Hasta 30 snapshots en orden descendente. Para graficar, ordenar por timestamp ascendente y preservar los nulos. |
+| `POST /backtest/run` con `Content-Type: application/json` | Enviar directamente `BacktestConfig`. HTTP devuelve `BacktestReport`, sin los envoltorios `config` y `report` de MCP. Ambas fechas son inclusivas. |
+
+Las [consultas GET](../backend/app/api/quant.md) responden `200 []` sin filas. El backtest devuelve 404 si falta historial. Ante 422, revisar `detail` como mensaje o lista de errores. Ante 503, indicar que la base no está disponible. No reemplazar una falla por una curva vacía ni por datos del monitor.
+
+## Backtest para la interfaz
+
+Ejemplo diario con los [contratos del backend](../backend/app/schemas/contracts.py). Ajustá símbolo y fechas según los datos locales. Para `CUSTOM_DSL`, incluí la [regla del mismo símbolo](../backend/app/backtest/README.md#entrada-por-reglas-personalizadas).
 
 ```json
 {
@@ -35,9 +40,11 @@ Propuesta para un primer recorrido de `POST /backtest/run` con `BacktestConfig` 
 - El contrato no incluye la cantidad fija de acciones de la simulación local. Acordar el tamaño de posición y la equivalencia de estrategias antes de comparar resultados. No convertir silenciosamente una estrategia local a WEIGHTED_SCORE.
 - Verificar aparte el intradía con blackout de apertura y cierre EOD. Un recorrido diario con daytrading desactivado no completa C5.
 
-## Orden de integración
+## Intradía y coordinación pendiente
 
-1. Revisar los tres PR independientes de lecturas, backtest y estrategias. Conservar los cambios de seguimiento al resolver conflictos. Confirmar las variantes efectivamente soportadas.
-2. Conectar la evaluación de señales y la persistencia de configuración. Acordar idempotencia entre ejecución simulada y auditoría antes de conectar FastMCP.
-3. Registrar los routers con Lucas, consumirlos desde la terminal y revisar los archivos compartidos con #30. Mantener los permisos actuales.
-4. Recorrer Top 10 → betas y régimen → backtest con comisiones → simulación con `dry_run=true` → registro de auditoría. Comprobar que repetir la solicitud no duplique la operación. Ejecutar los tres escenarios C6 y distinguir claramente datos sintéticos de datos de mercado.
+La entrada local registra los routers existentes. Para ofrecer intradía en la terminal se necesitan el motor del [PR #55](https://github.com/agustindiazcano/dragonfly-iol/pull/55), su integración en `run_backtest`, el contrato de selección de mercado y los [snapshots intradiarios](../backend/app/ingestion/intraday_snapshots.md). Hasta integrar esos cambios, mantener deshabilitadas esas opciones. Que un valor figure en el esquema no garantiza que el motor lo ejecute.
+
+- Para `5m` o `15m` usar `daytrading_enabled=true`, `WEIGHTED_SCORE` o `CUSTOM_DSL` y `sizing_method="FIXED"`. Los símbolos explícitos deben pertenecer a un mismo mercado y al Top 20 previo. Con DSL usar el símbolo de la regla.
+- Para selección dinámica enviar `symbols="TOP_10_VOLUME"`, `market` obligatorio y `ranking_window_days=30`. Usar el ranking previo a cada sesión y evitar reconstruir el universo desde el ranking de hoy.
+- Falta confirmar con Lucas y Balta el mapeo de estrategias, tamaño, costos y presentación de métricas antes de conectar la pantalla.
+- Para cerrar C5, comparar un mismo corte en PostgreSQL, API y MCP. Recorrer ranking, betas, régimen, backtest intradiario y simulación auditada con `dry_run=true`. Verificar que el reintento conserve una sola fila de auditoría.

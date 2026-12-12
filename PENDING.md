@@ -19,7 +19,7 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
 | C3 | ✅ | Ejemplos JSON de los seis contratos en `backend/mocks/`, disponibles hasta el Sync Point 1 | B |
-| C4 | 🟡 | Sync Point 1 (parcial): [GET históricos de indicadores y rankings](backend/app/api/quant.md) implementados en router independiente. Coordinar registro con Lucas, conectar MCP y validar con datos reales | A + B |
+| C4 | 🟡 | Sync Point 1 (parcial): [GET históricos de indicadores y rankings](backend/app/api/quant.md) registrados en `app.local:app`. Comparar API y MCP con datos de mercado | A + B |
 | C5 | 🟢 | Sync Point 2 (fin día 2): flujo completo por MCP en `dry_run` (Top 10, betas y régimen, backtest, orden simulada) | A + B |
 | C6 | 🟢 | Día 3: demo con 2 o 3 escenarios reproducibles (tendencia, lateral bloqueado por comisiones, beta negativo ante FOMC) | A + B |
 
@@ -43,7 +43,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 8 | ✅ | Betas móviles y R² contra tasas, S&P 500 y BTC integrados en los snapshots diarios de PostgreSQL. | 7 |
 | 9 | ✅ | Ranking histórico Top 10/20 y seguimiento persistidos por mercado en ingestion/rankings.py. El ranking en vivo corresponde al bot. | 7 |
 
-Ver [orden de integración y propuesta de contrato para la demo](docs/integracion-demo.md). Falta acordar con Lucas el registro local de los routers, las unidades de comisión y el tamaño de posición.
+Ver [orden de integración y propuesta de contrato para la demo](docs/integracion-demo.md). Los routers históricos se registran en `app.local:app`. Falta confirmar con Lucas y Balta el consumo desde la terminal, las comisiones y el tamaño de posición.
 
 🟡 **Avance parcial (tareas #7 y #12 siguen pendientes):** se implementó el módulo puro `backend/app/quant/activity.py` (RVOL diario e intradiario por franja horaria, ADR% en puntos porcentuales y evaluación del filtro RVOL/ADR% para daytrading).
 
@@ -57,7 +57,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
-| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Registro local en `app.local:app`. Confirmar consumo con Lucas y Balta. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 | 17a | 🟡 | [Señales causales de backtest](backend/app/backtest/signals.md) `evaluate_signal` (QUANT_MOMENTUM y MEAN_REVERSION) entregadas como módulo en `feat/backtest-signals`. Falta que el integrador de `runner.py` las conecte, pase `universe` desde `universe.py` y persista `time_stop_bars` por posición. | 17 |
 
