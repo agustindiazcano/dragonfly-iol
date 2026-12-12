@@ -16,6 +16,10 @@ En FastAPI con PostgreSQL 16 local y cinco velas sintéticas, el cruce del día 
 
 Se completó [signals.py](backend/app/backtest/signals.py) en `feat/backtest-signals`: se agregó la fachada `evaluate_signal(*, mode, symbol, closes_by_symbol, universe, as_of, in_position, bars_held, time_stop_bars)` sobre los adaptadores existentes, que devuelve `SignalDecision` (HOLD, OPEN_LONG o CLOSE, plazo de salida en barras, `usable`). Usa `quant/strategies.py` solo con cierres `<= as_of`. Se verificó a mano el cuartil superior, la semivida y el time-stop, la ausencia de lookahead y la falta de historial (detalle en [signals.md](backend/app/backtest/signals.md)). No está conectado a `runner.py`: queda para el integrador, junto con el universo histórico.
 
+## Sesión intradiaria del backtest
+
+Se completó [session.py](backend/app/backtest/session.py) y se agregó `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`, que devuelve una decisión por vela con horarios UTC y costo ida y vuelta. Se corrigió que una vela fuera del horario regular figurara como ejecutable (nuevo campo `executable`). Con datos sintéticos de BCBA y NYSE (EST y EDT) se verificaron el bloqueo de 15 minutos, RVOL 1,29 y 1,30, ADR 1,99 y 2,00 con 50 bps, Top 20/21/sin ranking, cierre EOD y una serie que termina a las 16:30. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Falta integrarlo en `runner.py`; no se tocó.
+
 ## Monitor local
 
 Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.

@@ -128,3 +128,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 |---|---|---|---|
 | B1 | ✅ | [`app/backtest/universe.py`](backend/app/backtest/universe.md): `resolve_universe(conn, *, market, session_date, window_days, top_n)` con `ranking_date < session_date`, faltantes informados y validación manual | 9 |
 | B2 | 🟡 | Probar `resolve_universe` contra PostgreSQL local con rankings reales y conectarlo desde el integrador (`feat/backtest-integracion`) | B1 |
+
+
+### Avance · Sesión intradiaria del backtest (feat/backtest-session)
+- **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
+- 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
