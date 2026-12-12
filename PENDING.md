@@ -81,3 +81,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
 | 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
 | 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
+
+### Avance Agente 1 · Tarea 19 (FastMCP local)
+- **Avance parcial tarea 19**: se implementó el servidor FastMCP estrictamente local (`stdio`) en `backend/app/mcp_server/server.py` (con `backend/requirements-mcp.txt` separado y `backend/app/mcp_server/README.md`), exponiendo las 10 tools determinísticas con adaptadores inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y rechazo incondicional de `dry_run=False`.
+- **Pendiente de integración**: inyectar el simulador completo de `backend/app/backtest/` en `BacktestRunner`, el ejecutor paper (Agente 2) en `PaperOrderExecutor` y validar contra una instancia PostgreSQL poblada.
