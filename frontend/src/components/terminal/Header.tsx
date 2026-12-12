@@ -9,7 +9,7 @@ import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
 import { WieldLogo } from '@/components/terminal/WieldLogo';
 import { useTerminal } from '@/context/TerminalContext';
-import { fmt } from '@/lib/format';
+import { assetPath, fmt } from '@/lib/format';
 
 type NavSection = 'mercado' | 'cartera' | 'ordenes' | 'alertas';
 
@@ -98,7 +98,7 @@ export function Header() {
             </strong>
             <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#f08724]/45" />
             <img
-              src="/logos/iol.svg"
+              src={assetPath('/logos/iol.svg')}
               className="w-[95px] h-auto brightness-110"
               width="95"
               height="23"
@@ -191,7 +191,7 @@ export function Header() {
             Wield
           </strong>
           <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
-          <img src="/logos/iol.svg" className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
+          <img src={assetPath('/logos/iol.svg')} className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
         </Link>
       </div>
 

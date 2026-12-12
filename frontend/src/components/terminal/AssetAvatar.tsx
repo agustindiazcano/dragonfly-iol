@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { assetPath } from '@/lib/format';
 import type { Asset } from '@/types/market';
 
 const LOGO_FILES = new Set([
@@ -38,7 +39,7 @@ export function AssetAvatar({ asset, size = 'md' }: AssetAvatarProps) {
         className={`${dim} overflow-hidden shrink-0 bg-white/95 border border-white/30 shadow-[0_4px_12px_rgba(0,0,0,0.38),inset_0_1px_0_rgba(255,255,255,0.65)] grid place-items-center`}
       >
         <img
-          src={`/logos/${asset.symbol}.png`}
+          src={assetPath(`/logos/${asset.symbol}.png`)}
           alt={asset.name}
           onError={() => setFailed(true)}
           className="w-full h-full object-contain p-[3px]"
