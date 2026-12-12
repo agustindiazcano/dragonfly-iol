@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     jwt_secret: str = ""
     jwt_ttl_days: int = 30
 
+    # Conexión de IOL por usuario (OAuth con PKCE) y cifrado de los tokens guardados
+    public_api_url: str = "https://wiel-api-yuhr7hkc7q-uc.a.run.app"
+    iol_token_key: str = ""
+
     # Email transaccional (verificación y recuperación de contraseña) por SMTP
     public_app_url: str = "https://agustindiazcano.github.io/dragonfly-iol/"
     smtp_host: str = ""

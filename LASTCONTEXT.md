@@ -1,5 +1,11 @@
 # LASTCONTEXT
 
+## Conexión de IOL por usuario desde el front
+
+«Conectar IOL» (header) pide a `POST /api/iol/connect/start` la URL de autenticación de IOL y redirige ahí (OAuth con PKCE; Wiel se registra una vez como cliente en IOL). `GET /api/iol/callback` canjea el código, valida el `state` contra el usuario que inició el flujo y guarda los tokens cifrados con Fernet (`wiel-iol-token-key` en Secret Manager) en `iol_connections`. Los tokens se renuevan solos. Con la cuenta conectada, el sitio público lee cartera, actividad y stops de `/api/iol/me/*` con la sesión del usuario, y el chat responde saldo, cartera y «no tenés operaciones abiertas». Al volver de IOL el agente verifica la conexión (`/api/iol/me/check`) y lista permiso y herramientas habilitadas. `POST /api/ai/bind` asocia cada sesión de chat y de voz con el usuario, así las herramientas del agente (`get_portfolio_composition`, `get_iol_connection`) usan su cuenta. Se reescribió la regla 6 del prompt, que prohibía hasta hablar de operar. Los botones flotantes del agente quedan fijos abajo a la derecha por encima de todo (`.border-beam-wrap` pisaba el `fixed`).
+
+Límites actuales: las operaciones del chat siguen siendo simuladas con confirmación en pantalla. Enviar órdenes reales a IOL exige conocer las herramientas de órdenes que habilita el permiso del usuario; `/api/iol/me/check` las lista, y el MCP HTTP público de Wiel todavía no usa la cuenta conectada.
+
 ## Monitor y cartera IOL
 
 Se integraron los cambios pendientes del monitor y del panel de IOL sobre la rama principal actualizada. Los cortos son una simulación local opcional, apagada por defecto e independiente de la cuenta IOL. El panel separa posiciones y operaciones de IOL del historial de Wiel. El resultado de cartera se toma de IOL cuando está disponible, sin saldos de referencia particulares en el código. La caché persistente del navegador se limita a datos de mercado. Verificados el build de Next y un escenario sintético aislado de apertura y cierre de 20 posiciones al vencimiento.

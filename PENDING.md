@@ -25,6 +25,11 @@
 - [ ] 🔴 Configurar el SMTP (variable `SMTP_USER` y secreto `wiel-smtp-password`) y probar el envío real. Hasta entonces esos emails devuelven 503.
 - [ ] Probar en el sitio el cambio entre cuentas, la restauración del monitor y el historial en otro equipo.
 
+## Conexión IOL por usuario
+- [ ] 🔴 Probar con una cuenta real de IOL: autenticar desde el front, ver la verificación en el chat y consultar saldo y operaciones abiertas.
+- [ ] 🔴 Órdenes reales desde el chat: con el listado de herramientas de `/api/iol/me/check` (permiso del usuario), enlazar abrir y cerrar operaciones con confirmación explícita en pantalla.
+- [ ] Hacer que el MCP HTTP público de Wiel y la terminal local usen la cuenta IOL conectada del usuario.
+
 ## Chat y simulación
 - [ ] Vincular IOL por usuario también en el sitio público: requiere guardar de forma segura los tokens de IOL por cuenta y aislar las consultas. Hoy solo funciona en la terminal local.
 - [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.
