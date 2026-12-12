@@ -6,6 +6,12 @@ Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
+## Próxima integración local
+
+- [x] Revisar PR y separar [nueve tareas de la demo](docs/reparto-demo.md) sin duplicar el router de #34.
+- [ ] Confirmar con Lucas y Balta el registro local y el contrato. Coordinar #30, #35 y #42.
+- [ ] Conectar backtest y simulación auditada en FastMCP local. Verificar C5 intradiario y C6 offline.
+
 ## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
 _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
@@ -112,4 +118,3 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance Agente 6 · Demo local reproducible
 - ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
 - 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
-

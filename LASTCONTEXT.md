@@ -4,6 +4,10 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
+Se revisó origin/main en a4462da y se propuso un [reparto para tres agentes de Codex y seis de Claude](docs/reparto-demo.md). El router diario de #34 está implementado. Su registro y consumo siguen pendientes. Los PR #30 y #35 tenían conflictos y #42 proponía un servidor HTTP separado. El próximo paso es confirmar responsables con Lucas y Balta, conectar los dos adaptadores pendientes de FastMCP local y validar C5. Esta revisión solo cambió documentación.
+
+## Estrategias cuantitativas
+
 Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
 
 ## Contexto anterior
@@ -86,4 +90,3 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
   - **Escenario 2 (`SYN_SIDEWAYS`)**: `ADX=2.00 < 20`, `CHOP=83.86 > 61.8`, `BBW=2.44% < p20 (5.01%)` y `< 3× costo (4.81%)` -> `SIDEWAYS`, `NOT_VIABLE`, `NO_OPERAR`, entrada vetada (`HOLD`, 0 trades).
   - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_us_rates=-0.008034 dec/bp` convertido explícitamente a `-0.8034/pp` (`|r|=0.9799 >= 0.35`, `R²=0.9603`) + FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `HIGH_RISK_EVENT` y veto `HOLD` (0 trades).
 - Dependencias pendientes de integración: `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`).
-
