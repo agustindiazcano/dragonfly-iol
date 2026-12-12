@@ -16,4 +16,4 @@ Se agregó la Parte II de `PLANIFICACION.md` (fuentes y fallbacks, arquitectura 
 - Commits atómicos por tarea, una rama por tarea y PR a `main`.
 
 ## Próximos pasos
-Ver `PENDING.md` (empezar por los ítems 🔴).
+C3 quedó lista con seis ejemplos JSON ficticios en `backend/mocks/`, validados contra los contratos del PR #5. Resolver los pendientes bloqueantes de `PENDING.md` y usar los ejemplos mientras el warm start y la integración con datos reales llegan al Sync Point 1.

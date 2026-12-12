@@ -1,0 +1,16 @@
+{
+  "symbol": "DEMO",
+  "conditions": [
+    {
+      "indicator": "macd",
+      "op": "crosses_above",
+      "target": "dea"
+    },
+    {
+      "indicator": "rvol",
+      "op": "gte",
+      "target": 1.3
+    }
+  ],
+  "trailing_stop_pct": 1.5
+}
