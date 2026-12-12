@@ -3,16 +3,16 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-mars-tango-horizon` al proyecto **Wiel** (`nasa-tango-horizon`, `us-central1`) sin colisionar con `tango-horizon`, se agregó el cliente keyless de **Vertex AI** (Gemini 4 **Carbon**, **Neon** e **Hydrogen**) y los endpoints `/health` y `/api/health` conectados a **PostgreSQL** en `backend/` (integrados con los endpoints de IOL de `main`), se aprovisionó la infraestructura con Terraform y se desplegó `wiel-api` en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`) con verificación live de `/health`.
+Avance parcial de la **Tarea 15** en `backend/app/execution/dsl.py` (rama `feat/execution-dsl`): se implementó el evaluador puro y determinístico de estrategias `CustomStrategyDSL` sin ejecución dinámica de código, despachado exclusivamente mediante tabla inmutable de los 8 operadores (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `crosses_above`, `crosses_below`) y el conjunto exacto de los 24 indicadores de `DSLIndicator` definidos en `backend/app/schemas/contracts.py`.
 
-### Recursos provisionados y desplegados
-- **Cloud Run**: `wiel-api` — `https://wiel-api-yuhr7hkc7q-uc.a.run.app` (`GET /health` y `GET /api/health` verificados con `200 OK` contra PostgreSQL 16.16 vía `cloudsql_socket`).
-- **Cloud SQL PostgreSQL 16**: `wiel-pg` (`nasa-tango-horizon:us-central1:wiel-pg`), base `wiel`, usuario `wiel_app`, password en Secret Manager (`wiel-db-password`).
-- **Artifact Registry**: `us-central1-docker.pkg.dev/nasa-tango-horizon/wiel`.
-- **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` (Vertex AI + Cloud SQL + Secret Manager) y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com` (CD sin llaves vía WIF `wiel-github-pool` para `agustindiazcano/dragonfly-iol`).
-- **Vertex AI (keyless ADC)**: `https://aiplatform.googleapis.com/v1beta1/projects/nasa-tango-horizon/locations/global/endpoints/openapi` con `google/gemini-4-carbon`, `google/gemini-4-neon` y `google/gemini-4-hydrogen`.
+### Qué se implementó en `backend/app/execution/dsl.py`
+- **Evaluación individual, de estrategia (AND) y serie causal**: `evaluate_condition`, `evaluate_strategy` y `evaluate_strategy_series`, además de `validate_strategy_dsl`, `get_required_indicators` y `strategy_requires_previous_bar`.
+- **Trazabilidad auditable**: `ConditionEvaluation` (`ConditionReason`: `MATCHED`, `NOT_MATCHED`, `MISSING_PREVIOUS_BAR`, `MISSING_VALUE`, `INVALID_VALUE`) y `StrategyEvaluation` con evaluación completa de todas las condiciones sin cortocircuitar.
+- **Entradas compatibles**: soporta `IndicatorSnapshot` (con precios/volumen OHLCV opcionales mediante `current_ohlcv`/`previous_ohlcv`, `ohlcv_bars` o `DSLBar`), `Mapping[str, float | None]` y objetos de barra (p. ej. `Candle`).
+- **Seguridad y validación**: rechazo de `bool`, `None`, claves ausentes, `NaN`, `inf`, `-inf` y valores no numéricos sin emitir señal (`triggered=False`); verificación opcional de consistencia de símbolo (`check_symbol=True` por defecto) frente a `CustomStrategyDSL.symbol`.
 
 ### Contexto de integraciones previas
+- Infraestructura GCP provisionada con Terraform (`wiel-api` en Cloud Run conectado a Cloud SQL PostgreSQL 16 `wiel-pg`, Secret Manager, Artifact Registry, WIF y Vertex AI keyless).
 - Cuenta IOL en la terminal de Balta consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
 - PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start carga velas diarias de 180 d?as e intradiarias por rango expl?cito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
 - La tarea 7 incorporó EMA, MACD, DEA, histograma, bandas de Bollinger con BBW (`backend/app/quant/trend.py`), ADX/+DI/-DI/Choppiness (`backend/app/quant/direction.py`) y RVOL/ADR% (`backend/app/quant/activity.py`).
@@ -23,12 +23,10 @@ Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-ma
 - El CLI local `backend/app/ingestion/snapshots.py` integra indicadores diarios de las tareas 7 y 8 y persiste también el régimen (tarea 10) con velas cerradas de PostgreSQL. El snapshot conserva BBW y ADR% en puntos porcentuales. Quedan pendientes el consumo en API/MCP y la exposición de la evaluación de comisiones.
 
 ## Decisiones
-- FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local. Cloud Run inyecta `K_SERVICE` y conserva las rutas de health con un mensaje genérico si falla PostgreSQL. Docker Compose publica FastAPI y PostgreSQL en `127.0.0.1`.
-- Todos los recursos GCP de Wiel se prefijan con `wiel` para convivir limpiamente con `tango-horizon` dentro del proyecto `nasa-tango-horizon`.
-- Conexión Cloud Run → Cloud SQL vía Unix socket `/cloudsql/nasa-tango-horizon:us-central1:wiel-pg` + `roles/cloudsql.client` y password inyectado desde Secret Manager (`wiel-db-password:latest`).
-- `TrustedHostMiddleware` en `backend/app/main.py` habilita `*.run.app` y `*.a.run.app` además de `localhost`/`127.0.0.1`.
-- Deploy automatizado en `deploy.sh` y `.github/workflows/deploy.yml` mediante Workload Identity Federation (sin secretos estáticos en el repo y sin tests según `AGENTS.md`).
-- Stack: Next.js + TS (`frontend/`), FastAPI (`backend/`), PostgreSQL 16 con psycopg 3 y esquema en `backend/db/schema.sql`, MCP de InvertirOnline, paper trading y `dry_run` por defecto.
+- `eq` y `ne` usan `math.isclose(..., rel_tol=0.0, abs_tol=abs_tol)` con `DEFAULT_EQ_ABS_TOL = 1e-9` configurable (pasar `abs_tol=0.0` exige igualdad flotante exacta).
+- `crosses_above` exige `prev_left <= prev_right` y `curr_left > curr_right`; `crosses_below` exige `prev_left >= prev_right` y `curr_left < curr_right`; ambos funcionan tanto contra otro `DSLIndicator` como contra umbral constante `FiniteFloat`.
+- Ante inconsistencia de `symbol` con `check_symbol=True`, la evaluación se rechaza explícitamente con `ValueError` (configurable con `check_symbol=False`).
+- No se creó `backend/app/execution/__init__.py` para evitar colisiones con módulos hermanos de `backend/app/execution/` desarrollados en paralelo.
 
 ## Próximos pasos
-Ver `PENDING.md`: aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`, completar el consentimiento OAuth de IOL con cuenta demo, conectar el frontend y avanzar con warm start e integración de indicadores (Sync Point 1).
+Ver `PENDING.md`: integrar `backend/app/execution/dsl.py` con el backtester (`CUSTOM_DSL`), el servidor FastMCP (`configure_custom_strategy`) y la tabla `strategies`, junto con el resto de integraciones de Sync Point 1 y 2.
