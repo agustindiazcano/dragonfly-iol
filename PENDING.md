@@ -39,7 +39,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🟡 | OAuth2 de IOL v2 implementado. Falta validar en sandbox. | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | ✅ | Adaptadores de respaldo implementados para Yahoo Finance, Binance, FRED y calendario FOMC. | — |
-| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Snapshots 5m/15m en [`ingestion/intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md) (PR feat/intraday-snapshots); falta validar el upsert en PostgreSQL 16 real, cargar velas intradiarias y que el backtest lo invoque. | 3, 4, 6 |
+| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Snapshots 5m/15m en [`ingestion/intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md) validados con [carga sintética reproducible](backend/app/ingestion/intraday_demo.md) y PostgreSQL 16.16. Falta validar cobertura y calidad con históricos reales y completar el recorrido C5. | 3, 4, 6 |
 | 8 | ✅ | Betas móviles y R² contra tasas, S&P 500 y BTC integrados en los snapshots diarios de PostgreSQL. | 7 |
 | 9 | ✅ | Ranking histórico Top 10/20 y seguimiento persistidos por mercado en ingestion/rankings.py. El ranking en vivo corresponde al bot. | 7 |
 
