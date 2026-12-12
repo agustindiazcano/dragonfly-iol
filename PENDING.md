@@ -43,7 +43,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(avance: módulo puro `backend/app/quant/regime.py` listo; falta integrar con pipeline de indicadores y API/MCP)_ | 7 |
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL; resta exponer el régimen y la evaluación de costos en API/MCP)_ | 7 |
 | 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
