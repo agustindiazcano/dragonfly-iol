@@ -96,6 +96,14 @@ export function Header() {
             <strong className="eu-telop text-[22px] font-bold text-[#f08724] tracking-wider">
               WIELD <span className="text-[#4c96ff] text-[11px]">PATTERN: BLUE</span>
             </strong>
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#f08724]/45" />
+            <img
+              src="/logos/iol.svg"
+              className="w-[95px] h-auto brightness-110"
+              width="95"
+              height="23"
+              alt="IOL invertironline"
+            />
           </Link>
 
           <div className="flex-1" />
