@@ -54,6 +54,12 @@
 - [ ] 🔴 Órdenes reales desde el chat: con el listado de herramientas de `/api/iol/me/check` (permiso del usuario), enlazar abrir y cerrar operaciones con confirmación explícita en pantalla.
 - [ ] Hacer que el MCP HTTP público de Wiel y la terminal local usen la cuenta IOL conectada del usuario.
 
+## Órdenes puntuales del chat (PAPER)
+- [x] `propose_order` / `confirm_order`: compra o venta puntual simulada con confirmación exigida por el servidor («confirmar» escrito o dicho). Ver `docs/ordenes-chat.md`.
+- [ ] 🟡 Persistir propuestas, libro de caja y confirmaciones por usuario en Cloud SQL (con P7) con `orders.set_store()`; hoy están en memoria por instancia.
+- [ ] 🟢 Botón Confirmar/Cancelar en el chat para estas propuestas (hoy solo se escribe «confirmar»).
+- [ ] 🟢 Calendario de feriados para el chequeo de mercado abierto y reflejar las órdenes del chat en la caja del monitor.
+
 ## Chat y simulación
 - [ ] Vincular IOL por usuario también en el sitio público: requiere guardar de forma segura los tokens de IOL por cuenta y aislar las consultas. Hoy solo funciona en la terminal local.
 - [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.

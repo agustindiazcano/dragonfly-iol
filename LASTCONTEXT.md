@@ -4,6 +4,9 @@
 
 El agente usa get_portfolio directamente para cartera y rendimiento. Las operaciones y stops se consultan por separado. Se conserva la separación entre la sesión IOL del usuario y el acceso local autorizado. La interfaz borra ambas transcripciones provisionales en turn_complete. Prueba en memoria con 25 posiciones y acceso sin vínculo denegado. La consulta directa a IOL respondió por la conexión del asistente. No se verificó el token de la cuenta del navegador.
 
+## Órdenes puntuales del chat (P8)
+El agente puede proponer y ejecutar una compra/venta puntual SIMULADA (PAPER). `propose_order` valida (símbolo con precio actual, cantidad, caja, tope del plan, riesgo, mercado abierto) y devuelve una propuesta de 60 s; `confirm_order` solo ejecuta si el servidor comprueba que el último mensaje real del usuario es exactamente «confirmar» (texto, o transcripción de voz), posterior a la propuesta. «sí», «dale», «cancelar» u otro mensaje la invalidan; es idempotente y se audita con `execution/paper.py` y `execution/audit.py`. El bot sigue autónomo y sin confirmación. Código en `backend/app/ai/orders.py` (más bloques aditivos en `tools.py`, `chat.py`, `live.py`) y prompt reescrito (regla 9). Persistencia en memoria detrás de `OrderStore`/`set_store` hasta integrar la de P7. Detalle y validación en `docs/ordenes-chat.md`. Pendiente: probar voz real y varias instancias de Cloud Run.
+
 ## Inicio de voz
 
 Se reprodujo upstream_unavailable en el WebSocket público con Aoede. Gemini Live ahora recibe un tipo único y nullable para take_profit_pct. Se omiten mapas libres opcionales y parámetros vacíos solo en voz. El contrato de texto y el plan del bot siguen intactos.

@@ -339,6 +339,10 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
         raise HTTPException(503, "No se pudo validar el mensaje. Intentá nuevamente.") from None
     if not safe:
         raise HTTPException(403, "Mensaje bloqueado por seguridad. Reformulá tu consulta.")
+    # El servidor registra el último mensaje real del usuario: es lo que valida confirm_order («confirmar»).
+    from app.ai import orders as _orders
+
+    _orders.note_user_message(user_id, session_id, user_message)
     if body.local_request:
         # El navegador conserva los importes privados y valida la propuesta al confirmar.
         return StreamingResponse(iter([_sse_event("done", {"local_checked": True})]),
