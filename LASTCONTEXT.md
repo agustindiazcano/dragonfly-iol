@@ -2,7 +2,13 @@
 
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
-## Última tarea
+## Última tarea · Backtest diario (16)
+
+Se separó el flujo diario de `run_backtest` y se integró [CUSTOM_DSL](backend/app/backtest/README.md) para un símbolo con FIXED. La regla dispara entradas en la próxima apertura con el trailing de la estrategia. La salida depende del riesgo o del fin del período. Se conserva el contrato público.
+
+En FastAPI con PostgreSQL 16 local y cinco velas sintéticas, el cruce del día 2 abrió el día 3 a 105 y cerró el día 5 a 108. Con 50 puntos básicos de comisión total el retorno neto fue 2,3441 %. Se verificaron trailing, veto por evento, datos insuficientes y símbolo incompatible. El informe de WEIGHTED_SCORE con dos operaciones coincidió con el de `a4462da`. Queda integrar intradía, universo histórico, estrategias quant y tamaños al recibir los módulos correspondientes. Falta acordar el mercado de TOP_10_VOLUME y el registro local con Lucas.
+
+## Monitor local
 
 Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.
 
