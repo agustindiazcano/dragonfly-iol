@@ -4,9 +4,13 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
-Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
+Se implementó y montó el servidor **FastMCP remoto por Streamable HTTP en `/mcp`** (`backend/app/mcp_server/http_server.py` y `http_engine.py`, montado en `backend/app/main.py` con `lifespan` de `session_manager.run()`, `stateless_http=True` y `json_response=True`, preservando intacto el servidor `stdio` local de PR #40 en `server.py`).
+- Expone 7 herramientas determinísticas de solo lectura o simulación `dry_run=True` (`analyze_asset`, `get_macro_betas`, `get_top_volume`, `run_configurable_backtest`, `evaluate_strategy_dsl`, `simulate_deterministic_order`, `get_system_capabilities`) conectadas a `app/quant/`, `app/execution/` y `app/backtest/` con lectura de PostgreSQL y fallback en vivo a Yahoo Finance y Binance Spot.
+- Validado en vivo con el cliente oficial `mcp` (`streamable_http_client` + `ClientSession`) sobre `POST /mcp` (`200 OK` sin redirecciones `307`, protocolo `2025-11-25`) y documentado en `README.md` con conexión en **1 comando / 1 URL** para Claude Code, Claude Desktop, ChatGPT, Gemini CLI y Antigravity.
 
 ## Contexto anterior
+
+- Se implementaron los cálculos puros de la tarea 17 en [strategies.py](backend/app/quant/strategies.py). Momentum usa el cuartil superior del Top 20 histórico y reversión exige Z < −2, Hurst < 0,45 y semivida AR(1) válida. Volatilidad objetivo y Quarter-Kelly devuelven fracciones de capital sin apalancamiento. Se verificaron manualmente los pesos, el corte temporal y casos sin datos utilizables. Queda conectar estos cálculos al simulador con los [criterios de integración](backend/app/quant/strategies.md).
 
 ### Avance Agente 4 · Integración quant/analysis.py
 Se creó `backend/app/quant/analysis.py` integrando sin duplicar fórmulas `app.quant.regime`, `app.quant.macro` y `app.quant.score` sobre `IndicatorSnapshot`, devolviendo los contratos existentes (`IndicatorSnapshot`, `ScoreResult`, `list[BetaRecommendation]`) y los modelos Pydantic v2 de composición para API y MCP (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`).

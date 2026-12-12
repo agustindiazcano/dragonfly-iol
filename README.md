@@ -55,5 +55,32 @@ La terminal local usa exclusivamente el MCP de IOL para los datos financieros. E
 
 El directorio de OAuth se puede indicar mediante `WIEL_AUTH_DIR` para reutilizar una autorización local entre worktrees del mismo usuario. Usar un único proceso de FastAPI por directorio.
 
+## Conectar el MCP de Wiel en 1 comando (Claude, ChatGPT, Gemini, Antigravity)
+
+Wiel expone su propio servidor **FastMCP (Streamable HTTP)** en `/mcp` (en Cloud Run: `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`, o en local: `http://127.0.0.1:8000/mcp`).
+
+- **Claude Code:**
+  ```bash
+  claude mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Gemini CLI:**
+  ```bash
+  gemini mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Antigravity (`~/.gemini/config/mcp_config.json`):**
+  ```json
+  {
+    "mcpServers": {
+      "wiel": {
+        "url": "https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp"
+      }
+    }
+  }
+  ```
+- **Claude Desktop / ChatGPT (Custom Connector / MCP remoto):** pegar la URL `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`.
+
+Herramientas disponibles (determinísticas, solo lectura o simulación `dry_run=True`):
+`analyze_asset`, `get_macro_betas`, `get_top_volume`, `run_configurable_backtest`, `evaluate_strategy_dsl`, `simulate_deterministic_order`, `get_system_capabilities`.
+
 ## Tests
 No hay tests por el momento.

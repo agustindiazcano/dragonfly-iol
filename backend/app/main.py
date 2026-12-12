@@ -19,15 +19,25 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.config import get_settings
 from app.db import check_postgres_health
 from app.llm.vertex import get_llm_config_summary
+from app.mcp_server.http_server import mcp as wiel_mcp
 
 from .iol_auth import IOL_MCP_URL, LocalTokenStorage, authorize, iol_oauth
 
 settings = get_settings()
+wiel_mcp_app = wiel_mcp.streamable_http_app()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async with wiel_mcp.session_manager.run():
+        yield
+
 
 app = FastAPI(
     title="Wiel API",
     version="0.1.0",
-    description="Backend FastAPI de Wiel con PostgreSQL, Vertex AI (Gemini 4 Neon/Carbon/Hydrogen) e IOL MCP.",
+    description="Backend FastAPI de Wiel con PostgreSQL, Vertex AI (Gemini 4 Neon/Carbon/Hydrogen), FastMCP (/mcp) e IOL MCP.",
+    lifespan=lifespan,
 )
 app.add_middleware(
     TrustedHostMiddleware,
@@ -301,3 +311,6 @@ async def history(response: Response, symbol: str, timeframe: Literal["5m", "15m
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
     app.include_router(local_iol)
+
+# Servidor FastMCP (Streamable HTTP) expuesto en `/mcp` sin redirecciones 307.
+app.mount("/", wiel_mcp_app)
