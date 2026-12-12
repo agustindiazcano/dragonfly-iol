@@ -1,11 +1,16 @@
 # LASTCONTEXT
 
+## Terminal sin banner de historial simulado
+
+Se quitó el banner en los dos temas y su consulta al monitor cada diez segundos. El historial del simulador sigue disponible en Trading System.
+
 ## Recorrido guiado
 Nueva página `/recorrido` (botón «Recorrido» en el menú) con 3 recorridos: la app, el agente y el bot. Wieli, un robot volador, vuela a cada botón de una pantalla de ejemplo y lo aprieta; hay pausa, anterior, siguiente y lista de pasos, y se respeta `prefers-reduced-motion`. Incluye funcionalidades y límites. Documento de presentación en `docs/PRESENTACION.md`. Código en `frontend/src/components/tour/`.
 
 Identidad: nueva mascota kawaii «Wieli» (`components/tour/Wieli.tsx`) animada, usada en el botón flotante, el encabezado del chat, el logo y el recorrido; se reemplazaron las estrellas genéricas. La W del logo se rediseñó (sólida y angular en el tema NERV; en el tema normal el logo es la mascota). El logo de IOL se muestra en blanco para contraste.
 
 Detectado: en el sitio público el agente responde «El monitor del bot solo está disponible en la terminal local» al pedir abrir operaciones. Pendiente de resolver con un bot en la nube, siempre con confirmación.
+
 ## Altura del chat
 
 El panel usa la altura dinámica de la ventana y todo el ancho en celulares. La voz ocupa una fila y la transcripción aparece en la conversación. Los accesos rápidos se desplazan horizontalmente y se ocultan hasta 480 px de altura. Compilación verificada y mediciones en Chrome con datos de prueba en cinco tamaños, de 320 × 568 a 1440 × 900. Queda comprobar el micrófono con una sesión de voz real.

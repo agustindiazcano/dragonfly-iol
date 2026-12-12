@@ -2,15 +2,13 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import { History, Maximize2, MessageSquareCode } from 'lucide-react';
+import { Maximize2, MessageSquareCode } from 'lucide-react';
 import { Wieli } from '@/components/tour/Wieli';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { AuthGate } from '@/components/auth/AuthGate';
 import { MonitorSync } from '@/components/terminal/MonitorSync';
-import { useIol } from '@/lib/account';
-import { fmt, money } from '@/lib/format';
 import { AgentDrawer } from '@/components/terminal/AgentDrawer';
 import { Header } from '@/components/terminal/Header';
 import { Modals } from '@/components/terminal/Modals';
@@ -148,67 +146,6 @@ function MinimizedDock() {
   );
 }
 
-type SimBannerSnapshot = {
-  last?: string;
-  events?: unknown[];
-  rules?: { fee?: number };
-  pnl?: {
-    AR: { total: number; percent: number; count: number };
-    US: { total: number; percent: number; count: number };
-  };
-  confirmed?: { value: number; rate: number; time: string };
-};
-
-function SimulatedHistoryBanner() {
-  const { argentina } = useTerminal();
-  const sim = useIol<SimBannerSnapshot>('/api/iol/monitor', 10000);
-  const d = sim.data;
-  const rate = argentina.data?.exchange_rate ?? d?.confirmed?.rate;
-  const simTotalArs =
-    d?.pnl && rate ? d.pnl.AR.total + d.pnl.US.total * rate : d?.confirmed?.value ?? null;
-  const eventsCount = d?.events?.length ?? 0;
-  const fee = d?.rules?.fee ?? 0;
-
-  return (
-    <div
-      role="status"
-      className="mx-[2%] mt-2 px-3.5 py-2 rounded-[10px] bg-white/[0.05] border border-white/15 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#b7c5dc]"
-    >
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#c2afff]">
-          <History className="w-3.5 h-3.5 shrink-0" />
-          <span>Historial simulado interno (referencia)</span>
-        </span>
-        {simTotalArs !== null && d?.pnl ? (
-          <>
-            <span className="tabular-nums">
-              PnL simulado:{' '}
-              <strong className={simTotalArs >= 0 ? 'text-teal-300' : 'text-rose-300'}>
-                {simTotalArs >= 0 ? '+' : '−'}
-                {money(Math.abs(simTotalArs), 'ARS')}
-              </strong>
-            </span>
-            <span className="tabular-nums text-[#9baac1]">
-              AR {d.pnl.AR.total >= 0 ? '+' : '−'}
-              {money(Math.abs(d.pnl.AR.total), 'ARS')} ({fmt(d.pnl.AR.percent)}%) · US{' '}
-              {d.pnl.US.total >= 0 ? '+' : '−'}
-              {money(Math.abs(d.pnl.US.total), 'USD')} ({fmt(d.pnl.US.percent)}%)
-            </span>
-            <span className="text-[#9baac1]">
-              {eventsCount} eventos · Comisión {fee}% · Registro local
-            </span>
-          </>
-        ) : (
-          <span className="text-[#9baac1]">Cargando historial simulado interno…</span>
-        )}
-      </div>
-      <span className="text-[10.5px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#b8a0ff]/15 text-[#c2afff] border border-[#b8a0ff]/30">
-        Solo Referencia · No es IOL
-      </span>
-    </div>
-  );
-}
-
 function ShellFrame({ children }: { children: React.ReactNode }) {
   const { isEvangelionMode } = useTerminal();
 
@@ -221,7 +158,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
           <span className="text-[#5ee39b]">PILOTS: IKARI · AYANAMI · SORYU // MAGI ONLINE</span>
         </div>
         <TickerTape />
-        <SimulatedHistoryBanner />
         {children}
         <MinimizedDock />
         <FloatingAgentButton />
@@ -236,7 +172,6 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
       <SequoiaWallpaper />
       <Header />
       <TickerTape />
-      <SimulatedHistoryBanner />
       {children}
       <MinimizedDock />
       <FloatingAgentButton />
