@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## OAuth2 de IOL API v2
+
+Se implementó el conector con sandbox por defecto y renovación anticipada. Queda pendiente validar la autenticación con una cuenta de sandbox.
+
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea

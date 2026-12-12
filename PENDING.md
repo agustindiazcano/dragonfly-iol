@@ -34,6 +34,8 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
 
+✅ **Tarea #4 completada.** El conector OAuth2 de IOL API v2 está implementado. Queda pendiente validar la autenticación en sandbox.
+
 ## Fase 2 · Motor y backtest
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
