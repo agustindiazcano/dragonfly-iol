@@ -52,7 +52,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL | 11 |
-| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
+| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) _(avance parcial: módulo puro `backend/app/backtest/metrics.py` para `BacktestReport` — retorno neto, Sharpe con frecuencia explícita, max drawdown causal, win rate, profit factor y comisiones totales; faltan simulador completo y endpoint `POST /backtest/run`)_ | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
 ## Fase 3 · Doble MCP y UI
