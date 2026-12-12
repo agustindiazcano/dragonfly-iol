@@ -15,9 +15,7 @@ export function Header() {
     activePortfolioTab,
     setActivePortfolioTab,
     openAgent,
-    liveStatus,
-    mepRate,
-    activeSources,
+    argentina,
     isLiveEnabled,
     setIsLiveEnabled,
     restorePanel,
@@ -126,7 +124,7 @@ export function Header() {
           onClick={() => goPortfolioTab('ordenes', 1)}
           className={navBtnClass('ordenes')}
         >
-          Órdenes
+          Operaciones
         </button>
         <button
           type="button"
@@ -152,16 +150,16 @@ export function Header() {
 
       <div className="flex items-center gap-3 ml-auto sm:ml-0">
         <small className="hidden lg:inline text-[12px] text-white/60 tabular-nums">
-          MEP $ {fmt(mepRate)}
+          Cambio IOL {argentina.data?.exchange_rate ? fmt(argentina.data.exchange_rate) : '—'}
         </small>
         <div
-          title={activeSources.length ? `Fuentes: ${activeSources.join(', ')}` : 'Conectando...'}
+          title="Cotizaciones del MCP de IOL · actualización periódica"
           className="flex items-center gap-2"
         >
           <MacToggle
             checked={isLiveEnabled}
             onChange={setIsLiveEnabled}
-            label={isLiveEnabled ? (liveStatus === 'ws' ? 'WS + Vivo' : 'En vivo') : 'Pausado'}
+            label={isLiveEnabled ? 'IOL · 30 s' : 'Pausado'}
             accentColor="#42dfb1"
           />
         </div>

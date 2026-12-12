@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Wield · Terminal',
-  description: 'Terminal financiero multi-activo en modo demo y Trading System',
+  description: 'Terminal financiero multi-activo con datos del MCP de IOL y Trading System',
 };
 
 export default function RootLayout({

@@ -10,14 +10,13 @@ import {
   ListOrdered,
   Maximize2,
   Minimize2,
-  Plus,
   Sparkles,
 } from 'lucide-react';
 import { AssetAvatar } from '@/components/terminal/AssetAvatar';
 import { MacToggle, PanelMinimizeToggle } from '@/components/terminal/MacToggle';
-import { buildFallbackCandles, TIMEFRAMES } from '@/data/assets';
+import { TIMEFRAMES } from '@/data/assets';
 import { useTerminal } from '@/context/TerminalContext';
-import { fmt, fmtPct, money } from '@/lib/format';
+import { candleLabel, fmt, fmtPct, money } from '@/lib/format';
 
 export function ChartPanel() {
   const {
@@ -63,11 +62,13 @@ export function ChartPanel() {
       const h = H - 83;
       const maxPoints = w < 400 ? 40 : 84;
 
-      const rawSeries =
-        candles.length > 0
-          ? candles.slice(-maxPoints)
-          : buildFallbackCandles(selectedAsset, timeframe, maxPoints);
-
+      const rawSeries = candles.slice(-maxPoints);
+      if (!rawSeries.length) {
+        ctx.fillStyle = '#9baac1';
+        setHintText(historySource);
+        ctx.fillText(historySource, 16, 32);
+        return;
+      }
       const n = rawSeries.length;
       const s = w / n;
 
@@ -159,12 +160,11 @@ export function ChartPanel() {
       }
 
       // X axis time labels
-      const r = TIMEFRAMES.indexOf(timeframe);
       const step = Math.ceil(n / (w < 400 ? 3 : 5));
       for (let j = 0; j < n; j += step) {
         const t = new Date(rawSeries[j].time);
         ctx.fillStyle = '#a0aec5';
-        const label = r < 2 ? t.toISOString().slice(11, 16) : t.toISOString().slice(5, 10);
+        const label = candleLabel(t, timeframe);
         ctx.fillText(label, x(j), H - 5);
       }
 
@@ -234,10 +234,9 @@ export function ChartPanel() {
     { label: 'Alerta', icon: Bell, action: () => openModal('alert') },
     { label: 'Calcular', icon: Calculator, action: () => openModal('simulate') },
     { label: 'Agente', icon: Sparkles, action: openAgent },
-    { label: 'Órdenes', icon: ListOrdered, action: () => goTab(1) },
-    { label: 'Historial', icon: History, action: () => goTab(3) },
+    { label: 'Operaciones', icon: ListOrdered, action: () => goTab(1) },
+    { label: 'Movimientos', icon: History, action: () => goTab(3) },
     { label: 'Cartera', icon: Briefcase, action: () => goTab(0) },
-    { label: 'Fondos', icon: Plus, action: () => openModal('fund') },
   ];
 
   const isUp = selectedAsset.change24h >= 0;
@@ -269,7 +268,7 @@ export function ChartPanel() {
         </b>
         <b className={`tabular-nums ${isUp ? 'text-[#42dfb1]' : 'text-[#ff768c]'}`}>
           {fmtPct(selectedAsset.change24h)}{' '}
-          <small className="text-[12px] font-normal text-white/55">24 h</small>
+          <small className="text-[12px] font-normal text-white/55">diaria</small>
         </b>
         <PanelMinimizeToggle
           minimized={false}

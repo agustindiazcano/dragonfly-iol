@@ -25,3 +25,11 @@ export function fmtPct(v: number): string {
 export function fmtQty(q: number): string {
   return String(Number(q.toFixed(6)));
 }
+
+const argentinaTime = new Intl.DateTimeFormat('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+export function candleLabel(date: Date, timeframe: string) {
+  return timeframe === '1D' ? date.toISOString().slice(5, 10) : argentinaTime.format(date);
+}

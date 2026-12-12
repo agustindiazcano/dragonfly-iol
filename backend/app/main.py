@@ -1,7 +1,10 @@
 import asyncio
 import json
 import os
-from typing import Literal
+from typing import Literal, get_args
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from collections.abc import AsyncIterator
 
 import httpx
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
@@ -130,52 +133,169 @@ class Position(BaseModel):
 
 class Portfolio(BaseModel):
     currency: Literal["ARS", "USD"]
+    exchange_rate: float | None = None
+    access_mode: str | None = None
     total_valuation: float
     balances: Balances
     positions: list[Position]
 
 
-@local_iol.get("/portfolio", response_model=Portfolio)
-async def portfolio(
-    response: Response,
-    country: Literal["argentina", "estados_Unidos"] = "argentina",
-) -> Portfolio:
+@asynccontextmanager
+async def connection() -> AsyncIterator[ClientSession]:
     token = os.getenv("IOL_MCP_ACCESS_TOKEN", "").strip()
     try:
-        async with asyncio.timeout(12):
-            async with oauth_lock:
-                if not token and await storage.get_tokens() is None:
-                    raise HTTPException(401, "Vinculá tu cuenta y elegí Solo lectura en IOL.")
-                async with httpx.AsyncClient(
-                    auth=None if token else iol_oauth(storage),
-                    headers={"Authorization": f"Bearer {token}"} if token else None,
-                ) as client:
-                    async with streamable_http_client(IOL_MCP_URL, http_client=client) as streams:
-                        async with ClientSession(streams[0], streams[1]) as session:
-                            await session.initialize()
-                            result = await session.call_tool(
-                                "get_portfolio",
-                                {
-                                    "country": country,
-                                    "currency": "ARS" if country == "argentina" else "USD_MEP",
-                                },
-                            )
-        if result.isError:
-            raise ValueError("Error en get_portfolio")
-        payload = result.structuredContent
-        if payload is None:
-            content = next(item.text for item in result.content if isinstance(item, TextContent))
-            payload = json.loads(content)
-        account = Portfolio.model_validate(payload)
+        async with asyncio.timeout(35), oauth_lock:
+            if not token and await storage.get_tokens() is None:
+                raise HTTPException(401, "Vinculá tu cuenta y elegí Solo lectura en IOL.")
+            async with httpx.AsyncClient(
+                auth=None if token else iol_oauth(storage),
+                headers={"Authorization": f"Bearer {token}"} if token else None,
+                timeout=20,
+            ) as client:
+                async with streamable_http_client(IOL_MCP_URL, http_client=client) as streams:
+                    async with ClientSession(streams[0], streams[1]) as session:
+                        await session.initialize()
+                        yield session
     except HTTPException:
         raise
     except TimeoutError:
         raise HTTPException(504, "IOL tardó demasiado en responder.") from None
     except Exception:
-        raise HTTPException(502, "No se pudo consultar IOL. Verificá la autorización.") from None
+        raise HTTPException(502, "IOL sin datos. Revisá la vinculación.") from None
 
+
+ReadTool = Literal["get_asset_quote", "get_options_chain", "get_portfolio",
+                   "get_price_history", "get_intraday_prices", "get_activities", "get_access_mode"]
+
+
+async def query(session: ClientSession, tool: ReadTool, **params) -> dict:
+    if tool not in get_args(ReadTool):
+        raise ValueError("Consulta no permitida")
+    result = await session.call_tool(tool, params)
+    if result.isError:
+        raise ValueError(tool)
+    payload = result.structuredContent
+    if payload is None:
+        payload = json.loads(next(c.text for c in result.content if isinstance(c, TextContent)))
+    if not isinstance(payload, dict) or payload.get("error"):
+        raise ValueError(tool)
+    return payload
+
+
+@local_iol.get("/portfolio")
+async def portfolio(response: Response, country: Literal["argentina", "estados_Unidos"] = "argentina") -> Portfolio:
     response.headers["Cache-Control"] = "no-store"
-    return account
+    async with connection() as session:
+        account = Portfolio.model_validate(await query(
+            session, "get_portfolio", country=country,
+            currency="ARS" if country == "argentina" else "USD_MEP",
+        ))
+        try:
+            account.access_mode = (await query(session, "get_access_mode")).get("mode")
+        except ValueError:
+            pass
+        return account
+
+
+@local_iol.get("/activities")
+async def activities(response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    async with connection() as session:
+        data = await query(session, "get_activities")
+        return {key: data[key] for key in ("movements", "operations")}
+
+
+MARKETS = {
+    "GGAL": "BCBA", "YPFD": "BCBA", "PAMP": "BCBA", "BMA": "BCBA",
+    "NVDA": "NASDAQ", "AAPL": "NASDAQ", "MSFT": "NASDAQ", "MELI": "NASDAQ",
+    "SPY": "NYSE", "QQQ": "NASDAQ", "DIA": "NYSE",
+}
+
+
+class Level(BaseModel):
+    price: float
+    size: float
+
+
+class Quote(BaseModel):
+    symbol: str
+    currency: Literal["USD", "ARS"]
+    price: float
+    change24h: float
+    volume: float | None
+    timestamp: datetime
+    bids: list[Level]
+    asks: list[Level]
+
+
+async def option_symbols(session: ClientSession) -> list[str]:
+    chain = await query(session, "get_options_chain", symbol="GGAL")
+    active = [o for o in chain["options"] if not o.get("is_stale")]
+    active.sort(key=lambda o: (o["expiration"], abs(o["strike_price"] - chain["spot_price"])))
+    return [o["symbol"] for o in active[:4]]
+
+
+@local_iol.get("/quotes")
+async def quotes(response: Response) -> list[Quote]:
+    response.headers["Cache-Control"] = "no-store"
+    async with connection() as session:
+        limit = asyncio.Semaphore(4)
+
+        async def quote(symbol: str) -> Quote:
+            async with limit:
+                data = await query(session, "get_asset_quote", market=MARKETS.get(symbol, "BCBA"),
+                                   symbol=symbol, term="t1")
+            trade = data["trade"]
+            return Quote(symbol=symbol, price=trade["lot_price"]["value"],
+                         currency=trade["lot_price"]["currency"], change24h=trade["variation"],
+                         volume=trade.get("total_nominal_volume"), timestamp=trade["timestamp"],
+                         bids=data.get("bids") or [], asks=data.get("asks") or [])
+
+        try:
+            options = await option_symbols(session)
+        except (ValueError, KeyError, TypeError):
+            options = []
+        results = await asyncio.gather(*(quote(s) for s in [*MARKETS, *options]), return_exceptions=True)
+        return [q for q in results if isinstance(q, Quote)]
+
+
+class Candle(BaseModel):
+    time: int
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+
+
+@local_iol.get("/history")
+async def history(response: Response, symbol: str, timeframe: Literal["5m", "15m", "1h", "4h", "1D"]) -> list[Candle]:
+    response.headers["Cache-Control"] = "no-store"
+    if symbol not in MARKETS and not (symbol.startswith("GFG") and symbol.isalnum() and len(symbol) <= 16):
+        raise HTTPException(400, "Símbolo no disponible.")
+    today = datetime.now(timezone(timedelta(hours=-3))).date()
+    daily = timeframe == "1D"
+    async with connection() as session:
+        data = await query(session, "get_price_history" if daily else "get_intraday_prices",
+                           symbol=symbol, market=MARKETS.get(symbol, "BCBA"),
+                           from_date=str(today - timedelta(days=240 if daily else 0)), to_date=str(today))
+        if daily:
+            return sorted([Candle.model_validate({**b, "time": b["time"] * 1000})
+                           for b in data["bars"]], key=lambda c: c.time)
+        interval = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}[timeframe]
+        bars: dict[int, Candle] = {}
+        ticks = [t for day in data["sessions"] for t in day["trades"]]
+        for tick in sorted(ticks, key=lambda t: t["time"]):
+            start = (tick["time"] - (tick["time"] - 10800) % interval) * 1000
+            price = tick["price"]
+            if start not in bars:
+                bars[start] = Candle(time=start, open=price, high=price, low=price, close=price, volume=0)
+            bar = bars[start]
+            bar.high = max(bar.high, price)
+            bar.low = min(bar.low, price)
+            bar.close = price
+            bar.volume += tick["volume"]
+        return list(bars.values())
 
 
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.

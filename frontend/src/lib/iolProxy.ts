@@ -1,0 +1,28 @@
+const headers = { 'Cache-Control': 'no-store' };
+
+export async function proxyIol(request: Request) {
+  const host = request.headers.get('host') ?? '';
+  if (process.env.NODE_ENV !== 'development' || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) {
+    return Response.json({ detail: 'La cuenta IOL está disponible solo en la terminal local.' }, { status: 403, headers });
+  }
+
+  const url = new URL(request.url);
+  const endpoint = url.pathname.split('/').pop();
+  if (!endpoint || !['quotes', 'history', 'portfolio', 'activities'].includes(endpoint)) {
+    return new Response(null, {status: 404});
+  }
+  const query = new URLSearchParams();
+  for (const key of ['country', 'symbol', 'timeframe']) {
+    const value = url.searchParams.get(key);
+    if (value) query.set(key, value);
+  }
+  try {
+    const upstream = await fetch(`http://127.0.0.1:8000/${endpoint}?${query}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(40_000),
+    });
+    return Response.json(await upstream.json(), { status: upstream.status, headers });
+  } catch {
+    return Response.json({ detail: 'No se pudo conectar con el backend de IOL.' }, { status: 503, headers });
+  }
+}
