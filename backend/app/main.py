@@ -506,6 +506,8 @@ app.include_router(iol_cloud_router)
 app.include_router(ai_binding_router)
 app.include_router(ai_chat_router)
 app.include_router(ai_live_router)
+from app.api.bot import router as bot_router  # noqa: E402
+app.include_router(bot_router)
 
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
