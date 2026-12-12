@@ -11,3 +11,4 @@ openai>=1.55.0
 python-dotenv>=1.0.1
 websockets>=14,<16
 PyJWT>=2.9,<3
+cryptography>=43

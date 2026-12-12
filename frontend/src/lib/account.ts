@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { API_BASE, loadSession } from './auth';
 import { instruments } from '@/data/assets';
 
 type Currency = 'ARS' | 'USD';
@@ -147,7 +148,14 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        if (process.env.NEXT_PUBLIC_BASE_PATH) {
+        // En el sitio público la cuenta de IOL se lee del backend con la sesión del usuario.
+        const cloudIol = !!process.env.NEXT_PUBLIC_BASE_PATH && /^\/api\/iol\/(portfolio|activities|stops|status)(\?|$)/.test(url);
+        const authToken = cloudIol ? loadSession()?.token : undefined;
+        if (cloudIol && !authToken) {
+          setResult({ url, error: 'Iniciá sesión para ver tu cuenta.' });
+          return;
+        }
+        if (process.env.NEXT_PUBLIC_BASE_PATH && !cloudIol) {
           if (!url.startsWith('/api/market/')) {
             setResult({ url, error: 'Disponible en la terminal local con IOL.' });
             return;
@@ -158,7 +166,10 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
           if (interval) timer = setTimeout(load, interval);
           return;
         }
-        const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+        const response = await fetch(
+          cloudIol ? API_BASE + url.replace('/api/iol/', '/api/iol/me/') : url,
+          { signal: controller.signal, cache: 'no-store', ...(authToken && { headers: { Authorization: `Bearer ${authToken}` } }) },
+        );
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (response.status === 202) {
@@ -184,7 +195,7 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
             updatedAt: previous.url === url && previous.session === session ? previous.updatedAt : undefined,
             cached: true,
             error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.',
-            reconnect: [401, 502].includes(response.status),
+            reconnect: [401, 502, ...(cloudIol ? [409] : [])].includes(response.status),
           }));
         }
       } catch {

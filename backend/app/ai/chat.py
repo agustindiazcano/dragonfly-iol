@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.ai import guard
+from app.ai import binding, guard
 from app.ai.history import HISTORY_RULE, BrowserHistory, conversation_history
 from app.ai.library import search_help
 from app.ai.sessions import (
@@ -161,6 +161,7 @@ def _build_tool_context(
     selected_symbol: str | None,
     portfolio_authorized: bool,
     frontend_context: dict[str, Any] | None,
+    wiel_user_id: str | None = None,
 ) -> ToolSessionContext:
     candidates: dict[str, Any] = {
         "user_id": user_id,
@@ -168,6 +169,7 @@ def _build_tool_context(
         "selected_symbol": selected_symbol,
         "portfolio_authorized": portfolio_authorized,
         "frontend_context": frontend_context,
+        "wiel_user_id": wiel_user_id,
     }
     accepted: set[str] | None = None
     model_fields = getattr(ToolSessionContext, "model_fields", None)
@@ -307,6 +309,10 @@ def _sanitize_tool_args_for_sse(args: dict[str, Any]) -> dict[str, Any]:
 async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
     session_id = _validate_session_id(body.session_id)
     user_id = _resolve_user_id(request, session_id)
+    # Si el usuario conectó su cuenta de IOL en Wiel, el agente puede consultarla.
+    wiel_user_id = binding.lookup(user_id, session_id)
+    if wiel_user_id:
+        body.portfolio_authorized = True
 
     user_message = body.message.strip()
     if not user_message:
@@ -376,6 +382,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
         selected_symbol=body.selected_symbol,
         portfolio_authorized=body.portfolio_authorized,
         frontend_context=_sanitize_frontend_context(body.frontend_context),
+        wiel_user_id=wiel_user_id,
     )
 
     settings = get_settings()

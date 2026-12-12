@@ -32,3 +32,27 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
     used_at timestamptz
 );
 CREATE INDEX IF NOT EXISTS auth_tokens_user_idx ON auth_tokens (user_id, purpose, created_at DESC);
+
+-- Conexión de IOL por usuario. Los tokens se guardan cifrados (Fernet) y solo el backend los descifra.
+CREATE TABLE IF NOT EXISTS iol_client (
+    id integer PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    client_id text NOT NULL,
+    redirect_uri text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS iol_oauth_state (
+    state_hash text PRIMARY KEY,
+    user_id uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    verifier_enc text NOT NULL,
+    expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS iol_connections (
+    user_id uuid PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    tokens_enc text NOT NULL,
+    expires_at timestamptz,
+    access_mode text,
+    connected_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

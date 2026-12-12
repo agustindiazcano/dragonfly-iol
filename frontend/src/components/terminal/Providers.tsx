@@ -76,7 +76,7 @@ function FloatingAgentButton() {
 
   if (isEvangelionMode) {
     return (
-      <div className="fixed right-4 bottom-5 z-25">
+      <div className="fixed! right-4 bottom-4 z-[100]">
         <EvaButton
           type="button"
           variant="primary"
@@ -92,7 +92,7 @@ function FloatingAgentButton() {
   }
 
   return (
-    <div className="fixed right-4 bottom-5 z-25 border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
+    <div className="fixed! right-4 bottom-4 z-[100] border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
       <button
         type="button"
         onClick={openAgent}
