@@ -282,3 +282,71 @@ Endpoint `POST /backtest/run` y tool MCP `run_configurable_backtest(config)`.
 | 2 · Motor y backtest | Score ponderado con apertura/cierre automáticos, daytrading + EOD Flat, detector lateral, reglas de beta, comisiones y trailing stop, DSL, backtest configurable, estrategias quant (Momentum, Z-Score, Vol Targeting, Quarter-Kelly) | 🟡 |
 | 3 · Doble MCP y UI | Cliente del MCP oficial de IOL, FastMCP propio con las tools, dashboard mínimo (Top 10, régimen, score, trailing stops, auditoría; paper por defecto y toggle explícito a live) | 🟢 |
 | 4 · Opcional | Meta-labeling (LightGBM + Triple Barrier) y sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | ⚪ |
+
+---
+
+# Parte III · Reparto de roles y ejecución en paralelo
+
+> Las rutas `app/...` viven dentro de `backend/` (es decir `backend/app/...`), según la estructura del repo.
+
+## 15. Roles y propiedad de carpetas
+
+| Dimensión | Persona A: Data, Quant y Backtester | Persona B: API, Dual MCP, Ejecución y UI |
+|---|---|---|
+| Foco | Ingesta, indicadores, betas, score ponderado, estrategias quant y simulador | Routers FastAPI, DSL custom, ejecución en IOL, Dual MCP y dashboard mínimo |
+| Carpetas propias | `backend/app/ingestion/`, `backend/app/quant/`, `backend/app/backtest/`, `backend/db/schema.sql` | `backend/app/api/`, `backend/app/mcp_server/`, `backend/app/execution/`, `frontend/` |
+| Dependencias externas | yfinance, Binance API, FRED/FOMC JSON, OHLCV de IOL | OAuth2 y órdenes de IOL, MCP oficial de IOL, FastMCP, cliente agéntico |
+| Fase 4 (opcional) | Meta-labeling (LightGBM + Triple Barrier) | Pipeline de sentimiento de noticias (Finnhub/RSS) |
+
+## 16. Contrato inicial conjunto (primeros 45 minutos)
+
+Antes de separarse, ambos definen y mergean a `main` tres archivos base para trabajar sin bloquearse:
+
+| Archivo | Contenido |
+|---|---|
+| `docker-compose.yml` | PostgreSQL + FastAPI |
+| `backend/db/schema.sql` | `assets`, `ohlcv_candles`, `indicators_snapshot` (con `adx`, `plus_di`, `minus_di`, `beta_spx`, `beta_us_rates`, `beta_btc`), `volume_rankings`, `strategies`, `system_config` (con `daytrading_enabled = true` y pesos default) y `execution_audit` |
+| `backend/app/schemas/contracts.py` | Modelos Pydantic con las firmas exactas de entrada y salida: `IndicatorSnapshot`, `BetaRecommendation`, `ScoreResult`, `BacktestConfig`, `BacktestReport`, `CustomStrategyDSL` |
+
+## 17. Plan en paralelo (sin tests)
+
+La validación se hace levantando el stack y probando contra `/docs` (Swagger) y el cliente MCP con `dry_run=true`.
+
+### Día 1 · Base, ingesta y estructura
+
+| Persona A (Data y Quant) | Persona B (API, MCP y Broker) |
+|---|---|
+| Conectores de ingesta: OHLCV de IOL, yfinance (USA, `^GSPC`, `^TNX`, earnings y commodities `GC=F`, `SI=F`, `CL=F`, `BZ=F`, `NG=F`, `HG=F`, `ZS=F`, `ZC=F`), Binance (`BTCUSDT`) y JSON de fechas FOMC | Cliente OAuth2 de IOL API v2 (token y refresh) y servicio de estado de cuenta y órdenes con `dry_run=true` por defecto |
+| Job de warm-start con histórico diario e intradiario (5m/15m) en `ohlcv_candles` | Estructura FastAPI con CRUD de `system_config` (toggle `daytrading_enabled`, pesos, comisiones) y endpoints de lectura sobre PostgreSQL |
+| Cálculo vectorizado de MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI) y Choppiness en `indicators_snapshot` | Conexión al MCP oficial de IOL (`https://mcp.invertironline.com`) y esqueleto de FastMCP conectado a FastAPI |
+
+**Sync Point 1 (fin del día 1):** A corre el warm-start y deja PostgreSQL con velas e indicadores reales. B verifica que los GET y el MCP devuelvan datos reales de la base.
+
+### Día 2 · Motor determinístico, backtester y ejecución
+
+| Persona A (Data y Quant) | Persona B (API, MCP y Broker) |
+|---|---|
+| Filtro Top 10 / Top 20 por volumen (30 días) con alta automática en `assets.is_tracked` y recálculo inmediato | Evaluador seguro de DSL (`CustomStrategyDSL`), sin ejecutar código arbitrario |
+| Betas rolling (`^TNX`, `^GSPC`, `BTCUSDT`, con filtro R²), matriz de recomendaciones y detector de mercado lateral | Motor de ejecución y riesgo: comisiones ida y vuelta exactas, trailing stop (1.5 % default en daytrading), stop loss y registro en `execution_audit` |
+| Score ponderado default (apertura ≥ 0.60 con ADX ≥ 22; cierre ≤ 0.10 o EOD Flat con daytrading activo) | Tools en FastMCP: `rank_assets_by_volume`, `get_asset_indicators`, `detect_sideways_and_suggest`, `compute_weighted_score`, `configure_custom_strategy`, `get_macro_context`, `execute_deterministic_order` |
+| Backtester configurable (`WEIGHTED_SCORE`, `QUANT_MOMENTUM`, `MEAN_REVERSION`, `CUSTOM_DSL`, daytrading, comisiones, slippage, Volatility Targeting y Quarter-Kelly) | Conectar `POST /backtest/run` y la tool `run_configurable_backtest` al servicio de A |
+
+**Sync Point 2 (fin del día 2):** flujo completo por CLI/MCP. Pedir al agente el Top 10 de volumen, consultar betas y régimen, correr un backtest con daytrading activo y simular una orden en `dry_run`.
+
+### Día 3 · Integración, dashboard y demo
+
+| Persona A (Data y Quant) | Persona B (API, MCP y Broker) |
+|---|---|
+| Calibrar umbrales y validar que las métricas del backtest (Sharpe, Max Drawdown, comisiones, equity curve) y el cierre EOD Flat cierren bien con datos reales | Dashboard mínimo: Top 10 por volumen, badges de régimen y beta, toggle de daytrading, formulario de backtest con gráfico de equity y tabla de `execution_audit` |
+| 2 o 3 escenarios reproducibles para la demo: activo en tendencia que abre por score, activo lateral que bloquea por comisiones, activo con beta negativo alto ante FOMC | Agente en vivo usando ambos MCP a la vez: el oficial de IOL lee la cartera y el FastMCP propio configura la estrategia y ejecuta |
+| (Si sobra tiempo) LightGBM con Triple Barrier para inyectar P(éxito) en Quarter-Kelly | (Si sobra tiempo) Titulares de Finnhub/RSS para sumar sentimiento al score |
+
+## 18. Reglas de coordinación
+
+| Regla | Detalle |
+|---|---|
+| Ramas separadas | A trabaja en `feat/quant-engine` y B en `feat/api-mcp-ui`. Se mergea a `main` solo en los Sync Points (2 veces al día) |
+| Mocks hasta el Sync Point 1 | Mientras A termina el warm-start, B usa un JSON estático que cumple `contracts.py` para no frenar FastMCP ni el frontend |
+| Prioridad de demo | Si el tiempo aprieta el día 3, se recorta el dashboard antes que el flujo Dual MCP. Ver al agente consultar IOL, rankear por volumen, evaluar betas y ADX, correr un backtest con comisiones y ejecutar una regla determinística pesa más que una UI pulida |
+
+> Nota sobre `AGENTS.md`: cada agente sigue usando su propio worktree. Las ramas `feat/quant-engine` y `feat/api-mcp-ui` son las ramas largas de cada persona, y los cambios entran a `main` por PR en los Sync Points.
