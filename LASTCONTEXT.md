@@ -17,6 +17,7 @@ Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/co
 - PostgreSQL: esquema de las siete tablas en `backend/db/schema.sql` con defaults de daytrading y pesos del score. Las instantáneas conservan un registro por símbolo, temporalidad y fecha. Próximo paso: aplicar el esquema en el stack e iniciar la ingesta.
 - Paper trading y `dry_run` por defecto; live solo con toggle explícito.
 - Sin tests por falta de tiempo.
+- La tarea 6 agregó los adaptadores de respaldo de Yahoo Finance, Binance y FRED y el calendario FOMC de 2025 a 2027. El warm start de la tarea 7 puede consumir las velas normalizadas en UTC.
 - Commits atómicos por tarea, una rama por tarea y PR a `main`.
 
 ## Próximos pasos

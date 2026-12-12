@@ -20,6 +20,8 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 
 Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/schema.sql`. **B** = `backend/app/api/`, `mcp_server/`, `execution/`, `frontend/`. Si el tiempo aprieta, se recorta el dashboard antes que el flujo Dual MCP.
 
+La tarea 6 está completada. Los adaptadores de respaldo quedan disponibles para el warm start.
+
 ## Fase 1 · Base y datos
 _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
