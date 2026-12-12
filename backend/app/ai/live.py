@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 from websockets.exceptions import WebSocketException
 
-from app.ai import binding
+from app.ai import binding, orders
 from app.ai.guard import allowed
 from app.ai.history import HISTORY_RULE, HistoryFrame, conversation_history
 from app.ai.sessions import (
@@ -444,6 +444,7 @@ async def gemini_live_voice(
 
     max_duration_sec = max(10, int(getattr(settings, "ai_voice_max_duration_sec", 600)))
     input_transcript_parts: list[str] = []
+    voice_turn = 0  # id del turno de voz, para que el servidor registre el último mensaje real (órdenes simuladas)
     output_transcript_parts: list[str] = []
     turn_tools_used: list[str] = []
     total_client_bytes = 0
@@ -560,6 +561,7 @@ async def gemini_live_voice(
                         await _send_json_safe(websocket, {"type": "notice", "message": "Texto bloqueado por seguridad."})
                         continue
                     input_transcript_parts.append(clean_text)
+                    orders.note_user_message(clean_user_id, clean_session_id, clean_text, turn_key=("v", voice_turn))
                     await upstream_ws.send(
                         json.dumps(
                             {
@@ -634,6 +636,10 @@ async def gemini_live_voice(
                         chunk = input_tx["text"]
                         if chunk:
                             input_transcript_parts.append(chunk)
+                            orders.note_user_message(
+                                clean_user_id, clean_session_id, "".join(input_transcript_parts),
+                                turn_key=("v", voice_turn), final=False,
+                            )
                             await _send_json_safe(
                                 websocket,
                                 {
@@ -661,6 +667,10 @@ async def gemini_live_voice(
                         final_input = "".join(input_transcript_parts).strip()
                         final_output = "".join(output_transcript_parts).strip()
                         tools_snapshot = list(turn_tools_used)
+                        orders.note_user_message(
+                            clean_user_id, clean_session_id, final_input, turn_key=("v", voice_turn), final=True
+                        )
+                        voice_turn += 1
                         input_transcript_parts.clear()
                         output_transcript_parts.clear()
                         turn_tools_used.clear()
@@ -709,6 +719,10 @@ async def gemini_live_voice(
                         try:
                             if not await allowed("".join(input_transcript_parts).strip()):
                                 raise ValueError("Transcripción ausente o bloqueada")
+                            orders.note_user_message(
+                                clean_user_id, clean_session_id, "".join(input_transcript_parts),
+                                turn_key=("v", voice_turn), final=False,
+                            )
                             tool_result = await execute_tool(name, args, tool_ctx)
                             response_obj = _normalize_tool_result(tool_result)
                         except Exception:  # noqa: BLE001
