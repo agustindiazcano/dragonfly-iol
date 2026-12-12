@@ -146,7 +146,7 @@ async def connection() -> AsyncIterator[ClientSession]:
     token = os.getenv("IOL_MCP_ACCESS_TOKEN", "").strip()
     try:
         async with asyncio.timeout(35), oauth_lock:
-            if not token and await storage.get_tokens() is None:
+            if not token and await storage.renew() is None:
                 raise HTTPException(401, "Vinculá tu cuenta y elegí Solo lectura en IOL.")
             async with httpx.AsyncClient(
                 auth=None if token else iol_oauth(storage),
@@ -382,6 +382,16 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
     elif cmd.action in ("start","configure") and cmd.rules:
         if cmd.rules.slots < len(m.positions):
             raise HTTPException(400,"Cerrá posiciones antes de reducir el límite.")
+        if cmd.rules.fast and cmd.action=="start" and (not m.deadline or m.deadline <= datetime.now(m.deadline.tzinfo)):
+            m.deadline=datetime.now(timezone.utc)+timedelta(hours=3)
+        if not cmd.rules.fast:
+            m.deadline=None
+        for symbol, pos in m.positions.items():
+            if cmd.rules.overrides.get(symbol) != m.rules.overrides.get(symbol):
+                selected = cmd.rules.overrides.get(symbol)
+                row = next((x for x in m.rows if x["symbol"]==symbol), {})
+                pos["strategy"] = selected or row.get("strategy",pos["strategy"])
+                pos.pop("previous_score",None)
         m.rules=cmd.rules
         m.proposals.clear()
         m.running=cmd.action=="start"
@@ -432,3 +442,8 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
     app.include_router(local_iol)
+
+    @app.on_event("startup")
+    async def recover_watch():
+        if monitor.running or monitor.positions or monitor.alerts.telegram or monitor.alerts.dots:
+            monitor.watch()

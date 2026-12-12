@@ -4,6 +4,12 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
+Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.
+
+Trading System expone modos de un clic, pausa de compras y pausa general, estrategia por símbolo, PnL por mercado y de cada posición, ejecuciones y resultados por estrategia. Se incorporó el logo de IOL desde su sitio oficial. Se comprobó en la simulación la recuperación del estado y se recalcularon indicadores de las posiciones abiertas. El próximo paso es contrastar el modo rápido en un backtest conjunto con costos.
+
+## Contexto previo
+
 El bot multiactivo registra operaciones virtuales en Wiel. La integración con IOL permanece limitada a consultas. El monitor en FastAPI usa 61 históricos del MCP para dos rankings de 10, cinco estrategias y gestión de salidas. Se verificó en Chrome el panel y en el backend el límite de diez posiciones por mercado, el ajuste de pisos y el cierre por retroceso. La configuración y el historial virtual se guardan fuera de Git. El README explica los tres modos, los límites y la diferencia con el laboratorio individual.
 
 Los avisos de Telegram y Dots son opcionales. Falta verificar la entrega externa con la vinculación del usuario. La prioridad es mantener simulación local, ampliar cobertura y coordinar el backtest conjunto.

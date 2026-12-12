@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Monitor } from '@/components/terminal/Monitor';
 import { usePaper } from '@/lib/paper';
 import { instruments } from '@/data/assets';
 import { useIol, type Portfolio } from '@/lib/account';
@@ -67,6 +69,7 @@ function makeId(prefix: string): string {
 
 export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [isLiveEnabled, setIsLiveEnabled] = useState(true);
+  const pathname = usePathname();
   const [symbol, setSymbol] = useState('GGAL');
   const quotes = useIol<RawQuote[]>('/api/market/quotes?progressive=true', 30000, isLiveEnabled);
   const argentina = useIol<Portfolio>('/api/iol/portfolio?country=argentina', 60000, !!quotes.data?.length);
@@ -196,6 +199,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
         <button className="rounded bg-slate-700 p-3">Vincular IOL · Elegí Solo lectura</button>
       </form>}
       {(quotes.error || (quotes.data && !quotes.pending)) && <button onClick={() => {setIsLiveEnabled(true); quotes.refresh(); argentina.refresh(); usa.refresh();}}>Reintentar</button>}
+      {pathname === '/trading-system' && <Monitor rate={argentina.data?.exchange_rate} />}
     </main>;
   }
 

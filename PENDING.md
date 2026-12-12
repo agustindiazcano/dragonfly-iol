@@ -71,6 +71,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18e | ✅ | Simulación por activo con modos manual, propuesta confirmada en el agente y automático. Backtest local sobre velas de IOL | 18b |
 | 18g | ✅ | Bot virtual multiactivo en Wiel, cinco estrategias, dos rankings, controles, cierres y registro local | 18e |
 | 18h | ✅ | Panel de stops y estados de IOL, alertas configurables, vinculación opcional de Telegram y exportación local para Dots | 18g |
+| 18j | ✅ | Sesión rápida, árbol de prioridad, rotación opcional, PnL por mercado y total persistente, estrategias por activo y recuperación tras cortes | 18g |
+| 18k | 🟡 | Contrastar con un backtest conjunto el costo de rotación y las cinco estrategias intradiarias | 18j |
 | 18i | 🟡 | Validar entrega al celular tras vinculación personal, ampliar el universo cuando haya catálogo MCP y reproducir las cinco estrategias en el motor de backtest conjunto | 18h |
 | 18f | ⚪ | Fuera del alcance actual por decisión de Lucas. Mantener el registro local y no enviar órdenes al broker | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |

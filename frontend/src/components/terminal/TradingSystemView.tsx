@@ -80,7 +80,7 @@ export function TradingSystemView() {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const [hoverYRatio, setHoverYRatio] = useState<number | null>(null);
 
-  const { paper } = useTerminal();
+  const { paper, argentina } = useTerminal();
   const { strategy, setStrategy } = paper;
 
   const mainCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -637,7 +637,7 @@ export function TradingSystemView() {
 
   return (
     <div className="px-3 pb-16 space-y-3">
-      <Monitor />
+      <Monitor rate={argentina.data?.exchange_rate} />
       {/* Top Instrument, Zoom & Navigation Bar */}
       <section className="macos-glass p-3.5 flex flex-wrap items-center gap-3">
         <Link

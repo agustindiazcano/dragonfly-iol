@@ -40,25 +40,27 @@ def ranking(histories: dict, today: date) -> list[dict]:
     return rows
 
 
-def analyze(bars: list[dict], price: float) -> dict:
-    if len(bars) < 36:
+def analyze(bars: list[dict], price: float, fast=False) -> dict:
+    short = fast and len(bars) < 18
+    if len(bars) < (14 if fast else 36):
         raise ValueError("Historial insuficiente")
     closes = [b["close"] for b in bars]
     closes[-1] = price
     highs = [b["high"] for b in bars]
     lows = [b["low"] for b in bars]
     highs[-1], lows[-1] = max(price, highs[-1]), min(price, lows[-1])
-    trend = compute_trend_indicators(closes)
+    trend = compute_trend_indicators(closes, fast_period=4 if short else 5, slow_period=9 if short else 13, signal_period=3 if short else 4,
+                                     bb_period=12) if fast else compute_trend_indicators(closes)
     t = trend[-1]
-    d = compute_directional_indicators(highs, lows, closes).at(-1)
-    rvol = compute_daily_rvol([b["volume"] for b in bars])[-1]
+    d = compute_directional_indicators(highs, lows, closes, adx_period=(5 if short else 7) if fast else 14).at(-1)
+    rvol = compute_daily_rvol([b["volume"] for b in bars], window=10 if fast else 20)[-1]
     macd = compute_macd_component(macd=t.macd, dea=t.dea, prev_macd_hist=trend[-2].macd_hist,
                                   reference_price=price)
     direction = compute_adx_component(d.adx, d.plus_di, d.minus_di)
     bands = compute_bollinger_component(price, t.bb_lower, t.bb_upper)
     if None in (macd, direction, bands, rvol):
         raise ValueError("Indicadores incompletos")
-    momentum = tanh(20 * (price / closes[-6] - 1))
+    momentum = tanh((150 if fast else 20) * (price / closes[-6] - 1))
     volume = min(1, max(0, rvol - 0.5)) * tanh(80 * (price / closes[-2] - 1))
     components = [macd, direction, bands, volume, momentum]
     scores = {name: round(sum(w*x for w, x in zip(weights, components)), 2)
@@ -72,3 +74,46 @@ def analyze(bars: list[dict], price: float) -> dict:
     }
     return dict(macd=t.macd, dea=t.dea, adx=d.adx, rvol=rvol, lower=t.bb_lower,
                 upper=t.bb_upper, scores=scores, eligible=eligible)
+
+
+def minute_bars(sessions):
+    bars = {}
+    ticks = sorted((t for day in sessions for t in day["trades"]),key=lambda t:t["time"])
+    for t in ticks:
+        price = t["price"]
+        bar = bars.setdefault(t["time"] // 60, dict(high=price, low=price, volume=0))
+        bar.update(close=price, high=max(price,bar["high"]), low=min(price,bar["low"]),
+                   volume=bar["volume"]+t["volume"], time=t["time"])
+    return list(bars.values())[-90:]
+
+
+def feedback(events):
+    # Los últimos 20 cierres por estrategia. Un empate no suma ni resta.
+    result = {}
+    for strategy in WEIGHTS:
+        pnl = [round(e["pnl"], 2) for e in events
+               if e["strategy"] == strategy and e["pnl"] is not None][:20]
+        wins, losses = sum(v > 0 for v in pnl), sum(v < 0 for v in pnl)
+        result[strategy] = dict(wins=wins, losses=losses, count=len(pnl),
+                                bonus=max(-15, min(15, 3*(wins-losses))))
+    return result
+
+
+def choose(row, rules, rewards):
+    scores = row["scores"]
+    strategy = rules.overrides.get(row["symbol"],rules.strategy)
+    allowed = [s for s in WEIGHTS if strategy in ("Todas",s)]
+    valid = [s for s in allowed if row["eligible"][s]]
+    if row["rvol"] >= 1.3:
+        preferred = ["Volumen","Ruptura"]
+    elif row["adx"] >= 22:
+        preferred = ["Tendencia","Impulso"]
+    else:
+        preferred = ["Reversión"]
+    candidates = allowed if rules.rotate else valid or allowed
+    def priority(s):
+        return scores[s] + rewards[s]["bonus"] + (8 if s in preferred else 0)
+    best = max(candidates, key=priority)
+    passed = best in valid and scores[best] >= rules.entry
+    row.update(strategy=best, score=scores[best], priority=round(priority(best),2),
+               accepted=passed or rules.rotate, exploratory=not passed and rules.rotate)

@@ -38,9 +38,9 @@ export function useIol<T>(url: string, interval: number, enabled = true) {
           return;
         }
         if (response.ok) setResult({url, data});
-        else setResult({url, error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.', reconnect: [401,502].includes(response.status)});
+        else setResult(previous=>({url, data:url.endsWith("/monitor") ? previous?.data : undefined, error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.', reconnect: [401,502].includes(response.status)}));
       } catch {
-        if (!controller.signal.aborted) setResult({url, error: 'Sin conexión a IOL.'});
+        if (!controller.signal.aborted) setResult(previous=>({url, data:url.endsWith('/monitor') ? previous?.data : undefined, error:'Sin conexión a IOL.'}));
       }
       if (!controller.signal.aborted && interval) timer = setTimeout(load, interval);
     }

@@ -1,21 +1,29 @@
 'use client';
 
-import {useState} from 'react';
+import {useState,useRef,useEffect} from 'react';
+import { Bot, SlidersHorizontal, Pause, Play, Activity, ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import {useTerminal} from '@/context/TerminalContext';
 import {useIol} from '@/lib/account';
 import {fmt, money} from '@/lib/format';
 
 type Order = {symbol:string; time:string; price:number; side:string; reason:string; strategy:string; qty:number; pnl:number|null};
-type Row = {basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
+type Row = {priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
   strategy:string; score?:number; accepted:boolean; adx:number; rvol:number; macd:number; dea:number;
   lower:number; upper:number; scores:Record<string,number>};
-type Position = {entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
+type Position = {cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
 const numbers = {
   slots:'Posiciones simultáneas', ars:'Tope por compra ARS', usd:'Tope por compra USD', entry:'Entrada ≥', exit:'Salida ≤',
   stop:'Stop loss %', trail:'Distancia trailing %', target:'Objetivo %', giveback:'Retroceso de ganancia %', fee:'Comisión por lado %'
 };
-type Rules = Record<keyof typeof numbers,number> & {mode:string; strategy:string; trailing:boolean; protect:boolean};
+type Rules = Record<keyof typeof numbers,number> & {entries:boolean; overrides: Record<string,string>; mode:string; strategy:string; rotate:boolean; fast:boolean; trailing:boolean; protect:boolean};
 type Alerts = {decline:number; cooldown:number; telegram:boolean; dots:boolean; trades:boolean; stops:boolean};
-type Snapshot = {running:boolean; phase:string; progress:number; total:number; last:string; coverage:number;
+type MarketPnl = {realized:number;floating:number;total:number;percent:number;count:number};
+type Total = {value:number; rate:number; time:string};
+type Snapshot = {confirmed?:Total; markets:Record<string,string>; failures:number; authRequired:boolean;
+  pnl: Record<'AR'|'US',MarketPnl>;
+  rewards: Record<string,{wins:number;losses:number;count:number;bonus:number}>;
+  deadline:string|null;
+  running:boolean; phase:string; progress:number; total:number; last:string; coverage:number;
   rows:Row[]; weights:Record<string,number[]>; rules:Rules; alerts:Alerts; positions:Record<string,Position>;
   cash:{AR:number;US:number}; events:Order[]; notices:{time:string;text:string}[]; proposals:Record<string,Order>;
   telegramReady:boolean; dotPath:string|null; account:string};
@@ -24,10 +32,69 @@ const field='block w-full bg-slate-900 rounded-lg border border-white/10 p-2 mt-
 const url='/api/iol/monitor';
 const clock=(s:string)=>new Date(s).toLocaleString('es-AR',{hourCycle:'h23'});
 
-export function Monitor({chat=false}:{chat?:boolean}) {
+function Result({value, currency}:{value:number;currency:'ARS'|'USD'}) {
+  return <span className={value>0?'text-teal-300':value<0?'text-rose-300':'text-slate-300'}>
+    {value>0?'+':value<0?'−':''}{money(Math.abs(value),currency)}
+  </span>;
+}
+
+export function PnlStrip({data,rate}:{data: Snapshot;rate?:number|null}) {
+  const {AR,US}=data.pnl;
+  const [saved,setSaved]=useState<Total|null>(() => {
+    try {
+      const value=JSON.parse(localStorage.getItem('wiel.paper.pnl') || 'null');
+      return Number.isFinite(value?.value) && value.rate>0 && Date.parse(value.time) ? value : null;
+    } catch { return null; }
+  });
+  const current = rate && rate>0 && data.last && !data.failures && Date.now()-Date.parse(data.last)<90000
+    ? {value:AR.total+US.total*rate,rate,time:data.last} : null;
+  const confirmed=data.confirmed;
+  const backup = confirmed && (!saved || Date.parse(confirmed.time)>Date.parse(saved.time)) ? confirmed : saved;
+  const total=current ?? backup;
+  const value=total?.value, exchange=total?.rate, time=total?.time;
+  useEffect(()=>{
+    if (value==null || !Number.isFinite(value) || !exchange || !time) return;
+    const snapshot={value,rate:exchange,time};
+    setSaved(snapshot);
+    try {localStorage.setItem('wiel.paper.pnl',JSON.stringify(snapshot));} catch { /* Navegación privada */ }
+  },[value,exchange,time]);
+  return <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+    <div className="rounded-xl border border-sky-300/20 bg-gradient-to-r from-sky-500/15 to-violet-500/10 px-5 py-4">
+      <div className="flex items-center justify-between text-sky-100 text-xs font-bold uppercase tracking-wider">PnL total · ARS
+        <Activity size={17}/></div>
+      <div className="text-[27px] leading-tight my-2 font-bold">{total?<Result value={total.value} currency="ARS"/>:'—'}</div>
+      <div className="text-xs text-slate-300">{total?(current?'IOL':'Último confirmado')+' · '+clock(total.time)+' · US$ 1 = $ '+fmt(total.rate):'Sin historial de conversión'}</div>
+    </div>
+    {(['AR','US'] as const).map(k=>{
+      const v=data.pnl[k], currency=k==='AR'?'ARS':'USD';
+      return <div key={k} className="rounded-xl border border-white/10 bg-slate-950/40 px-5 py-4 tabular-nums">
+        <div className="flex justify-between items-center text-xs text-slate-300">
+          <b>{k==='AR'?'Argentina · ARS':'EE. UU. · USD'} · PnL simulado</b>
+          <span>{v.count}/10 abiertas</span>
+        </div>
+        <div className="text-[24px] font-semibold my-1">
+          <Result value={v.total} currency={currency}/> <small className="text-sm text-slate-400">{v.percent.toLocaleString('es-AR',{maximumFractionDigits:3,signDisplay:'always'})} %</small>
+        </div>
+        <div className="flex gap-4 flex-wrap text-sm">
+          <span>Realizado <Result value={v.realized} currency={currency}/></span>
+          <span>Abierto <Result value={v.floating} currency={currency}/></span>
+        </div>
+      </div>;
+    })}
+  </div>;
+}
+
+export function DashboardPnl() {
+  const rate=useTerminal().argentina.data?.exchange_rate;
+  const feed=useIol<Snapshot>(url,6000);
+  return feed.data?.pnl ? <div className="px-3 pb-2"><PnlStrip data={feed.data} rate={feed.error?null:rate}/></div> : null;
+}
+
+export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   const feed=useIol<Snapshot>(url,4000);
   const [draft,edit]=useState<Rules>();
   const [custom,change]=useState<Alerts>();
+  const settings=useRef<HTMLDetailsElement>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [code,setCode]=useState('');
@@ -42,6 +109,7 @@ export function Monitor({chat=false}:{chat?:boolean}) {
       const body=await r.json();
       if(!r.ok) throw Error(typeof body.detail==='string'?body.detail:'Revisá límites y porcentajes.');
       if(action==='link')setToken('');
+      if(params.rules)edit(undefined);
       setMessage(action==='link'?'Telegram vinculado. Activá el canal y guardá.':'Listo · Simulación local');
       feed.refresh();
     } catch(e){setMessage(e instanceof Error?e.message:'Sin conexión');}
@@ -56,31 +124,69 @@ export function Monitor({chat=false}:{chat?:boolean}) {
   </div>;
   if(chat)return m.rules.mode==='agent'?<div>{proposals.map(approve)}{message}</div>:null;
   const positions=Object.entries(m.positions);
+  const currency=(s:string)=>m.markets?.[s]==='US'?'USD':'ARS';
+  const apply=(patch:Partial<Rules>)=>command(m.running?'start':'configure',{rules:{...m.rules,...patch}});
+  const assign=(s:string,strategy:string)=>{
+    const overrides={...m.rules.overrides};
+    if(strategy) overrides[s]=strategy; else delete overrides[s];
+    void apply({overrides});
+  };
+  const strategyPicker=(s:string,current:string)=><select aria-label={'Estrategia de '+s} value={m.rules.overrides?.[s]??''}
+    className="max-w-[155px] rounded-md bg-slate-800 border border-white/10 p-1.5" disabled={busy}
+    onChange={e=>assign(s,e.target.value)}>
+    <option value="">Auto · {current}</option>
+    {Object.keys(m.weights).map(k=><option key={k}>{k}</option>)}
+  </select>;
+  const stale = !!feed.error || !m.last || Date.now()-Date.parse(m.last)>90000 || m.failures>0;
+
   const rows=m.rows.filter(row=>row.market===market);
   const prompt='Programá una revisión periódica de alertas de Wiel cada hora. Desde mi equipo local autorizado, leé únicamente '+m.dotPath+
     '. Si hay novedades desde la última revisión, notificame en ChatGPT con hora, símbolo y motivo. Diferenciá la simulación de mi cartera IOL. Si no accedés al archivo, avisame. Nunca envíes órdenes, cambies permisos ni abras otros archivos.';
-  return <section id="monitor" className="macos-glass p-4 space-y-3 text-[13px] tabular-nums">
-    <div className="flex flex-wrap gap-3 items-center">
-      <h2 className="text-lg font-semibold">Bot multiactivo</h2>
-      <b className="text-amber-200">SIMULACIÓN · {m.running?'Activo':'Pausado'} · {m.rules.mode}</b>
-      <span>{positions.length}/{m.rules.slots} posiciones · máx. 10 por mercado</span>
-      <button className={btn+' ml-auto'} disabled={busy} onClick={()=>command(m.running?'pause':'start',{rules:r})}>{m.running?'Pausar bot':'Iniciar simulación'}</button>
+  return <section id="monitor" className="space-y-3 text-[13px] tabular-nums max-w-[1800px] mx-auto pt-2">
+    <div className="flex flex-wrap gap-3 items-center px-1 lg:sticky lg:top-[56px] z-10 bg-[#080f1f] py-2 rounded-xl">
+      <span className="rounded-xl bg-teal-300/10 text-teal-200 p-2.5"><Bot size={24}/></span>
+      <div><h2 className="text-[21px] font-bold leading-tight">Bot multiactivo</h2>
+      <span className="text-slate-400">Simulación · {positions.length}/{m.rules.slots} posiciones · {m.running?'Activo':'Pausado'}</span></div>
+      <div className="flex items-center gap-1 rounded-xl p-1 border border-white/10 bg-slate-950/70 sm:ml-auto" role="group" aria-label="Modo del bot">
+        {Object.entries({auto:'Automático',agent:'Con agente',manual:'Manual'}).map(([mode,label])=>
+          <button key={mode} type="button" disabled={busy || mode===m.rules.mode} aria-pressed={mode===m.rules.mode}
+            className={'px-3 py-2.5 rounded-lg font-semibold '+(mode===m.rules.mode?'bg-teal-300 text-slate-950':'text-slate-300 hover:bg-white/10')}
+            onClick={()=>apply({mode})}>{label}</button>)}
+      </div>
+      <button className="flex items-center gap-2 rounded-lg bg-violet-300 text-slate-950 font-bold px-4 py-3"
+        onClick={()=>{if(settings.current){settings.current.open=!settings.current.open;if(settings.current.open)settings.current.scrollIntoView({block:'nearest'});}}}>
+        <SlidersHorizontal size={16}/> Estrategia · {m.rules.strategy}</button>
+      <button className={btn} disabled={busy} onClick={()=>apply({entries:!m.rules.entries})}>{m.rules.entries?'Pausar compras':'Habilitar compras'}</button>
+      <button className={btn+' flex items-center gap-2 border border-white/10'} disabled={busy} onClick={()=>command(m.running?'pause':'start',{rules:m.rules})}>
+        {m.running?<Pause size={15}/>:<Play size={15}/>}{m.running?'Pausar todo':'Iniciar bot'}</button>
     </div>
-    <p className="text-slate-300">{m.phase} · {m.progress}/{m.total} símbolos consultados · {m.coverage} con historial
-      {m.last && ' · Última evaluación '+clock(m.last)}</p>
-    <p>Efectivo virtual · {money(m.cash.AR,'ARS')} · {money(m.cash.US,'USD')} · Sin envío al broker</p>
+    <div className="flex gap-3 flex-wrap items-center text-xs text-slate-300">
+      <span className={stale?'text-amber-300':'text-teal-300'}>● {stale?'Verificando precios':'Último cálculo'} · {m.last?clock(m.last):'en espera'}</span>
+      <span>{feed.error ?? m.phase}</span>
+      {m.authRequired && <form method="post" target="_blank" rel="noopener" action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT||8000)}/iol/connect`}>
+        <button className="text-amber-200 underline">Renovar autorización</button></form>}
+      <span>{!m.running?'Entradas y salidas automáticas pausadas, incluidos los stops.':m.rules.mode==='manual'?'Solo botones manuales. Los stops avisan.':m.rules.mode==='agent'?'Confirmá cada entrada y salida desde el agente.':m.rules.entries?'Compras y salidas automáticas':'Solo salidas automáticas'}</span>
+    </div>
+    {m.pnl && <PnlStrip data={m} rate={feed.error?null:rate}/>}
+    <div className="flex gap-4 flex-wrap text-slate-300">
+      <span>{m.rules.fast?'Intradiario · 1 min':'Diario'}</span>
+      {m.deadline && <span>Fin de sesión · {clock(m.deadline)}</span>}
+      <span>Comisión por lado · {m.rules.fee} %</span>
+      {m.rules.rotate && <span className="text-amber-200">Rotación activa · permite entradas bajo el umbral</span>}
+    </div>
+
+
     {message && <p role="status" className="text-amber-200">{message}</p>}
-    <details className="rounded-lg bg-white/5 p-3">
+    <details ref={settings} className="rounded-lg bg-white/5 p-3">
       <summary className="cursor-pointer font-semibold">Estrategias, capital y salidas</summary>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-3">
-        <label>Modo<select className={field} value={r.mode} onChange={e=>edit({...r,mode:e.target.value})}>
-          <option value="auto">Automático</option><option value="agent">Confirmar con agente</option><option value="manual">Manual</option>
-        </select></label>
         <label>Estrategia<select className={field} value={r.strategy} onChange={e=>edit({...r,strategy:e.target.value})}>
           {['Todas',...Object.keys(m.weights)].map(k=><option key={k}>{k}</option>)}
         </select></label>
         {(Object.keys(numbers) as (keyof typeof numbers)[]).map(k=><label key={k}>{numbers[k]}
           <input type="number" step="any" className={field} value={r[k]} onChange={e=>edit({...r,[k]:Number(e.target.value)})}/></label>)}
+        <label><input type="checkbox" checked={r.fast} onChange={e=>edit({...r,fast:e.target.checked})}/> Sesión rápida · 3 horas</label>
+        <label><input type="checkbox" checked={r.rotate} onChange={e=>edit({...r,rotate:e.target.checked})}/> Completar cupos bajo el umbral</label>
         <label><input type="checkbox" checked={r.trailing} onChange={e=>edit({...r,trailing:e.target.checked})}/> Trailing stop</label>
         <label><input type="checkbox" checked={r.protect} onChange={e=>edit({...r,protect:e.target.checked})}/> Seguir ganancia desde el objetivo</label>
       </div>
@@ -89,33 +195,78 @@ export function Monitor({chat=false}:{chat?:boolean}) {
       <p className="mt-3">Pesos % · MACD / ADX direccional / Bollinger / volumen / impulso</p>
       {Object.entries(m.weights).map(([k,v])=><p key={k}>{k} · {v.join(' / ')}</p>)}
     </details>
+    {proposals.map(approve)}
+    <div className="grid gap-3 grid-cols-1 xl:grid-cols-[minmax(0,1.9fr)_minmax(320px,1fr)]">
+      <section className="macos-glass overflow-hidden min-w-0">
+        <div className="flex flex-wrap justify-between gap-2 items-center px-4 py-3">
+          <h3 className="text-base font-bold">Posiciones abiertas · {positions.length}</h3>
+          <span className="text-xs text-slate-400">Efectivo · {money(m.cash.AR,'ARS')} / {money(m.cash.US,'USD')}</span>
+        </div>
+        <div className="overflow-auto max-h-[345px]">
+          <table className="w-full text-right whitespace-nowrap text-[12px]">
+            <thead className="sticky top-0 bg-[#142137] text-slate-300"><tr>{['Activo','Estrategia','Entrada','Precio','PnL abierto','Stop','Objetivo',''].map(t=><th key={t} className="px-2 py-2">{t}</th>)}</tr></thead>
+            <tbody>{positions.map(([s,v])=>{
+              const row=m.rows.find(x=>x.symbol===s);
+              const sync=row?.time===v.time && row.price===v.price && !!row.scores && Date.now()-Date.parse(v.time)<120000;
+              return <tr key={s} className="border-t border-white/5 hover:bg-white/5">
+                <td className="text-left px-3 py-1.5"><b>{s}</b> × {v.qty}
+                  <div className={sync?'text-teal-300 text-[10px]':'text-amber-300 text-[10px]'}>{sync?row?.basis:'Sin sincronizar'} · {v.time.slice(11,19)}</div></td>
+                <td>{strategyPicker(s,v.strategy)}</td>
+                <td className="px-2">{fmt(v.entry)}</td><td className="px-2">{fmt(v.price)}</td>
+                <td className="px-2 font-semibold"><Result value={v.price*v.qty-v.cost} currency={currency(s)}/></td>
+                <td className="px-2 text-rose-200">{fmt(v.floor)}</td><td className="px-2 text-teal-200">{fmt(v.target)}</td>
+                <td><button className="mx-2 px-2 py-1 rounded-md border border-white/15 hover:bg-rose-400/20" disabled={busy} onClick={()=>command('manual',{side:'VENTA',symbol:s,time:v.time})}>Cerrar</button></td>
+              </tr>;
+            })}</tbody>
+          </table>
+          {!positions.length && <p className="p-5">Sin posiciones abiertas.</p>}
+        </div>
+      </section>
+      <section className="macos-glass overflow-hidden min-w-0">
+        <h3 className="text-base font-bold px-4 py-3">Operaciones simuladas · {m.events.length}</h3>
+        <div className="max-h-[345px] overflow-y-auto">
+          {m.events.map((o,i)=><div key={i} className="flex gap-3 px-4 py-2.5 border-t border-white/10 items-center">
+            <span className={o.side==='COMPRA'?'text-teal-300':'text-rose-300'}>{o.side==='COMPRA'?<ArrowDownRight size={18}/>:<ArrowUpRight size={18}/>}</span>
+            <div className="flex-1"><b>{o.side} · {o.symbol}</b>
+              <div className="text-xs text-slate-400">{o.time.slice(11,19)} · {o.strategy} · {o.reason}</div></div>
+            <div className="text-right">{o.qty} × {money(o.price,currency(o.symbol))}
+              {o.pnl!=null && <div className="font-bold"><Result value={o.pnl} currency={currency(o.symbol)}/></div>}</div>
+          </div>)}
+          {!m.events.length && <p className="p-4">Sin operaciones.</p>}
+        </div>
+      </section>
+    </div>
+    <div className="grid gap-2 grid-cols-2 lg:grid-cols-5">
+      {Object.entries(m.rewards??{}).map(([k,v])=><div key={k} className="rounded-xl border border-white/10 px-4 py-3 bg-slate-900/70">
+        <div className="flex justify-between"><b>{k}</b><b className={v.bonus>=0?'text-teal-300':'text-rose-300'}>{v.bonus>0?'+':''}{v.bonus} pts</b></div>
+        <div className="mt-1 text-xs text-slate-400">{v.wins} ganadas · {v.losses} perdidas</div>
+        <div className="h-1 rounded-full bg-slate-700 mt-2"><div className="bg-teal-300 rounded-full h-1" style={{width:(v.count?100*v.wins/v.count:0)+'%'}}/></div>
+      </div>)}
+    </div>
     <div className="flex flex-wrap gap-2 items-center">
       {(['AR','US'] as const).map(k=><button key={k} className={btn+(market===k?' text-teal-300':'')} onClick={()=>select(k)}>{k==='AR'?'Merval':'EE. UU.'} · Top 10</button>)}
-      <span>Volumen nominal acumulado · 30 días · universo seguido en IOL</span>
+      <span>Volumen nominal · 30 días · {m.coverage}/{m.total} símbolos con historial</span>
     </div>
     <div className="overflow-auto max-h-96">
       <table className="w-full text-right whitespace-nowrap">
-        <thead className="sticky top-0 bg-slate-900"><tr>{['#','Activo','Volumen','Precio','MACD / DEA','ADX','RVOL','Bandas','Estrategia','Puntaje','Entrada'].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
+        <thead className="sticky top-0 bg-slate-900"><tr>{['#','Activo','Volumen','Precio','MACD / DEA','ADX','RVOL','Bandas','Estrategia','Base','Prioridad','Entrada'].map(k=><th key={k} className="p-2">{k}</th>)}</tr></thead>
         <tbody>{rows.map(x=><tr className="border-t border-white/10" key={x.symbol}>
           <td>{x.rank}</td><td className="font-bold">{x.symbol}{x.basis && <small className="block text-slate-400">Indic. {x.basis}</small>}</td><td>{fmt(x.volume)}</td>
           <td>{x.price?fmt(x.price):'—'}</td>
-          {x.score==null?<td colSpan={7}>Sin señal disponible</td>:<>
+          {x.score==null?<td colSpan={8}>Sin señal disponible</td>:<>
           <td>{fmt(x.macd)} / {fmt(x.dea)}</td><td>{fmt(x.adx)}</td><td>{fmt(x.rvol)}</td><td>{fmt(x.lower)} – {fmt(x.upper)}</td>
-          <td className="p-2">{x.strategy}</td><td title={JSON.stringify(x.scores)} className="text-teal-300">{fmt(x.score)}</td>
-          <td>{m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.accepted?'Apta':'Esperar'}</td></>}
+          <td className="p-2">{strategyPicker(x.symbol,x.strategy)}</td><td title={JSON.stringify(x.scores)} className="text-teal-300">{fmt(x.score)}</td><td>{fmt(x.priority)}</td>
+          <td>{m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.exploratory?'Rotación':x.accepted?'Apta':'Esperar'}</td></>}
         </tr>)}</tbody>
       </table>
     </div>
-    {proposals.map(approve)}
-    <h3 className="font-bold">Posiciones virtuales y stops</h3>
-    {!positions.length && <p>Sin posiciones abiertas.</p>}
-    {positions.map(([s,v])=><div key={s} className="flex flex-wrap items-center gap-3 border-t border-white/10 pt-2">
-      <b>{s} × {v.qty}</b> {v.strategy} · Entrada {fmt(v.entry)} · Último {fmt(v.price)} · Máximo {fmt(v.peak)}
-      <span className="text-rose-300">Stop {fmt(v.floor)}</span><span className="text-teal-300">Objetivo {fmt(v.target)}</span>
-      <button className={btn} disabled={busy} onClick={()=>command('manual',{side:'VENTA',symbol:s,time:v.time})}>Cerrar virtual</button>
-    </div>)}
-    <details><summary className="cursor-pointer">Operaciones simuladas ({m.events.length})</summary>
-      <div className="max-h-64 overflow-auto">{m.events.map((o,i)=><p key={i}>{clock(o.time)} · {o.side} {o.symbol} × {o.qty} a {fmt(o.price)} · {o.reason} {o.pnl!=null && ' · Neto '+fmt(o.pnl)}</p>)}</div>
+    <details className="rounded-lg bg-white/5 p-3">
+      <summary className="cursor-pointer font-bold">Aprendizaje · resultados por estrategia</summary>
+      <p className="my-2 text-slate-300">RVOL ≥ 1,3 favorece Volumen y Ruptura. Si no, ADX ≥ 22 favorece Tendencia e Impulso. En el resto se favorece Reversión. La rama suma 8 puntos. Cada cierre positivo suma 3 y cada pérdida resta 3, con tope de ±15.</p>
+      {Object.entries(m.rewards??{}).map(([k,v])=><div key={k} className="flex justify-between gap-3 border-t border-white/10 py-1">
+        <b>{k}</b><span>{v.wins} ganadas · {v.losses} perdidas · {v.count} cierres</span>
+        <strong className={v.bonus>0?'text-teal-300':v.bonus<0?'text-rose-300':''}>{v.bonus>0?'+':''}{v.bonus} pts</strong>
+      </div>)}
     </details>
     <details className="rounded-lg bg-white/5 p-3 space-y-3">
       <summary className="cursor-pointer font-bold">Alertas · Telegram y ChatGPT Dots ({m.notices.length})</summary>
