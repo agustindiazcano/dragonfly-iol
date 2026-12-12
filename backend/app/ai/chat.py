@@ -6,13 +6,15 @@ import inspect
 import json
 import logging
 import re
-from typing import Any, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.ai import guard
+from app.ai.history import HISTORY_RULE, BrowserHistory, conversation_history
 from app.ai.library import search_help
 from app.ai.sessions import (
     SessionRecord,
@@ -20,7 +22,6 @@ from app.ai.sessions import (
     check_rate_limit,
     delete_session,
     get_ai_limits,
-    get_history_messages,
     get_or_create_session,
     get_session,
 )
@@ -44,7 +45,6 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 SUPPORTED_VOICES: list[str] = ["Aoede", "Kore", "Puck", "Charon", "Fenrir", "Zephyr"]
 MAX_TOOL_ROUNDS = 4
-HISTORY_LIMIT = 20
 
 _USER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -68,6 +68,7 @@ _CHUNK_SENTINEL = object()
 
 class ChatRequest(BaseModel):
     message: str
+    history: BrowserHistory | None = None
     session_id: str
     tier: ModelTier = "flash"
     local_request: bool = False
@@ -292,7 +293,7 @@ def _close_stream(stream: Any) -> None:
         try:
             close_fn()
         except Exception:  # noqa: BLE001
-            pass
+            logger.debug("No se pudo cerrar el stream de chat.")
 
 
 def _sanitize_tool_args_for_sse(args: dict[str, Any]) -> dict[str, Any]:
@@ -352,7 +353,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
     if not providers:
         raise HTTPException(status_code=503, detail="No hay proveedores LLM habilitados.")
 
-    history = await get_history_messages(user_id, session_id, limit=HISTORY_LIMIT)
+    history = await conversation_history(session, body.history)
     await append_turn(
         user_id,
         session_id,
@@ -363,6 +364,8 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
     )
 
     llm_messages: list[dict[str, Any]] = _build_system_messages(body)
+    if history:
+        llm_messages.append({"role": "system", "content": HISTORY_RULE})
     llm_messages.extend(history)
     llm_messages.append({"role": "user", "content": user_message})
 

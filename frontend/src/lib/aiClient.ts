@@ -43,6 +43,7 @@ export interface AiIdentity {
 export interface StreamAiChatParams {
   message: string;
   localRequest?: boolean;
+  history?: { role: "user" | "assistant"; content: string }[];
   sessionId: string;
   userId?: string;
   tier?: string;
@@ -128,8 +129,7 @@ export function getOrCreateAiIdentity(): AiIdentity {
   }
 }
 
-export function resetAiSession(): AiIdentity {
-  const nextSessionId = generateId('ses');
+export function resetAiSession(nextSessionId = generateId('ses')): AiIdentity {
   if (typeof window === 'undefined') {
     return {
       userId: generateId('usr'),
@@ -327,6 +327,7 @@ export async function streamAiChat(
         session_id: params.sessionId,
         tier: params.tier ?? 'flash',
         local_request: params.localRequest,
+        history: params.history,
         selected_symbol: params.selectedSymbol ?? null,
         portfolio_authorized: Boolean(params.portfolioAuthorized),
         frontend_context: params.frontendContext ?? {},

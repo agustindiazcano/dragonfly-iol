@@ -13,12 +13,8 @@ import { useIol, type Portfolio } from '@/lib/account';
 import { accountReply } from '@/lib/chatAccount';
 import { proposeAction } from '@/lib/chatActions';
 import { isMonitorAction, monitorAction } from '@/lib/chatMonitor';
-import {
-  clearAiSession,
-  getOrCreateAiIdentity,
-  resetAiSession,
-  streamAiChat,
-} from '@/lib/aiClient';
+import { streamAiChat } from '@/lib/aiClient';
+import { useChats } from '@/lib/useChats';
 import type {
   Alert,
   Asset,
@@ -49,6 +45,12 @@ interface TerminalContextValue {
   activePortfolioTab: PortfolioTab;
   isAgentOpen: boolean;
   chatMessages: ChatMessage[];
+  chatHistory: ReturnType<typeof useChats>['chatHistory'];
+  selectChat: (id: string) => void;
+  deleteChat: (id: string) => void;
+  historyEnabled: boolean;
+  setHistoryEnabled: (enabled: boolean) => void;
+  getChatHistory: ReturnType<typeof useChats>['getChatHistory'];
   isChatStreaming: boolean;
   aiSessionId: string;
   aiUserId: string;
@@ -97,9 +99,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const toggleEvangelionMode = useCallback(() => setIsEvangelionMode((p) => !p), []);
   const pathname = usePathname();
   const [symbol, setSymbol] = useState('GGAL');
+  const { aiIdentity, chatMessages, setChatMessages, getChatHistory, open, deleteChat: removeChat,
+    chatHistory, historyEnabled, setHistoryEnabled, historyError } = useChats();
   const quotes = useIol<RawQuote[]>('/api/market/quotes?progressive=true', 30000, isLiveEnabled);
-  const argentina = useIol<Portfolio>('/api/iol/portfolio?country=argentina', 60000, !!quotes.data?.length);
-  const usa = useIol<Portfolio>('/api/iol/portfolio?country=estados_Unidos', 60000, !!quotes.data?.length);
+  const argentina = useIol<Portfolio>('/api/iol/portfolio?country=argentina', 60000, !!aiIdentity.sessionId, aiIdentity.sessionId);
+  const usa = useIol<Portfolio>('/api/iol/portfolio?country=estados_Unidos', 60000, !!aiIdentity.sessionId, aiIdentity.sessionId);
   const [assets, setAssets] = useState<Asset[]>([]);
   useEffect(() => {
     if (!quotes.data?.length) return;
@@ -122,17 +126,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     60000, !!selectedAsset && isLiveEnabled
   );
   const candles = bars.data ?? [];
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      modality: 'text',
-      content:
-        'Soy el asistente financiero de Wiel (Gemini IA). Podés escribirme o hablarme por micrófono para consultar cotizaciones, indicadores técnicos, volumen, betas/régimen o tu cartera autorizada.',
-    },
-  ]);
   const notify = (content: string) => setChatMessages(prev => [
-    ...prev, { id: makeId('ast'), role: 'assistant', content, modality: 'text' }
+    ...prev, { id: makeId('ast'), role: 'assistant', content, modality: 'text', ephemeral: true }
   ]);
   const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol), notify);
   const historySource = process.env.NEXT_PUBLIC_BASE_PATH
@@ -141,18 +136,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [activePortfolioTab, setActivePortfolioTab] = useState<PortfolioTab>(0);
   const [isAgentOpen, setIsAgentOpen] = useState<boolean>(false);
-  const [aiIdentity, setAiIdentity] = useState<{ userId: string; sessionId: string }>(() => ({
-    userId: '',
-    sessionId: '',
-  }));
   const [isChatStreaming, setIsChatStreaming] = useState<boolean>(false);
   const [portfolioAuthorized, setPortfolioAuthorized] = useState<boolean>(false);
   const chatAbortRef = useRef<AbortController | null>(null);
 
 
-  useEffect(() => {
-    setAiIdentity(getOrCreateAiIdentity());
-  }, []);
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [activeView, setActiveView] = useState<TerminalView>('terminal');
   const [minimizedPanels, setMinimizedPanels] = useState<MinimizedPanel[]>([]);
@@ -215,30 +203,19 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     }
     setIsChatStreaming(false);
     setChatMessages((prev) =>
-      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false } : m))
+      prev.map((m) => (m.isStreaming ? { ...m, isStreaming: false, ephemeral: true } : m))
     );
-  }, []);
+  }, [setChatMessages]);
 
-  const clearChatSession = useCallback(() => {
+  const switchChat = (id?: string, remove = false) => {
+    if (resolving.current) return;
+    if (remove && id && id !== aiIdentity.sessionId) return removeChat(id);
     cancelChatMessage();
     setPending(null);
-    const prevSessionId = aiIdentity.sessionId;
-    const prevUserId = aiIdentity.userId;
-    if (prevSessionId && prevUserId) {
-      void clearAiSession(prevSessionId, prevUserId);
-    }
-    const nextIdentity = resetAiSession();
-    setAiIdentity(nextIdentity);
-    setChatMessages([
-      {
-        id: makeId('welcome'),
-        role: 'assistant',
-        modality: 'text',
-        content:
-          'Nueva sesión iniciada. Podés escribirme o activar el micrófono para continuar con Wiel.',
-      },
-    ]);
-  }, [aiIdentity.sessionId, aiIdentity.userId, cancelChatMessage]);
+    setPortfolioAuthorized(false);
+    if (remove && id) removeChat(id);
+    else open(id);
+  };
 
   const appendVoiceTranscript = useCallback(
     (role: 'user' | 'assistant', rawText: string, toolsUsed?: string[]) => {
@@ -251,17 +228,18 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
           role,
           content: text,
           modality: 'voice',
+          ephemeral: portfolioAuthorized || toolsUsed?.includes("get_portfolio_composition"),
           toolsUsed: toolsUsed && toolsUsed.length > 0 ? [...toolsUsed] : undefined,
         },
       ]);
     },
-    []
+    [portfolioAuthorized, setChatMessages]
   );
 
   const sendChatMessage = useCallback(
     (rawText: string) => {
       const text = rawText.trim();
-      if (!text || !selectedAsset) return;
+      if (!text || !selectedAsset || !aiIdentity.sessionId) return;
 
       setIsAgentOpen(true);
 
@@ -278,18 +256,15 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       const controller = new AbortController();
       chatAbortRef.current = controller;
 
-      const identity =
-        aiIdentity.sessionId && aiIdentity.userId ? aiIdentity : getOrCreateAiIdentity();
-      if (!aiIdentity.sessionId) {
-        setAiIdentity(identity);
-      }
+      const identity = aiIdentity;
+      const history = getChatHistory();
 
       const userMsgId = makeId('usr');
       const assistantMsgId = makeId('ast');
 
       setChatMessages((prev) => [
         ...prev,
-        { id: userMsgId, role: 'user', content: text, modality: 'text' },
+        { id: userMsgId, role: 'user', content: text, modality: 'text', ephemeral: localRequest },
         {
           id: assistantMsgId,
           role: 'assistant',
@@ -297,6 +272,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
           modality: 'text',
           toolsUsed: [],
           isStreaming: true,
+          ephemeral: localRequest,
         },
       ]);
       setIsChatStreaming(true);
@@ -326,6 +302,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
           sessionId: identity.sessionId,
           userId: identity.userId,
           localRequest,
+          history: localRequest ? undefined : history,
           selectedSymbol: selectedAsset.symbol,
           portfolioAuthorized,
           frontendContext: process.env.NEXT_PUBLIC_BASE_PATH ? undefined : frontendContext,
@@ -385,6 +362,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
                   content:
                     reply || m.content.trim() ||
                     'No se recibió contenido de respuesta. Intentá reformular tu consulta.',
+                  ephemeral: m.ephemeral || tools?.includes("get_portfolio_composition"),
                   toolsUsed: tools,
                   isStreaming: false,
                 };
@@ -420,7 +398,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       );
     },
     [
-      aiIdentity,
+      aiIdentity, getChatHistory, setChatMessages,
       cancelChatMessage,
       assets,
       argentina.data, argentina.error,
@@ -469,7 +447,9 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
   const value: TerminalContextValue = {
     isChatStreaming, aiSessionId: aiIdentity.sessionId, aiUserId: aiIdentity.userId,
-    portfolioAuthorized, setPortfolioAuthorized, cancelChatMessage, clearChatSession, appendVoiceTranscript,
+    portfolioAuthorized, setPortfolioAuthorized, cancelChatMessage, clearChatSession: () => switchChat(), appendVoiceTranscript,
+    chatHistory, selectChat: id => switchChat(id), deleteChat: id => switchChat(id, true),
+    historyEnabled, setHistoryEnabled, getChatHistory,
     paper, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
     isAgentOpen, chatMessages, activeModal, candles, historySource, timeframe, setTimeframe,
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
@@ -479,6 +459,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   };
 
   return <TerminalContext.Provider value={value}>
+    {historyError && <div role="alert" className="p-2 bg-amber-950 text-amber-100">{historyError}</div>}
     {process.env.NEXT_PUBLIC_BASE_PATH && (
       <div className="relative z-10 bg-slate-900 px-3 py-2 text-center text-xs text-slate-200">
         Demo pública · {selectedAsset.source === 'Demo' ? 'Precio de ejemplo' : 'Datos de Data912'} · Cartera IOL y bot disponibles solo en local

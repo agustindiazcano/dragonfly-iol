@@ -15,10 +15,12 @@ import google.auth
 import websockets
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from google.auth.transport.requests import Request
+from pydantic import ValidationError
 from starlette.websockets import WebSocketState
 from websockets.exceptions import WebSocketException
 
 from app.ai.guard import allowed
+from app.ai.history import HISTORY_RULE, HistoryFrame, conversation_history
 from app.ai.sessions import (
     append_turn,
     check_rate_limit,
@@ -115,6 +117,7 @@ def _build_system_instruction(
 ) -> str:
     parts: list[str] = [
         WIEL_SYSTEM_PROMPT.strip(),
+        HISTORY_RULE,
         (
             "MODO VOZ EN TIEMPO REAL:\n"
             "- Hablá en español argentino natural, claro, cercano y profesional (usá voseo: tenés, podés, fijate).\n"
@@ -390,7 +393,7 @@ async def gemini_live_voice(
         await _close_client_safe(websocket, code=1008, reason="Límite de frecuencia excedido")
         return
 
-    await get_or_create_session(
+    session = await get_or_create_session(
         user_id=clean_user_id,
         session_id=clean_session_id,
         portfolio_authorized=portfolio_authorized,
@@ -488,6 +491,36 @@ async def gemini_live_voice(
                     continue
 
                 msg_type = msg.get("type")
+                if msg_type == "history" and total_client_chunks != 1:
+                    await _send_json_safe(websocket, {
+                        "type": "error", "code": "invalid_history",
+                        "detail": "Solo se admite historial al iniciar la sesión.",
+                    })
+                    return
+                if total_client_chunks == 1 and msg_type != "end":
+                    try:
+                        frame = HistoryFrame.model_validate(msg) if msg_type == "history" else None
+                    except ValidationError:
+                        await _send_json_safe(websocket, {
+                            "type": "error", "code": "invalid_history",
+                            "detail": "El formato del historial no es válido.",
+                        })
+                        return
+                    history = await conversation_history(session, frame.history if frame else None)
+                    if history:
+                        turns = [
+                            {
+                                "role": "model" if turn["role"] == "assistant" else "user",
+                                "parts": [{"text": turn["content"]}],
+                            }
+                            for turn in history
+                        ]
+                        await upstream_ws.send(json.dumps({
+                            "clientContent": {"turns": turns, "turnComplete": False},
+                        }))
+                    if frame is not None:
+                        await _send_json_safe(websocket, {"type": "history_ready"})
+                        continue
                 if msg_type == "audio":
                     data = msg.get("data")
                     if not isinstance(data, str) or not data:

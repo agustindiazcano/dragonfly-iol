@@ -3,6 +3,8 @@
 - [x] Publicar en el README la demo, el acceso a IOL, las funciones, los MCP y el árbol de carpetas.
 
 ## Chat y simulación
+- [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.
+- [ ] Probar en Pages el cambio entre chats con micrófono y la cartera guardada cifrada.
 - [x] Texto en Flash con filtro independiente, biblioteca de IOL y MCP, cartera autorizada local, controles simulados con confirmación y pausa del monitor.
 - [ ] Probar con la cuenta del titular, Telegram y Dots en entorno local. Para ofrecer cuentas en Pages falta autenticación individual y aislamiento por usuario.
 - [ ] Cargar los datos de mercado faltantes en la base desplegada. Para resultados realizados o de un período se necesita conciliar movimientos, comisiones y flujos.

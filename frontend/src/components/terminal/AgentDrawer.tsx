@@ -3,7 +3,7 @@ import { Proposal } from './PaperPanel';
 import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { RotateCcw, ShieldCheck, Sparkles, Square, X } from 'lucide-react';
+import { ArrowLeft, History, Plus, ShieldCheck, Sparkles, Square, Trash2, X } from 'lucide-react';
 import { useTerminal } from '@/context/TerminalContext';
 import { fetchAiStatus, type VoiceName } from '@/lib/aiClient';
 import { useGeminiVoice } from '@/lib/useGeminiVoice';
@@ -21,6 +21,12 @@ export function AgentDrawer() {
     sendChatMessage, pendingAction, resolveAction,
     cancelChatMessage,
     clearChatSession,
+    chatHistory,
+    selectChat,
+    deleteChat,
+    historyEnabled,
+    setHistoryEnabled,
+    getChatHistory,
     appendVoiceTranscript,
     aiSessionId,
     aiUserId,
@@ -29,6 +35,8 @@ export function AgentDrawer() {
     selectedAsset,
   } = useTerminal();
 
+  const [showHistory, setShowHistory] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Aoede');
   const [availableVoices, setAvailableVoices] = useState<VoiceOption[]>(DEFAULT_VOICES);
@@ -84,6 +92,7 @@ export function AgentDrawer() {
 
   const voice = useGeminiVoice({
     sessionId: aiSessionId,
+    getChatHistory,
     userId: aiUserId,
     selectedSymbol: selectedAsset.symbol,
     portfolioAuthorized,
@@ -93,30 +102,39 @@ export function AgentDrawer() {
     onToolCall: handleVoiceToolCall,
   });
 
+  const stopVoice = useCallback(() => {
+    voice.stopVoice();
+    voiceToolsRef.current = [];
+  }, [voice.stopVoice]);
+
+  const handleClose = useCallback(() => {
+    stopVoice();
+    if (isChatStreaming) cancelChatMessage();
+    setShowHistory(false);
+    setDeleting(null);
+    closeAgent();
+  }, [stopVoice, isChatStreaming, cancelChatMessage, closeAgent]);
+
   useEffect(() => {
-    if (isAgentOpen) {
-      inputRef.current?.focus();
-    } else if (voice.isConnected) {
-      voice.stopVoice();
-    }
-  }, [isAgentOpen, voice]);
+    if (!isAgentOpen) stopVoice();
+    else if (!showHistory) inputRef.current?.focus();
+  }, [isAgentOpen, showHistory, aiSessionId, stopVoice]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [chatMessages, voice.liveInputTranscript, voice.liveOutputTranscript, isAgentOpen]);
+  }, [chatMessages, voice.liveInputTranscript, voice.liveOutputTranscript, isAgentOpen, showHistory]);
 
   useEffect(() => {
+    if (!isAgentOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isAgentOpen) {
-        if (voice.isConnected) {
-          voice.stopVoice();
-        }
-        closeAgent();
-      }
+      if (e.key !== 'Escape') return;
+      if (deleting) setDeleting(null);
+      else if (showHistory) setShowHistory(false);
+      else handleClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeAgent, isAgentOpen, voice]);
+  }, [deleting, handleClose, isAgentOpen, showHistory]);
 
   if (!isAgentOpen) return null;
 
@@ -132,56 +150,126 @@ export function AgentDrawer() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isChatStreaming) return;
+    stopVoice();
     sendChatMessage(input);
     setInput('');
   };
 
-  const handleClose = () => {
-    if (voice.isConnected) {
-      voice.stopVoice();
+  const changeChat = (id?: string) => {
+    stopVoice();
+    if (id !== aiSessionId) {
+      if (isChatStreaming) cancelChatMessage();
+      setInput('');
+      if (id) selectChat(id);
+      else clearChatSession();
     }
-    if (isChatStreaming) {
-      cancelChatMessage();
-    }
-    closeAgent();
+    setDeleting(null);
+    setShowHistory(false);
   };
 
-  const handleReset = () => {
-    if (voice.isConnected) {
-      voice.stopVoice();
+  const removeChat = (id: string) => {
+    stopVoice();
+    if (id === aiSessionId) {
+      if (isChatStreaming) cancelChatMessage();
+      setInput('');
     }
-    clearChatSession();
+    deleteChat(id);
+    setDeleting(null);
   };
 
   return (
     <aside
-      aria-label="Agente Wield"
+      aria-label="Agente Wiel"
       className="fixed right-3 top-3 bottom-3 w-[min(410px,95vw)] macos-glass border-[#b8a0ff]/35 p-[15px] flex flex-col z-30 shadow-[0_0_0_100vw_#02071477]"
     >
       <div className="flex items-center gap-2">
-        <h3 className="text-[16px] font-semibold m-0 text-[#c2afff] inline-flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4" />
-          <span>Agente Wield</span>
+        <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
+          <Sparkles className="inline w-4 h-4 mr-1.5" />
+          {showHistory ? 'Historial' : 'Wiel'}
         </h3>
-        <div className="flex-1" />
         <button
           type="button"
-          onClick={handleReset}
-          title="Reiniciar conversación"
+          onClick={() => {
+            stopVoice();
+            setDeleting(null);
+            setShowHistory(!showHistory);
+          }}
+          aria-expanded={showHistory}
           className="macos-btn inline-flex items-center gap-1 px-2 py-1.5 text-[12px] cursor-pointer"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          {showHistory ? <ArrowLeft className="w-3.5 h-3.5" /> : <History className="w-3.5 h-3.5" />}
+          {showHistory ? 'Volver' : 'Historial'}
+        </button>
+        <button
+          type="button"
+          onClick={() => changeChat()}
+          className="macos-btn inline-flex items-center gap-1 px-2 py-1.5 text-[12px] cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Nuevo chat
         </button>
         <button
           type="button"
           onClick={handleClose}
-          className="macos-btn inline-flex items-center gap-1 px-2.5 py-1.5 text-[12.5px] cursor-pointer"
+          aria-label="Cerrar agente"
+          className="macos-btn px-2 py-2 cursor-pointer"
         >
-          <span>Cerrar</span>
           <X className="w-3.5 h-3.5" />
         </button>
       </div>
 
+      {showHistory ? (
+        <section aria-label="Historial de chats" className="mt-4 flex flex-col min-h-0 gap-3">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+            <label className="flex gap-2 items-center cursor-pointer text-sm font-medium">
+              <input type="checkbox" checked={historyEnabled} className="accent-[#b8a0ff]"
+                onChange={(event) => setHistoryEnabled(event.target.checked)} />
+              Guardar chats en este navegador
+            </label>
+            <p className="mt-1.5 text-xs text-[#afbdd1]">
+              {historyEnabled
+                ? 'Al desactivar, se borran las copias guardadas. Los chats quedan abiertos en esta pestaña.'
+                : 'Los chats duran hasta que recargues o cierres esta pestaña.'}
+            </p>
+            <p className="mt-1 text-xs text-[#afbdd1]">
+              Hasta 20 chats de 80 mensajes. Se excluyen las consultas privadas de cartera y las acciones locales.
+            </p>
+          </div>
+          <ul className="m-0 p-0 overflow-y-auto space-y-1">
+            {chatHistory.length === 0 && <li className="p-3 text-sm text-[#afbdd1]">Todavía no hay conversaciones.</li>}
+            {chatHistory.map((chat) => (
+              <li key={chat.id} className={`flex items-center gap-1 rounded-lg p-1 ${chat.id === aiSessionId ? 'bg-[#b8a0ff]/15' : 'hover:bg-white/[0.05]'}`}>
+                {deleting === chat.id ? (
+                  <div className="w-full px-2 py-1 text-sm">
+                    <p className="break-words">¿Borrar «{chat.title}»?</p>
+                    <div className="mt-2 flex justify-end gap-2">
+                      <button type="button" className="macos-btn px-2 py-1" onClick={() => setDeleting(null)}>Cancelar</button>
+                      <button type="button" className="rounded-lg px-2 py-1 bg-rose-400/20 text-rose-200"
+                        onClick={() => removeChat(chat.id)}>Borrar chat</button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <button type="button" aria-current={chat.id === aiSessionId ? 'true' : undefined}
+                      onClick={() => changeChat(chat.id)} className="flex-1 min-w-0 p-2 text-left">
+                      <span className="block truncate text-sm font-medium">{chat.title}</span>
+                      <span className="block text-xs text-[#afbdd1]">
+                        {chat.id === aiSessionId && 'Actual · '}
+                        {new Date(chat.updatedAt).toLocaleString('es-AR', {dateStyle: 'short', timeStyle: 'short'})}
+                      </span>
+                    </button>
+                    <button type="button" className="p-2.5 rounded-lg text-[#afbdd1] hover:bg-rose-400/15 hover:text-rose-200"
+                      aria-label={`Borrar ${chat.title}`} onClick={() => setDeleting(chat.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+      <>
       <div className="flex items-center justify-between gap-2 mt-2 mb-2.5">
         <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · IOL solo lectura</span>
         {!process.env.NEXT_PUBLIC_BASE_PATH && <label
@@ -191,7 +279,7 @@ export function AgentDrawer() {
           <input
             type="checkbox"
             checked={portfolioAuthorized}
-            onChange={(e) => setPortfolioAuthorized(e.target.checked)}
+            onChange={(e) => { stopVoice(); setPortfolioAuthorized(e.target.checked); }}
             className="accent-[#b8a0ff] cursor-pointer"
           />
           <ShieldCheck className="w-3.5 h-3.5 text-[#42dfb1]" />
@@ -201,6 +289,7 @@ export function AgentDrawer() {
 
       <div className="mb-2.5">
         <VoiceControls
+          startDisabled={isChatStreaming}
           state={voice.state}
           isConnected={voice.isConnected}
           isMuted={voice.isMuted}
@@ -214,7 +303,7 @@ export function AgentDrawer() {
           onStart={() => {
             void voice.startVoice();
           }}
-          onStop={voice.stopVoice}
+          onStop={stopVoice}
           onToggleMute={voice.toggleMute}
           onInterrupt={voice.interruptAssistant}
           onSelectVoice={setSelectedVoice}
@@ -248,7 +337,7 @@ export function AgentDrawer() {
             key={item.label}
             type="button"
             disabled={isChatStreaming}
-            onClick={() => sendChatMessage(item.prompt)}
+            onClick={() => { stopVoice(); sendChatMessage(item.prompt); }}
             className="flex-auto text-[12.5px] px-2 py-1.5 rounded-[7px] bg-transparent border border-transparent text-[#afbdd1] hover:text-white hover:bg-[#24314b] disabled:opacity-45 transition cursor-pointer"
           >
             {item.label}
@@ -285,6 +374,8 @@ export function AgentDrawer() {
           </button>
         )}
       </form>
+      </>
+      )}
     </aside>
   );
 }

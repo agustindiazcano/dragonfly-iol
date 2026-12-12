@@ -89,10 +89,12 @@ async function fetchStaticFallback(url: string, signal: AbortSignal): Promise<un
   return null;
 }
 
-export function useIol<T>(url: string, interval: number, enabled = true) {
+export function useIol<T>(url: string, interval: number, enabled = true, session = '') {
   const [revision, update] = useState(0);
   const [result, setResult] = useState<{
     url: string;
+    session?: string;
+    updatedAt?: number;
     data?: T;
     pending?: boolean;
     error?: string;
@@ -127,10 +129,10 @@ export function useIol<T>(url: string, interval: number, enabled = true) {
           timer = setTimeout(load, 1000);
           return;
         }
-        if (response.ok) setResult({ url, data });
+        if (response.ok) setResult({ url, data, session, updatedAt: Date.now() });
         else
           setResult((previous) => ({
-            url,
+            url, session,
             data: url.endsWith('/monitor') ? previous?.data : undefined,
             error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.',
             reconnect: [401, 502].includes(response.status),
@@ -138,7 +140,7 @@ export function useIol<T>(url: string, interval: number, enabled = true) {
       } catch {
         if (!controller.signal.aborted) {
           setResult((previous) => ({
-            url,
+            url, session,
             data: url.endsWith('/monitor') ? previous?.data : undefined,
             error: 'Sin conexión a IOL.',
           }));
@@ -151,6 +153,6 @@ export function useIol<T>(url: string, interval: number, enabled = true) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [url, interval, enabled, revision]);
-  return { ...(result?.url === url ? result : undefined), refresh: () => update((v) => v + 1) };
+  }, [url, interval, enabled, revision, session]);
+  return { ...(result?.url === url && (!session || result.session === session || process.env.NEXT_PUBLIC_BASE_PATH) ? result : undefined), refresh: () => update((v) => v + 1) };
 }

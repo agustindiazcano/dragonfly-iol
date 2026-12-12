@@ -25,6 +25,7 @@ from app.llm.vertex import get_llm_config_summary
 from app.mcp_server.http_server import mcp as wiel_mcp
 
 from .iol_auth import IOL_MCP_URL, LocalTokenStorage, authorize, iol_oauth
+from .portfolio_local import save_latest
 
 settings = get_settings()
 wiel_mcp_app = wiel_mcp.streamable_http_app()
@@ -212,6 +213,7 @@ async def portfolio(response: Response, country: Literal["argentina", "estados_U
             account.access_mode = (await query(session, "get_access_mode")).get("mode")
         except ValueError:
             pass
+        save_latest(country, account)
         return account
 
 

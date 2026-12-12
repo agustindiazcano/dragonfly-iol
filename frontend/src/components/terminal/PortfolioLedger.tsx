@@ -10,6 +10,7 @@ import type { PortfolioTab } from '@/types/market';
 
 export function PortfolioLedger() {
   const {
+    aiSessionId,
     alerts,
     activePortfolioTab,
     setActivePortfolioTab,
@@ -18,12 +19,12 @@ export function PortfolioLedger() {
     isPanelMinimized,
   } = useTerminal();
 
-  const stops = useIol<Record<string,unknown>[]>('/api/iol/stops', 60000, activePortfolioTab === 4);
+  const stops = useIol<Record<string,unknown>[]>('/api/iol/stops', 60000, activePortfolioTab === 4, aiSessionId);
   const [order,setOrder] = React.useState('');
   const status = useIol<Record<string,unknown>>('/api/iol/status?order_id='+order, 0, !!order);
   const showActivity = activePortfolioTab === 1 || activePortfolioTab === 3;
   const activity = useIol<Record<'operations'|'movements', Record<string, unknown>[]>>(
-    '/api/iol/activities', 60000, showActivity
+    '/api/iol/activities', 60000, showActivity, aiSessionId
   );
   const rows = activity.data?.[activePortfolioTab === 1 ? 'operations' : 'movements'];
   if (isPanelMinimized('portfolio')) return null;

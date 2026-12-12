@@ -9,6 +9,7 @@ export interface UseGeminiVoiceOptions {
   selectedSymbol?: string | null;
   portfolioAuthorized?: boolean;
   voice?: VoiceName;
+  getChatHistory: () => { role: 'user' | 'assistant'; content: string }[];
   onUserTranscript?: (text: string, final: boolean) => void;
   onAssistantTranscript?: (text: string, final: boolean) => void;
   onToolCall?: (name: string) => void;
@@ -164,6 +165,8 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
   const vadSpeechStartRef = useRef<number | null>(null);
   const reconnectAttemptsRef = useRef<number>(0);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attemptRef = useRef(0);
+  const handshakeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const manualStopRef = useRef<boolean>(false);
   const permissionDeniedRef = useRef<boolean>(false);
   const unmountedRef = useRef<boolean>(false);
@@ -327,7 +330,16 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
     }
   }, [clearPlaybackQueue]);
 
+  const clearHandshakeTimer = useCallback(() => {
+    if (handshakeTimerRef.current !== null) {
+      clearTimeout(handshakeTimerRef.current);
+      handshakeTimerRef.current = null;
+    }
+  }, []);
+
   const closeWebSocket = useCallback((code = 1000, reason = 'client_closed') => {
+    clearHandshakeTimer();
+    pcmQueueRef.current = [];
     if (reconnectTimerRef.current !== null) {
       clearTimeout(reconnectTimerRef.current);
       reconnectTimerRef.current = null;
@@ -351,9 +363,10 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
     if (!unmountedRef.current) {
       setIsConnected(false);
     }
-  }, []);
+  }, [clearHandshakeTimer]);
 
   const stopVoice = useCallback(() => {
+    attemptRef.current++;
     manualStopRef.current = true;
     reconnectAttemptsRef.current = 0;
     closeWebSocket(1000, 'user_stopped');
@@ -424,32 +437,11 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
   );
 
   const handleServerMessage = useCallback(
-    (rawData: string) => {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(rawData) as unknown;
-      } catch {
-        return;
-      }
-      if (!isRecord(parsed)) return;
-
+    (parsed: Record<string, unknown>) => {
       const type = typeof parsed.type === 'string' ? parsed.type : '';
       const opts = optionsRef.current;
 
       switch (type) {
-        case 'ready':
-        case 'connected': {
-          reconnectAttemptsRef.current = 0;
-          isConnectedRef.current = true;
-          if (!unmountedRef.current) {
-            setIsConnected(true);
-            setError(null);
-          }
-          if (activeSourcesRef.current.size === 0) {
-            updateState('listening');
-          }
-          break;
-        }
         case 'audio': {
           const data = typeof parsed.data === 'string' ? parsed.data : '';
           if (data) {
@@ -603,38 +595,68 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
     const ws = new WebSocket(`${baseUrl}?${params.toString()}`);
     wsRef.current = ws;
 
-    ws.onopen = () => {
-      if (wsRef.current !== ws || manualStopRef.current || unmountedRef.current) {
-        ws.close(1000, 'stale_connection');
+    const attempt = attemptRef.current;
+    const current = () => wsRef.current === ws && attempt === attemptRef.current &&
+      opts.sessionId === optionsRef.current.sessionId && !manualStopRef.current && !unmountedRef.current;
+    let phase: 'ready' | 'history' | 'active' = 'ready';
+
+    const failHandshake = (detail: string) => {
+      if (!current()) return;
+      closeWebSocket(1000, 'handshake_failed');
+      teardownAudio();
+      setError(detail);
+      updateState('error');
+    };
+
+    handshakeTimerRef.current = setTimeout(() => {
+      failHandshake('Se agotó el tiempo de conexión de voz. Volvé a intentar.');
+    }, 30000);
+
+    // El servidor toma la configuración de la URL. Hasta recibir los
+    // acuses de esta conexión no se encola ni se envía ningún fragmento.
+    ws.onmessage = (event: MessageEvent<unknown>) => {
+      if (!current() || typeof event.data !== 'string') return;
+      let message: unknown;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
         return;
       }
-      isConnectedRef.current = true;
+      if (!isRecord(message)) return;
+      if (phase === 'active') {
+        handleServerMessage(message);
+        return;
+      }
+      if (message.type === 'error') {
+        const detail = message.detail ?? message.message;
+        failHandshake(typeof detail === 'string' ? detail : 'No se pudo iniciar la sesión de voz.');
+        return;
+      }
+      if (phase === 'ready' && message.type === 'ready') {
+        const history = optionsRef.current.getChatHistory();
+        if (history.length) {
+          phase = 'history';
+          clearHandshakeTimer();
+          handshakeTimerRef.current = setTimeout(() => {
+            failHandshake('No se pudo recuperar el contexto de voz a tiempo. Volvé a intentar.');
+          }, 16000);
+          try {
+            ws.send(JSON.stringify({ type: 'history', history }));
+          } catch {
+            failHandshake('No se pudo enviar el contexto del chat.');
+          }
+          return;
+        }
+      } else if (phase !== 'history' || message.type !== 'history_ready') {
+        return;
+      }
+      clearHandshakeTimer();
+      phase = 'active';
       reconnectAttemptsRef.current = 0;
+      isConnectedRef.current = true;
       setIsConnected(true);
       setError(null);
       updateState('listening');
-
-      try {
-        ws.send(
-          JSON.stringify({
-            type: 'config',
-            session_id: opts.sessionId,
-            user_id: opts.userId,
-            voice: opts.voice ?? 'Aoede',
-            selected_symbol: opts.selectedSymbol ?? null,
-            portfolio_authorized: Boolean(opts.portfolioAuthorized),
-          })
-        );
-      } catch {
-        // Ignore config send errors if socket closes immediately
-      }
-    };
-
-    ws.onmessage = (event: MessageEvent<unknown>) => {
-      if (wsRef.current !== ws) return;
-      if (typeof event.data === 'string') {
-        handleServerMessage(event.data);
-      }
     };
 
     ws.onerror = () => {
@@ -642,7 +664,9 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
     };
 
     ws.onclose = (event: CloseEvent) => {
-      if (wsRef.current !== ws) return;
+      if (!current()) return;
+      clearHandshakeTimer();
+      pcmQueueRef.current = [];
       wsRef.current = null;
       isConnectedRef.current = false;
       if (!unmountedRef.current) {
@@ -664,6 +688,7 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
         const backoffMs = 1000 * Math.pow(2, reconnectAttemptsRef.current - 1);
         updateState('connecting');
         reconnectTimerRef.current = setTimeout(() => {
+          if (attempt !== attemptRef.current || opts.sessionId !== optionsRef.current.sessionId) return;
           reconnectTimerRef.current = null;
           openWebSocket();
         }, backoffMs);
@@ -680,7 +705,7 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
         }
       }
     };
-  }, [clearPlaybackQueue, closeWebSocket, handleServerMessage, teardownAudio, updateState]);
+  }, [clearHandshakeTimer, clearPlaybackQueue, closeWebSocket, handleServerMessage, teardownAudio, updateState]);
 
   const startVoice = useCallback(async () => {
     if (
@@ -692,6 +717,10 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
       return;
     }
 
+    const attempt = ++attemptRef.current;
+    const sessionId = optionsRef.current.sessionId;
+    const cancelled = () => attempt !== attemptRef.current || sessionId !== optionsRef.current.sessionId ||
+      manualStopRef.current || unmountedRef.current;
     manualStopRef.current = false;
     permissionDeniedRef.current = false;
     reconnectAttemptsRef.current = 0;
@@ -718,13 +747,14 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
         },
       });
     } catch (err) {
+      if (cancelled()) return;
       permissionDeniedRef.current = true;
       setError(describeMicError(err));
       updateState('error');
       return;
     }
 
-    if (manualStopRef.current || unmountedRef.current) {
+    if (cancelled()) {
       for (const track of stream.getTracks()) {
         track.stop();
       }
@@ -741,6 +771,7 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
       audioCtxRef.current = audioCtx;
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
+        if (cancelled()) return;
       }
 
       const playbackGain = audioCtx.createGain();
@@ -762,7 +793,7 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
       silentGainRef.current = silentGain;
 
       processor.onaudioprocess = (event: AudioProcessingEvent) => {
-        if (manualStopRef.current || unmountedRef.current) return;
+        if (cancelled() || !isConnectedRef.current) return;
 
         const inputData = event.inputBuffer.getChannelData(0);
         if (isMutedRef.current) {
@@ -822,7 +853,9 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
       micSource.connect(processor);
       processor.connect(silentGain);
       silentGain.connect(audioCtx.destination);
+      openWebSocket();
     } catch (err) {
+      if (cancelled()) return;
       teardownAudio();
       setError(
         err instanceof Error ? err.message : 'No se pudo inicializar el procesador de audio.'
@@ -830,8 +863,6 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
       updateState('error');
       return;
     }
-
-    openWebSocket();
   }, [interruptAssistant, openWebSocket, teardownAudio, updateState]);
 
   const toggleMute = useCallback(() => {
@@ -848,8 +879,13 @@ export function useGeminiVoice(options: UseGeminiVoiceOptions): UseGeminiVoiceRe
   }, []);
 
   useEffect(() => {
+    stopVoice();
+  }, [options.sessionId, stopVoice]);
+
+  useEffect(() => {
     unmountedRef.current = false;
     return () => {
+      attemptRef.current++;
       unmountedRef.current = true;
       manualStopRef.current = true;
       closeWebSocket(1000, 'component_unmounted');

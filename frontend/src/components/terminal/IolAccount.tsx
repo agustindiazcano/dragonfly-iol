@@ -5,7 +5,7 @@ import { useTerminal } from '@/context/TerminalContext';
 export function IolAccount() {
   const [country, setCountry] = useState<'argentina'|'estados_Unidos'>('argentina');
   const { argentina, usa } = useTerminal();
-  const {data: account, error, reconnect, refresh} = country === 'argentina' ? argentina : usa;
+  const {data: account, error, reconnect, refresh, updatedAt} = country === 'argentina' ? argentina : usa;
   const cashAccounts = [
     { label: 'ARS disponibles (T0)', currency: 'ARS' as const, cash: account?.balances.arg_ars },
     { label: 'USD disponibles (T0)', currency: 'USD' as const, cash: account?.balances.arg_usd ?? account?.balances.eeuu_usd },
@@ -30,6 +30,9 @@ export function IolAccount() {
         >
           Actualizar
         </button>
+        {updatedAt && <span className="text-xs text-slate-400">
+          Actualizado a las {new Date(updatedAt).toLocaleTimeString('es-AR')}
+        </span>}
         {account?.access_mode && (
           <span className="text-xs text-slate-400">Permiso IOL · {account.access_mode} · Wiel solo consulta</span>
         )}

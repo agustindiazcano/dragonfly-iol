@@ -41,6 +41,7 @@ export interface ChatMessage {
   content: string;
   modality?: 'text' | 'voice';
   toolsUsed?: string[];
+  ephemeral?: boolean;
   isStreaming?: boolean;
   isError?: boolean;
   createdAt?: string;
