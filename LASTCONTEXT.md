@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Chat del agente
+
+El panel del agente pasó de ocupar toda la altura con la pantalla oscurecida a un widget anclado abajo a la derecha (400 × 680 px como máximo, se adapta a pantallas chicas) que no tapa la terminal. Suma una guía de uso (`AgentGuide`) que aparece sola en un chat nuevo y se abre con el botón «?»: mercado, ayuda de IOL, cuenta IOL y bot local (solo en la terminal local), simulador con confirmación, voz, historial y MCP. Los ejemplos reflejan la gramática real del simulador. Falta verificarlo visualmente en el sitio desplegado.
+
 ## Sincronización y recuperación de cuenta
 
 El chat y la voz de Gemini siguen sin exigir sesión. Con la cuenta ahora se sincronizan también el historial de chats (el mismo ya filtrado, sin datos privados; local por usuario en el navegador) y el monitor local del bot (reglas, alertas, caja, eventos y avisos). El monitor se restaura al iniciar sesión solo si el local está vacío, sin apalancamiento ni opciones y solo con posiciones al contado; si ya tiene actividad, prevalece lo local. Verificación de email y recuperación de contraseña usan tokens de un solo uso (hash en `auth_tokens`, 3 días y 1 hora) enviados por SMTP (`backend/app/mailer.py`). Cambiar la contraseña invalida todas las sesiones. Sin SMTP configurado esos envíos responden 503. Para activarlo: variable de repositorio `SMTP_USER` (y opcional `SMTP_FROM`) y secreto `wiel-smtp-password` en Secret Manager (contraseña de aplicación de Gmail), y volver a desplegar. El login de Wiel es independiente de IOL, que se conecta aparte desde la terminal local.
