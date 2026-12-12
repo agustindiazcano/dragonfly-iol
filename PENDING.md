@@ -214,3 +214,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance · Sesión intradiaria del backtest (feat/backtest-session)
 - **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
 - 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
+
+### Avance · Reparto del portfolio (feat/bot-allocation)
+- **Hecho:** [`backend/app/execution/allocation.py`](backend/app/execution/allocation.py) con `allocate_portfolio(*, method, cash, assets, max_position_pct, one_way_total_rate)` (EQUAL, MANUAL, SCORE, VOL_PARITY, tope por activo con redistribución, exceso en caja con aviso). Firma, unidades y validación manual en [allocation.md](backend/app/execution/allocation.md). Sin suites.
+- 🟡 Importarla desde el router del bot (P1) sin cambiar la firma. Decidir de dónde salen `score` y `vol` por activo (señales de `quant` y volatilidad realizada hasta la última barra cerrada).
