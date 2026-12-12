@@ -23,7 +23,7 @@ export interface Asset {
   bids: Array<{price: number; size: number}>;
   asks: Array<{price: number; size: number}>;
   volume: number | null;
-  source: 'IOL';
+  source: 'IOL' | 'Data912' | 'Demo';
   sparkline?: number[];
 }
 

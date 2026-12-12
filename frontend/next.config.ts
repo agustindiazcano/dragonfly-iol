@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   ...(isPages
     ? {
         output: 'export',
+        trailingSlash: true,
         basePath: '/dragonfly-iol',
         images: { unoptimized: true },
       }

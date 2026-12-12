@@ -1,5 +1,11 @@
 # Wiel
 
+## Demo pública
+
+La [terminal en GitHub Pages](https://agustindiazcano.github.io/dragonfly-iol/) ofrece una demo estática. Distingue las cotizaciones públicas de Data912 de los precios de ejemplo y muestra históricos diarios de acciones argentinas cuando están disponibles. El chat y la voz se conectan al backend en Cloud Run. La cartera privada y el monitor requieren la terminal local.
+
+El flujo deploy-pages.yml publica únicamente frontend/out. Para reproducir la exportación usá un worktree temporal sin frontend/src/app/api y definí GITHUB_PAGES=true, NEXT_PUBLIC_BASE_PATH=/dragonfly-iol y NEXT_PUBLIC_API_URL con el origen HTTPS de la API. No cargues credenciales en variables públicas.
+
 App de inversiones que usa el MCP de [InvertirOnline](https://www.invertironline.com/).
 
 ## Stack

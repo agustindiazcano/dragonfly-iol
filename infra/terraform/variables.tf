@@ -37,7 +37,7 @@ variable "llm_provider" {
 variable "allowed_origins" {
   description = "Comma-separated list of allowed CORS origins"
   type        = string
-  default     = "http://localhost:3000,http://localhost:8080"
+  default     = "http://localhost:3000,http://localhost:8080,http://127.0.0.1:3000,https://agustindiazcano.github.io"
 }
 
 variable "db_tier" {

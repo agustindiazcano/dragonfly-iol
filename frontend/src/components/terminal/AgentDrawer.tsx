@@ -124,7 +124,7 @@ export function AgentDrawer() {
     { label: `Analizá ${selectedAsset.symbol}`, prompt: `Analizá ${selectedAsset.symbol} con indicadores técnicos y régimen` },
     { label: 'Top volumen', prompt: 'Mostrame el ranking Top 10 por volumen' },
     { label: 'Betas y régimen', prompt: `¿Cómo están los betas y el régimen de mercado de ${selectedAsset.symbol}?` },
-    { label: 'Mi cartera IOL', prompt: 'Consultá la composición de mi cartera IOL' },
+    ...(process.env.NEXT_PUBLIC_BASE_PATH ? [] : [{ label: 'Mi cartera IOL', prompt: 'Consultá la composición de mi cartera IOL' }]),
   ];
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -182,7 +182,7 @@ export function AgentDrawer() {
 
       <div className="flex items-center justify-between gap-2 mt-2 mb-2.5">
         <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · Solo lectura</span>
-        <label
+        {!process.env.NEXT_PUBLIC_BASE_PATH && <label
           className="inline-flex items-center gap-1.5 text-[11.5px] text-[#afbdd1] cursor-pointer select-none"
           title="Autoriza explícitamente consultas de solo lectura a tu cartera IOL en esta sesión local"
         >
@@ -194,7 +194,7 @@ export function AgentDrawer() {
           />
           <ShieldCheck className="w-3.5 h-3.5 text-[#42dfb1]" />
           <span>Cartera IOL</span>
-        </label>
+        </label>}
       </div>
 
       <div className="mb-2.5">

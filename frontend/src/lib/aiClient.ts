@@ -152,9 +152,14 @@ export function resetAiSession(): AiIdentity {
   }
 }
 
+// Pages no ejecuta los proxies de Next. El servidor local sigue usando el mismo origen.
+const aiBase = process.env.NEXT_PUBLIC_BASE_PATH
+  ? (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '')
+  : '';
+
 export function getBackendWsUrl(): string {
   const rawBase =
-    (typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_API_URL : undefined)?.trim() ||
+    process.env.NEXT_PUBLIC_API_URL?.trim() ||
     `http://127.0.0.1:${process.env.NEXT_PUBLIC_WIEL_PORT || 8000}`;
 
   const normalized = rawBase.replace(/\/+$/, '');
@@ -309,7 +314,7 @@ export async function streamAiChat(
 
   let response: Response;
   try {
-    response = await fetch('/api/ai/chat', {
+    response = await fetch(`${aiBase}/api/ai/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -400,7 +405,7 @@ export async function streamAiChat(
 }
 
 export async function fetchAiStatus(signal?: AbortSignal): Promise<AiStatusResponse> {
-  const response = await fetch('/api/ai/status', {
+  const response = await fetch(`${aiBase}/api/ai/status`, {
     method: 'GET',
     cache: 'no-store',
     signal,
@@ -441,7 +446,7 @@ export async function fetchAiStatus(signal?: AbortSignal): Promise<AiStatusRespo
 }
 
 export async function clearAiSession(sessionId: string, userId: string): Promise<void> {
-  const response = await fetch(`/api/ai/sessions/${encodeURIComponent(sessionId)}`, {
+  const response = await fetch(`${aiBase}/api/ai/sessions/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE',
     headers: {
       'X-Wiel-User-Id': userId,

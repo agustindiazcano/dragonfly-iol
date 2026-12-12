@@ -46,6 +46,7 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           NEXT_PUBLIC_BASE_PATH: "/dragonfly-iol"
+          NEXT_PUBLIC_API_URL: "https://wiel-api-yuhr7hkc7q-uc.a.run.app"
         run: npm run build
 
       - name: Upload artifact

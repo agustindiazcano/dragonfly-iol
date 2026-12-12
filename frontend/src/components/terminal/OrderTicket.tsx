@@ -22,7 +22,7 @@ export function OrderTicket() {
   return (
     <section id="ticket" className="macos-glass p-[15px] min-w-0">
       <div className="flex items-center justify-between">
-        <h3 className="font-semibold">IOL · {asset.symbol}</h3>
+        <h3 className="font-semibold">{asset.source} · {asset.symbol}</h3>
         <PanelMinimizeToggle minimized={false} onToggle={() => minimizePanel('ticket','Detalle IOL')} />
       </div>
       <p className="text-xs text-slate-400 my-3">T+1 · {new Date(asset.timestamp).toLocaleString('es-AR', {hourCycle: 'h23', timeZone: 'America/Argentina/Buenos_Aires'})}</p>
