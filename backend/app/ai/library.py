@@ -81,6 +81,13 @@ def _mcp_help(words: set[str]) -> str:
             "https://mcp.invertironline.com\n"
             f"{_HELP}55920356726555&search=True"
         )
+    if words & {"control", "controlar", "bot", "stdio", "privado", "terminal"}:
+        return (
+            "Para controlar la simulación local iniciá el backend de Wiel en 127.0.0.1:8000. "
+            "En tu cliente MCP configurá transporte stdio con directorio backend y comando "
+            "python -m app.mcp_server.local_terminal. Revisá y autorizá los pedidos en tu equipo. "
+            "La cuenta IOL es de solo lectura. Para análisis público consultá la guía.\n" + _GUIDE
+        )
     url = _LOCAL if "local" in words else _REMOTE
     if "chatgpt" in words:
         step = "En ChatGPT abrí Configuración → Apps y conectores. Creá un conector MCP para Wiel con esta URL y guardá."
@@ -127,6 +134,14 @@ def search_help(query: str) -> str | None:
         "manual",
         "explicame",
     }
+    if how and words & {"simulador", "simular", "bot", "notificaciones", "alertas"} and "mcp" not in words:
+        return (
+            "Elegí un activo y escribí una acción por vez en el chat. Probá «comprar», «cerrar posición», "
+            "«poner stop loss al 2%», «sacar stop loss», «cambiar estrategia a MACD» o «activar notificaciones». "
+            "Revisá la propuesta y confirmá o cancelá. Los stops se ejecutan automáticamente solo con el simulador automático activo. "
+            "En el monitor local podés pedir «apagar bot», «vender todo» o «desactivar alertas de Telegram». "
+            "Vender todo afecta solo al monitor simulado. No opera en IOL."
+        )
     if "mcp" in words and (
         how
         or words

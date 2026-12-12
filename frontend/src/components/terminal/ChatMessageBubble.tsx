@@ -18,6 +18,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_volume_ranking: 'Volumen',
   get_betas_and_regime: 'Betas y régimen',
   get_backtest_results: 'Backtest',
+  search_help: 'Guía verificada',
   get_portfolio_composition: 'Cartera IOL',
 };
 
@@ -80,7 +81,8 @@ export function ChatMessageBubble({
       )}
 
       <p className="m-0 whitespace-pre-line break-words">
-        {content}
+        {role === 'assistant' ? content.split(/(https:\/\/(?:iol\.invertironline\.com\/User\/Articulo\?articleId=\d+(?:&search=True)?|agustindiazcano\.github\.io\/dragonfly-iol\/mcp\/|mcp\.invertironline\.com(?=\s|$)))/g)
+          .map((part, i) => i % 2 ? <a key={i} className="underline break-all" href={part} target="_blank" rel="noopener noreferrer">{part}</a> : part) : content}
         {isStreaming && (
           <span
             aria-label="Escribiendo"

@@ -18,10 +18,10 @@ from google.auth.transport.requests import Request
 from starlette.websockets import WebSocketState
 from websockets.exceptions import WebSocketException
 
+from app.ai.guard import allowed
 from app.ai.sessions import (
     append_turn,
     check_rate_limit,
-    get_history_messages,
     get_or_create_session,
 )
 from app.ai.tools import (
@@ -52,8 +52,6 @@ MAX_USER_ID_LEN = 128
 MAX_WS_MESSAGE_BYTES = 256 * 1024
 MAX_SESSION_BYTES = 64 * 1024 * 1024
 MAX_SESSION_CHUNKS = 25_000
-MAX_HISTORY_TURNS_IN_PROMPT = 10
-MAX_HISTORY_CHARS_PER_TURN = 400
 UPSTREAM_SETUP_TIMEOUT_SEC = 15.0
 UPSTREAM_MAX_FRAME_BYTES = 8 * 1024 * 1024
 
@@ -110,34 +108,10 @@ def _normalize_live_tools(raw_decls: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _format_history_summary(messages: Any) -> str:
-    if not isinstance(messages, list) or not messages:
-        return ""
-    lines: list[str] = []
-    for msg in messages[-MAX_HISTORY_TURNS_IN_PROMPT:]:
-        if isinstance(msg, dict):
-            role = str(msg.get("role", "")).strip()
-            content = str(msg.get("content") or msg.get("text") or "").strip()
-        else:
-            role = str(getattr(msg, "role", "")).strip()
-            content = str(
-                getattr(msg, "content", None) or getattr(msg, "text", "") or ""
-            ).strip()
-        if not content:
-            continue
-        label = "Usuario" if role == "user" else "Wiel"
-        snippet = content[:MAX_HISTORY_CHARS_PER_TURN]
-        if len(content) > MAX_HISTORY_CHARS_PER_TURN:
-            snippet += "..."
-        lines.append(f"- {label}: {snippet}")
-    return "\n".join(lines)
-
-
 def _build_system_instruction(
     *,
     selected_symbol: str | None,
     portfolio_authorized: bool,
-    history_messages: Any,
 ) -> str:
     parts: list[str] = [
         WIEL_SYSTEM_PROMPT.strip(),
@@ -156,11 +130,6 @@ def _build_system_instruction(
         ctx_lines.append(f"- Activo seleccionado en pantalla: {selected_symbol.strip().upper()}.")
     parts.append("CONTEXTO ACTUAL DE LA SESIÓN:\n" + "\n".join(ctx_lines))
 
-    history_summary = _format_history_summary(history_messages)
-    if history_summary:
-        parts.append(
-            "HISTORIAL RECIENTE (continuidad texto↔voz):\n" + history_summary
-        )
     return "\n\n".join(parts)
 
 
@@ -426,18 +395,11 @@ async def gemini_live_voice(
         session_id=clean_session_id,
         portfolio_authorized=portfolio_authorized,
     )
-    history_messages = await get_history_messages(
-        user_id=clean_user_id,
-        session_id=clean_session_id,
-        limit=MAX_HISTORY_TURNS_IN_PROMPT,
-    )
-
     await websocket.accept()
 
     system_instruction = _build_system_instruction(
         selected_symbol=selected_symbol,
         portfolio_authorized=portfolio_authorized,
-        history_messages=history_messages,
     )
     tools_payload = _normalize_live_tools(get_gemini_live_tool_declarations())
     tool_ctx = _build_tool_context(
@@ -554,6 +516,9 @@ async def gemini_live_voice(
                     if not isinstance(text, str) or not text.strip():
                         continue
                     clean_text = text.strip()
+                    if not await allowed(clean_text):
+                        await _send_json_safe(websocket, {"type": "notice", "message": "Texto bloqueado por seguridad."})
+                        continue
                     input_transcript_parts.append(clean_text)
                     await upstream_ws.send(
                         json.dumps(
@@ -661,6 +626,8 @@ async def gemini_live_voice(
                         turn_tools_used.clear()
                         if final_input or final_output:
                             with suppress(Exception):
+                                if not await allowed(final_input + "\n" + final_output):
+                                    raise ValueError("Turno bloqueado")
                                 await _persist_voice_turn(
                                     user_id=clean_user_id,
                                     session_id=clean_session_id,
@@ -700,6 +667,8 @@ async def gemini_live_voice(
                         if name not in turn_tools_used:
                             turn_tools_used.append(name)
                         try:
+                            if not await allowed("".join(input_transcript_parts).strip()):
+                                raise ValueError("Transcripción ausente o bloqueada")
                             tool_result = await execute_tool(name, args, tool_ctx)
                             response_obj = _normalize_tool_result(tool_result)
                         except Exception:  # noqa: BLE001

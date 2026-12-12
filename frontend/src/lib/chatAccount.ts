@@ -1,7 +1,7 @@
 import type { Portfolio } from './account';
 
 const guide = 'https://iol.invertironline.com/User/Articulo?articleId=4417652784667';
-const connect = `Abrí Wiel en la terminal local, vinculá IOL en modo Solo lectura y activá «Cartera IOL» en el chat. Guía de conexión: ${guide}`;
+const connect = `Abrí Wiel en la terminal local, vinculá IOL en modo Solo lectura y activá «Cartera IOL» en el chat. Guía oficial de saldo ${guide}`;
 const number = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function amount(value: number | undefined, currency: string) {
@@ -39,6 +39,7 @@ export function accountReply(
     || /^(?:salgo|salgo iol|salgo disponible|cuanto salgo tengo|cual es el salgo)$/.test(q);
   const holdings = /\b(mi cartera|mi portafolio|mis (?:posiciones|tenencias|inversiones)|cartera iol|patrimonio|valuacion de mi cuenta|que (?:acciones )?tengo)\b/.test(q);
   if (!pnl && !cash && !holdings) return null;
+  if (process.env.NEXT_PUBLIC_BASE_PATH) return 'La demo pública no accede a tu cuenta. ' + connect;
   if (!authorized) return `Necesito tu autorización para consultar la cuenta. ${connect}`;
   if (!argentina && !usa) return `No recibí datos de la cuenta. ${connect}`;
 

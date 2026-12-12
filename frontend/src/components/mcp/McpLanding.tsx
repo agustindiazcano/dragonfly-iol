@@ -284,6 +284,12 @@ export function McpLanding() {
         </section>
 
         {/* 1-Click Setup by Client */}
+        <section className="macos-glass p-6 space-y-2">
+          <h2 className="text-lg font-semibold">Control local del simulador</h2>
+          <p>Para consultar tu cuenta IOL en modo lectura o gestionar el bot simulado, iniciá el backend local en 127.0.0.1:8000. Configurá un servidor stdio en tu cliente MCP con directorio de trabajo backend.</p>
+          <code>python -m app.mcp_server.local_terminal</code>
+          <p>Revisá los pedidos en tu equipo antes de aceptarlos. El servidor HTTP público solo ofrece análisis y simulaciones aisladas.</p>
+        </section>
         <section className="macos-glass p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">

@@ -12,6 +12,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from app.ai import guard
+from app.ai.library import search_help
 from app.ai.sessions import (
     SessionRecord,
     append_turn,
@@ -67,7 +69,8 @@ _CHUNK_SENTINEL = object()
 class ChatRequest(BaseModel):
     message: str
     session_id: str
-    tier: ModelTier = "neon"
+    tier: ModelTier = "flash"
+    local_request: bool = False
     selected_symbol: str | None = None
     portfolio_authorized: bool = False
     frontend_context: dict[str, Any] | None = None
@@ -119,12 +122,19 @@ def _sse_event(event: str, data: dict[str, Any]) -> str:
 def _sanitize_frontend_context(frontend_context: dict[str, Any] | None) -> dict[str, Any] | None:
     if not frontend_context:
         return None
-    sanitized: dict[str, Any] = {}
-    for key, value in frontend_context.items():
-        if str(key).lower() in _SENSITIVE_KEYS:
+    quotes = []
+    rows = frontend_context.get("quotes_snapshot", [])
+    if not isinstance(rows, list):
+        return None
+    for row in [frontend_context.get("selected_asset"), *rows[:12]]:
+        if not isinstance(row, dict) or row.get("source") == "Demo":
             continue
-        sanitized[str(key)] = value
-    return sanitized or None
+        symbol, price = row.get("symbol"), row.get("price")
+        if not isinstance(symbol, str) or not re.fullmatch(r"[A-Za-z0-9._$-]{1,24}", symbol):
+            continue
+        if type(price) in (int, float) and 0 < price < 1e15 and row.get("currency") in ("ARS", "USD"):
+            quotes.append({"symbol": symbol, "price": price, "currency": row["currency"]})
+    return {"quotes": quotes} if quotes else None
 
 
 def _build_system_messages(body: ChatRequest) -> list[dict[str, Any]]:
@@ -133,10 +143,6 @@ def _build_system_messages(body: ChatRequest) -> list[dict[str, Any]]:
     if body.selected_symbol:
         context_parts.append(f"selected_symbol={body.selected_symbol.strip()[:32]}")
     context_parts.append(f"portfolio_authorized={str(body.portfolio_authorized).lower()}")
-    safe_fe = _sanitize_frontend_context(body.frontend_context)
-    if safe_fe:
-        serialized = json.dumps(safe_fe, ensure_ascii=False, default=str)[:1500]
-        context_parts.append(f"frontend_context={serialized}")
     if context_parts:
         messages.append(
             {
@@ -318,6 +324,19 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
             detail="Se superó el límite de solicitudes por minuto. Esperá unos segundos.",
         )
 
+    if body.selected_symbol and not re.fullmatch(r"[A-Za-z0-9._$-]{1,24}", body.selected_symbol):
+        raise HTTPException(400, "Símbolo inválido.")
+    try:
+        safe = await guard.allowed(user_message)
+    except RuntimeError:
+        raise HTTPException(503, "No se pudo validar el mensaje. Intentá nuevamente.") from None
+    if not safe:
+        raise HTTPException(403, "Mensaje bloqueado por seguridad. Reformulá tu consulta.")
+    if body.local_request:
+        # El navegador conserva los importes privados y valida la propuesta al confirmar.
+        return StreamingResponse(iter([_sse_event("done", {"local_checked": True})]),
+                                 media_type="text/event-stream", headers={"Cache-Control": "no-store"})
+
     session = await get_or_create_session(
         user_id,
         session_id,
@@ -353,7 +372,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
         session_id=session_id,
         selected_symbol=body.selected_symbol,
         portfolio_authorized=body.portfolio_authorized,
-        frontend_context=body.frontend_context,
+        frontend_context=_sanitize_frontend_context(body.frontend_context),
     )
 
     settings = get_settings()
@@ -373,7 +392,12 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
         full_assistant_parts: list[str] = []
 
         try:
-            for round_idx in range(MAX_TOOL_ROUNDS + 1):
+            article = search_help(user_message)
+            if article:
+                tools_used.append("search_help")
+                full_assistant_parts.append(article)
+                yield _sse_event("delta", {"text": article})
+            for round_idx in range(0 if article else MAX_TOOL_ROUNDS + 1):
                 if await request.is_disconnected():
                     aborted = True
                     return
@@ -447,7 +471,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                     meta_sent = True
 
                 round_text_parts: list[str] = []
-                tool_calls_acc: dict[int, dict[str, str]] = {}
+                tool_calls_acc: dict[int, dict[str, Any]] = {}
 
                 try:
                     stream_iter = iter(stream)
@@ -489,6 +513,10 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                                         "arguments": "",
                                     },
                                 )
+                                # Vertex exige la firma opaca de la llamada en la siguiente ronda.
+                                extra = getattr(tc, "extra_content", None)
+                                if extra:
+                                    entry["extra_content"] = extra
                                 tc_id = getattr(tc, "id", None)
                                 if tc_id:
                                     entry["id"] = tc_id
@@ -515,6 +543,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                         "tool_calls": [
                             {
                                 "id": tc["id"],
+                                **({"extra_content": tc["extra_content"]} if "extra_content" in tc else {}),
                                 "type": "function",
                                 "function": {
                                     "name": tc["name"],
@@ -644,7 +673,8 @@ async def ai_status(response: Response) -> dict[str, Any]:
         "provider": summary["provider"],
         "vertex_enabled": summary["vertex_enabled"],
         "gemini_fallback_configured": bool(settings.gemini_api_key),
-        "chat_model": resolve_model("neon"),
+        "chat_model": resolve_model("flash"),
+        "guard_model": guard.MODEL,
         "chat_models": summary["models"],
         "live_model": live_model,
         "live_location": settings.vertex_live_location,

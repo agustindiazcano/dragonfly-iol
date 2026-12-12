@@ -42,6 +42,7 @@ export interface AiIdentity {
 
 export interface StreamAiChatParams {
   message: string;
+  localRequest?: boolean;
   sessionId: string;
   userId?: string;
   tier?: string;
@@ -324,7 +325,8 @@ export async function streamAiChat(
       body: JSON.stringify({
         message: params.message,
         session_id: params.sessionId,
-        tier: params.tier ?? 'neon',
+        tier: params.tier ?? 'flash',
+        local_request: params.localRequest,
         selected_symbol: params.selectedSymbol ?? null,
         portfolio_authorized: Boolean(params.portfolioAuthorized),
         frontend_context: params.frontendContext ?? {},

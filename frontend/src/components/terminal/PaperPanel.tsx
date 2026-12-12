@@ -4,7 +4,7 @@ import { useTerminal } from '@/context/TerminalContext';
 import { money, fmt } from '@/lib/format';
 
 const btn = 'rounded-lg bg-slate-700 px-3 py-2 disabled:opacity-40 hover:brightness-125';
-const fields = {qty:'Unidades',sl:'Stop loss %',tp:'Take profit %',fee:'Comisión %',capital:'Capital inicial'};
+const fields = {qty:'Unidades',sl:'Stop loss % (0 desactiva)',tp:'Take profit %',fee:'Comisión %',capital:'Capital inicial'};
 
 export function Proposal() {
   const {paper:p, selectedAsset:a} = useTerminal();
@@ -52,7 +52,7 @@ export function PaperPanel() {
     </div>
     {!p.valid && <p role="alert">Revisá capital, unidades enteras y porcentajes.</p>}
     <p>Efectivo virtual · {cash(p.book.cash)}<br/>Posición · {entry?.qty ?? 0} {a.symbol}</p>
-    {entry && <p>Entrada · {cash(entry.price)}<br/>Stop loss · {cash(entry.price*(1-p.cfg.sl/100))}<br/>Take profit · {cash(entry.price*(1+p.cfg.tp/100))}</p>}
+    {entry && <p>Entrada · {cash(entry.price)}<br/>Stop loss · {p.cfg.sl ? cash(entry.price*(1-p.cfg.sl/100)) : 'Desactivado'}<br/>Take profit · {cash(entry.price*(1+p.cfg.tp/100))}</p>}
     {!p.live && <p>Esperando cotización de IOL. Verificá que el mercado esté activado.</p>}
     {p.mode === 'manual' ? <div className="flex gap-2">
       <button className={btn+' text-teal-300'} disabled={!p.canBuy || !p.live} onClick={()=>p.execute('COMPRA','Manual')}>Simular compra</button>
