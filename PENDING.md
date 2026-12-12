@@ -93,6 +93,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
 | 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+| 22c | ✅ | Landing `/mcp` en el frontend para conectar Wiel MCP en 1 clic desde Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop | 19 |
 
 ## Infra
 | # | Prioridad | Tarea | Depende de |

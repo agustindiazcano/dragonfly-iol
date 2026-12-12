@@ -12,6 +12,7 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Carga local intradiaria · Agente 2
 
+
 La [demo intradiaria](backend/app/ingestion/intraday_demo.md) genera velas sintéticas del activo SYN_INTRADAY en una base exclusiva, agrega 5m a 15m y calcula indicadores con el materializador de #50. Se verificaron en PostgreSQL 16.16 dos cargas idénticas de 1512 y 504 pares vela/snapshot, el aislamiento de una fila diaria y la exclusión de una vela abierta por intervalo a las 19:59 UTC. La rueda del 6 de marzo de 2026 tiene RVOL 2 y ADR 3,3695 %. Queda verificar cobertura de datos reales y C5.
 
 ## Snapshots intradiarios 5m/15m (tarea A del reparto)
@@ -62,6 +63,9 @@ La terminal muestra las primeras cotizaciones disponibles mientras se completa l
 Se implementó y montó el servidor **FastMCP remoto por Streamable HTTP en `/mcp`** (`backend/app/mcp_server/http_server.py` y `http_engine.py`, montado en `backend/app/main.py` con `lifespan` de `session_manager.run()`, `stateless_http=True` y `json_response=True`, preservando intacto el servidor `stdio` local de PR #40 en `server.py`).
 - Expone 7 herramientas determinísticas de solo lectura o simulación `dry_run=True` (`analyze_asset`, `get_macro_betas`, `get_top_volume`, `run_configurable_backtest`, `evaluate_strategy_dsl`, `simulate_deterministic_order`, `get_system_capabilities`) conectadas a `app/quant/`, `app/execution/` y `app/backtest/` con lectura de PostgreSQL y fallback en vivo a Yahoo Finance y Binance Spot.
 - Validado en vivo con el cliente oficial `mcp` (`streamable_http_client` + `ClientSession`) sobre `POST /mcp` (`200 OK` sin redirecciones `307`, protocolo `2025-11-25`) y documentado en `README.md` con conexión en **1 comando / 1 URL** para Claude Code, Claude Desktop, ChatGPT, Gemini CLI y Antigravity.
+
+Se agregó la landing pública `/mcp` en el frontend (`frontend/src/app/mcp/page.tsx` y `frontend/src/components/mcp/McpLanding.tsx`) con estética Liquid Glass para conectar el servidor FastMCP de Wiel en 1 clic desde **Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop**. Incluye selector de entorno (Cloud Run / Local), copia directa de URL y comandos/JSON, catálogo de las 7 tools determinísticas con prompts de ejemplo copiables, enlace en `Header.tsx`, acceso directo desde la pantalla de vinculación de `TerminalContext.tsx` y bypass en `Providers.tsx` para que `/mcp` funcione sin requerir vinculación previa de IOL. Verificado con `tsc --noEmit` y `next build` (`○ /mcp`).
+
 
 ## Contexto anterior
 
