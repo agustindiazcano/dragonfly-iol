@@ -7,11 +7,11 @@ from typing import Annotated, Literal
 
 import httpx
 from fastmcp import FastMCP
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 mcp = FastMCP(
     "Wiel local",
-    instructions="IOL es de solo lectura. Toda operación es simulada en Wiel.",
+    instructions="IOL es de solo lectura. Toda operación es simulada en Wiel. El agente no abre ni cierra operaciones: configura el plan (set_bot_plan) y prende o apaga el bot (start_bot, stop_bot). Ante campos faltantes, preguntá al usuario; no los inventes.",
 )
 _LOCK = threading.Lock()
 _HOST = "http://127.0.0.1:8000"
@@ -23,11 +23,24 @@ _READ = {
     "/quotes",
     "/history",
     "/monitor",
+    "/api/bot/plan",
+    "/api/bot/status",
 }
-_PAPER = {"manual", "start", "pause", "close_all", "alerts"}
+# Escrituras permitidas, siempre contra el backend local: (método, ruta).
+_WRITE = {
+    ("PUT", "/api/bot/plan"),
+    ("POST", "/api/bot/start"),
+    ("POST", "/api/bot/stop"),
+}
+# El agente no abre ni cierra operaciones sueltas: eso lo hace el bot.
+_PAPER = {"close_all", "alerts"}
 Symbol = Annotated[str, Field(pattern=r"^[A-Z0-9]{1,16}$")]
 Limit = Annotated[int, Field(ge=1, le=100)]
 Country = Literal["argentina", "estados_Unidos"]
+_ASK = (
+    "Preguntá al usuario por cada campo en missing_fields y por cada duda. "
+    "No inventes valores ni uses los que te parezcan razonables."
+)
 
 
 def _confirm(detail: str) -> None:
@@ -46,17 +59,28 @@ def _confirm(detail: str) -> None:
         raise PermissionError("Solicitud denegada por el usuario.")
 
 
-def _request(path: str, *, params=None, command=None):
-    if path not in _READ or (
-        command is not None
-        and (path != "/monitor" or command.get("action") not in _PAPER)
+def _request(path: str, *, params=None, command=None, method=None):
+    bot_write = method is not None
+    if path not in _READ and (method, path) not in _WRITE:
+        raise ValueError("Operación fuera de la lista permitida.")
+    if command is not None and not bot_write and (
+        path != "/monitor" or command.get("action") not in _PAPER
     ):
         raise ValueError("Operación fuera de la lista permitida.")
     try:
         with httpx.Client(
             base_url=_HOST, trust_env=False, follow_redirects=False, timeout=45
         ) as client:
-            if command is None:
+            if bot_write:
+                response = client.request(
+                    method, path, json=command or {},
+                    headers={"Origin": "http://127.0.0.1:3000"},
+                )
+                if response.status_code in (409, 422) and path.startswith("/api/bot"):
+                    body = response.json()
+                    body = body.get("detail", body) if isinstance(body, dict) else {}
+                    return {"rejected": response.status_code, **_bot(body)}
+            elif command is None:
                 response = client.get(path, params=params)
             else:
                 response = client.post(
@@ -72,6 +96,20 @@ def _request(path: str, *, params=None, command=None):
         raise RuntimeError(
             "Respuesta no disponible. Verificá la terminal antes de reintentar."
         ) from None
+
+
+def _bot(data) -> dict:
+    """Respuesta del bot reducida a campos conocidos, con la orden de preguntar."""
+    if not isinstance(data, dict):
+        return {}
+    out = _pick(
+        data,
+        "plan valid missing_fields warnings running started stopped status "
+        "positions pnl equity open_positions last_run message",
+    )
+    if out.get("missing_fields"):
+        out["instruction"] = _ASK
+    return out
 
 
 def _pick(data: dict, fields: str) -> dict:
@@ -178,63 +216,149 @@ def _apply(command: dict) -> dict:
     }
 
 
-@mcp.tool()
-def control_paper_monitor(
-    action: Literal["open", "close", "start", "pause", "close_all"],
-    symbol: Symbol | None = None,
-) -> dict:
-    """Solo simulación. Abre/cierra un símbolo, inicia con reglas vigentes, pausa o vende todo virtualmente."""
-    single = action in {"open", "close"}
-    if single != (symbol is not None):
-        raise ValueError("Indicá un símbolo únicamente para open o close.")
-    with _LOCK:
-        if action == "pause":
-            _confirm(
-                "Pausar toda la simulación de Wiel, incluidas salidas automáticas. Se conservan las posiciones virtuales y el seguimiento."
-            )
-            return _apply({"action": "pause"})
-        if action == "close_all":
-            _confirm(
-                "Cerrar TODAS las posiciones simuladas al último precio registrado en Wiel. Pueden emitirse los avisos configurados. Sin órdenes a IOL."
-            )
-            return _apply({"action": "close_all", "confirmed": True})
+def _summary(plan: dict) -> str:
+    """Resumen legible del plan para la ventana de confirmación."""
+    cap = plan.get("capital") or {}
+    assets = ", ".join(
+        f"{a.get('symbol')} ({a.get('market')}"
+        + (f", {round(a['weight'] * 100)} %" if a.get("weight") is not None else "")
+        + ")"
+        for a in plan.get("assets") or []
+    )
+    strat = plan.get("strategy") or {}
+    risk = plan.get("risk") or {}
+    return (
+        f"Capital: {cap.get('mode')} {cap.get('value') or ''} {cap.get('currency')}\n"
+        f"Activos: {assets or 'ninguno'}\n"
+        f"Estrategia: {strat.get('id')} {strat.get('params') or ''}\n"
+        f"Reparto: {plan.get('allocation_method')} | Sizing: {plan.get('sizing')}\n"
+        f"Riesgo: posición máx. {risk.get('max_position_pct')} %, stop {risk.get('stop_loss_pct')} %, "
+        f"take profit {risk.get('take_profit_pct')} %, drawdown máx. {risk.get('max_drawdown_pct')} %\n"
+        f"Daytrading: {'sí' if plan.get('daytrading') else 'no'} | Modo: PAPER (simulado)"
+    )
 
+
+@mcp.tool()
+def control_paper_monitor(action: Literal["close_all"]) -> dict:
+    """Emergencia, solo simulación: vende toda la cartera virtual. El agente no abre ni cierra operaciones sueltas; para iniciar o detener el bot usá start_bot y stop_bot."""
+    with _LOCK:
         _confirm(
-            "Leer el monitor local para preparar una acción simulada. Esto activa el seguimiento y los avisos configurados. El cambio requiere una segunda confirmación."
+            "EMERGENCIA: cerrar TODAS las posiciones simuladas al último precio registrado en Wiel. Pueden emitirse los avisos configurados. Sin órdenes a IOL."
         )
-        state = _request("/monitor")
-        rules = state["rules"]
-        if action == "start":
-            detail = f"Iniciar el simulador en modo {rules['mode']} con sus reglas actuales y hasta {rules['slots']} posiciones."
-            command = {"action": "start", "rules": rules}
-        else:
-            opening = action == "open"
-            row = (
-                next((r for r in state["rows"] if r["symbol"] == symbol), None)
-                if opening
-                else state["positions"].get(symbol)
-            )
-            if not row or not row.get("price") or not row.get("time"):
-                raise ValueError(
-                    "No hay posición o cotización disponible para ese símbolo."
-                )
-            side = "COMPRA" if opening else "VENTA"
-            size = (
-                f"hasta ARS {rules['ars']} o USD {rules['usd']} según mercado"
-                if opening
-                else f"{row['qty']} unidades (posición completa)"
-            )
-            detail = f"{side} simulada de {symbol} a {row['price']}, {size}."
-            command = {
-                "action": "manual",
-                "side": side,
-                "symbol": symbol,
-                "time": row["time"],
+        return _apply({"action": "close_all", "confirmed": True})
+
+
+class _Capital(BaseModel):
+    mode: Literal["ALL_IN", "FRACTION", "AMOUNT"] | None = None
+    value: Annotated[float, Field(ge=0)] | None = None
+    currency: Literal["ARS", "USD"] | None = None
+
+
+class _Asset(BaseModel):
+    symbol: Symbol
+    market: Literal["bcba", "nyse", "nasdaq", "crypto"]
+    weight: Annotated[float, Field(ge=0, le=1)] | None = None
+
+
+class _Strategy(BaseModel):
+    id: Literal["WEIGHTED_SCORE", "QUANT_MOMENTUM", "MEAN_REVERSION", "CUSTOM_DSL", "FIXED"]
+    params: dict[str, str | int | float | bool | None] = {}
+
+
+class _Risk(BaseModel):
+    max_position_pct: Annotated[float, Field(gt=0, le=100)] | None = None
+    stop_loss_pct: Annotated[float, Field(gt=0, le=100)] | None = None
+    take_profit_pct: Annotated[float, Field(gt=0)] | None = None
+    max_drawdown_pct: Annotated[float, Field(gt=0, le=100)] | None = None
+
+
+def _dump(value):
+    if isinstance(value, BaseModel):
+        return value.model_dump(exclude_unset=True)
+    if isinstance(value, list):
+        return [_dump(v) for v in value]
+    return value
+
+
+@mcp.tool()
+def get_bot_plan() -> dict:
+    """Lee el plan actual del bot (capital, activos, estrategia, reparto, riesgo) y qué campos faltan."""
+    with _LOCK:
+        _confirm("Compartir con el cliente de IA el plan privado del bot de Wiel.")
+        return _bot(_request("/api/bot/plan"))
+
+
+@mcp.tool()
+def set_bot_plan(
+    capital: _Capital | None = None,
+    assets: list[_Asset] | None = None,
+    allocation_method: Literal["EQUAL", "MANUAL", "SCORE", "VOL_PARITY"] | None = None,
+    strategy: _Strategy | None = None,
+    sizing: Literal["FIXED", "VOL_TARGET", "QUARTER_KELLY"] | None = None,
+    risk: _Risk | None = None,
+    daytrading: bool | None = None,
+) -> dict:
+    """Actualiza solo los campos indicados del plan del bot (PAPER). Si el usuario pide invertir todo, NO completes nada por tu cuenta: preguntale activos, estrategia, reparto y límites de riesgo. Si la respuesta trae missing_fields, preguntá cada uno al usuario antes de seguir."""
+    patch = {
+        k: _dump(v)
+        for k, v in {
+            "capital": capital,
+            "assets": assets,
+            "allocation_method": allocation_method,
+            "strategy": strategy,
+            "sizing": sizing,
+            "risk": risk,
+            "daytrading": daytrading,
+        }.items()
+        if v is not None
+    }
+    if not patch:
+        raise ValueError("Indicá al menos un campo del plan para cambiar.")
+    with _LOCK:
+        _confirm(
+            f"Cambiar el plan del bot (simulado, PAPER) con estos campos: {patch}. El bot no se inicia."
+        )
+        return _bot(_request("/api/bot/plan", command=patch, method="PUT"))
+
+
+@mcp.tool()
+def start_bot(confirm_all_in: bool = False) -> dict:
+    """Prende el bot simulado con el plan guardado; el bot abre y cierra las operaciones, no el agente. confirm_all_in solo debe ser true si el usuario aceptó expresamente invertir todo el capital. Si faltan campos, preguntaselos al usuario."""
+    with _LOCK:
+        _confirm(
+            "Leer el plan del bot para preparar su inicio. El inicio requiere una segunda confirmación con el resumen."
+        )
+        plan = _request("/api/bot/plan").get("plan") or {}
+        all_in = (plan.get("capital") or {}).get("mode") == "ALL_IN"
+        if all_in and not confirm_all_in:
+            return {
+                "started": False,
+                "instruction": "El plan usa todo el capital (ALL_IN). Pedile al usuario que lo confirme expresamente y recién ahí llamá con confirm_all_in=true.",
+                "plan": plan,
             }
         _confirm(
-            f"{detail}\nSin órdenes a IOL. Pueden emitirse los avisos configurados."
+            ("ATENCIÓN: el bot invertirá TODO el capital del plan (simulado).\n" if all_in else "")
+            + f"Prender el bot en modo simulado con este plan:\n{_summary(plan)}\nSin órdenes a IOL."
         )
-        return {**_apply(command), "action": action, "symbol": symbol}
+        return _bot(
+            _request("/api/bot/start", command={"confirm_all_in": confirm_all_in}, method="POST")
+        )
+
+
+@mcp.tool()
+def stop_bot() -> dict:
+    """Apaga el bot simulado. No cierra posiciones; para emergencias existe control_paper_monitor con close_all."""
+    with _LOCK:
+        _confirm("Apagar el bot de Wiel. Las posiciones virtuales abiertas se conservan.")
+        return _bot(_request("/api/bot/stop", command={}, method="POST"))
+
+
+@mcp.tool()
+def get_bot_status() -> dict:
+    """Estado del bot: si está corriendo, posiciones y resultado simulados."""
+    with _LOCK:
+        _confirm("Compartir con el cliente de IA el estado privado del bot de Wiel.")
+        return _bot(_request("/api/bot/status"))
 
 
 @mcp.tool()
