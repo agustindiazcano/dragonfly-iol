@@ -46,7 +46,10 @@
 - [ ] Probar en el sitio el cambio entre cuentas, la restauración del monitor y el historial en otro equipo.
 
 ## Agente y bot en el sitio público
-- [ ] 🔴 El agente del sitio no puede abrir operaciones del bot (el monitor solo corre en la terminal local). Llevar el bot simulado a la nube por usuario, con confirmación, y que el agente pueda abrirlas y cerrarlas.
+- [x] Bot simulado en la nube por usuario (modo tick con Cloud Scheduler, estado en Cloud SQL, solo PAPER); el agente lo prende y apaga con confirmación. Ver `backend/app/api/bot.md` y `infra/terraform/README-bot-cloud.md`.
+- [ ] 🔴 Aplicar la infraestructura del bot en la nube (persona): `terraform apply` del job de Scheduler en pausa, prueba con `gcloud scheduler jobs run` y reanudar. Checklist en `infra/terraform/README-bot-cloud.md`.
+- [ ] 🟡 Probar el bot en la nube con una cuenta IOL real (lecturas `get_price_history`, `get_intraday_prices`, `get_asset_quote` con permiso de solo lectura) y revisar `/api/bot/cloud-check`.
+- [ ] 🟢 Bot en la nube: fallback a fuentes públicas sin conexión IOL, reparto con precio en vivo, calendario de feriados y escalado con muchos usuarios.
 - [ ] 🟡 Perfil de inversor y recomendaciones de qué invertir (con aviso de que no es asesoramiento).
 
 ## Conexión IOL por usuario

@@ -74,6 +74,11 @@ ENV_VARS+="|SMTP_HOST=${SMTP_HOST:-smtp.gmail.com}"
 ENV_VARS+="|SMTP_PORT=${SMTP_PORT:-587}"
 ENV_VARS+="|SMTP_USER=${SMTP_USER:-}"
 ENV_VARS+="|SMTP_FROM=${SMTP_FROM:-${SMTP_USER:-}}"
+# Bot en la nube (PAPER): service account del Scheduler autorizada para /internal/bot/tick.
+# BOT_CLOUD_DISABLED=1 = apagado global (el tick no opera y /api/bot/start responde 503).
+ENV_VARS+="|BOT_TICK_SA_EMAIL=${BOT_TICK_SA_EMAIL:-${SERVICE_NAME}-scheduler@${GCP_PROJECT_ID}.iam.gserviceaccount.com}"
+ENV_VARS+="|BOT_CLOUD_DISABLED=${BOT_CLOUD_DISABLED:-0}"
+ENV_VARS+="|PUBLIC_API_URL=${PUBLIC_API_URL:-https://wiel-api-yuhr7hkc7q-uc.a.run.app}"
 ENV_VARS+="|PUBLIC_APP_URL=${PUBLIC_APP_URL:-https://agustindiazcano.github.io/dragonfly-iol/}"
 
 echo "Building backend image: ${IMAGE_URI}"

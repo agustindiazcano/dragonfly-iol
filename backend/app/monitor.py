@@ -81,8 +81,10 @@ class Alerts(BaseModel):
 
 
 class Monitor:
-    def __init__(self, connection, query):
+    def __init__(self, connection, query, state=None, sink=None):
+        # state/sink: modo nube (un monitor por usuario, estado en Cloud SQL). Sin ellos, archivos en .iol/ como siempre.
         self.connection, self.query = connection, query
+        self.sink = sink or store
         self.task = None
         self.history, self.rows = {}, []
         self.progress, self.phase = 0, "En espera"
@@ -112,8 +114,8 @@ class Monitor:
         self.account_status = "Sin consultar"
         self.plan, self.plan_owner, self.plan_alloc = None, None, {}
         path = LOCAL / "simulation.json"
-        if path.exists():
-            data = json.loads(path.read_text(encoding="utf8"))
+        data = state if state is not None else (json.loads(path.read_text(encoding="utf8")) if path.exists() else None)
+        if data:
             if data.get("deadline"):
                 self.deadline = datetime.fromisoformat(data["deadline"])
             self.rules = Rules(**data["rules"])
@@ -131,7 +133,7 @@ class Monitor:
             self.plan_alloc = data.get("plan_alloc", {})
             self.rows = data.get("rows", [])
             cache = LOCAL / "indicators.json"
-            if cache.exists():
+            if state is None and cache.exists():
                 try:
                     saved = json.loads(cache.read_text(encoding="utf8"))
                     self.history = saved["daily"]
@@ -168,12 +170,15 @@ class Monitor:
             self.proposals = {s:p for s,p in self.proposals.items() if p["side"] == "VENTA"}
         return self.locked
 
+    def dump(self):
+        return dict(session_balance=self.session_balance, short_history=self.short_history, regimes=self.regimes, locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
+              plan=self.plan, plan_owner=self.plan_owner, plan_alloc=self.plan_alloc,
+              cash=self.cash, positions=self.positions, events=self.events, notices=self.notices)
+
     def save(self):
         self.check_limit()
-        store("simulation.json", dict(session_balance=self.session_balance, short_history=self.short_history, regimes=self.regimes, locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
-              plan=self.plan, plan_owner=self.plan_owner, plan_alloc=self.plan_alloc,
-              cash=self.cash, positions=self.positions, events=self.events, notices=self.notices))
-        store("dot-alerts.json", self.notices if self.alerts.dots else [])
+        self.sink("simulation.json", self.dump())
+        self.sink("dot-alerts.json", self.notices if self.alerts.dots else [])
 
     def notify(self, key, message):
         if key in self.sent and now() - self.sent[key] < timedelta(minutes=self.alerts.cooldown):
@@ -332,7 +337,7 @@ class Monitor:
         self.phase = "Ranking actualizado"
 
     def cache(self):
-        store("indicators.json", dict(historyTime=self.last_history, daily=self.history,
+        self.sink("indicators.json", dict(historyTime=self.last_history, daily=self.history,
                                        minutes=self.minutes, evaluated=self.last, indicators=self.rows))
 
     async def holdings(self):

@@ -134,6 +134,9 @@ def _path(user_id: str):
 
 
 def load_plan(user_id: str) -> Plan:
+    from . import bot_cloud
+    if bot_cloud.enabled():
+        return bot_cloud.load_plan(user_id)
     path = _path(user_id)
     if path.exists():
         try:
@@ -144,6 +147,9 @@ def load_plan(user_id: str) -> Plan:
 
 
 def save_plan(user_id: str, plan: Plan) -> None:
+    from . import bot_cloud
+    if bot_cloud.enabled():
+        return bot_cloud.save_plan(user_id, plan)
     store(_path(user_id).name, plan.model_dump())
 
 
