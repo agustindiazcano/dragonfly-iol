@@ -1,10 +1,13 @@
 # PENDING
 
-Tareas pendientes de Wiel. Se actualiza al terminar cada tarea. Detalle en `PLANIFICACION.md`.
+Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
+
+📄 **Planificación completa: [`PLANIFICACION.md`](PLANIFICACION.md)** (Parte I: visión y datos · Parte II: plan quant, secciones 8 a 14 · Parte III: roles y ejecución en paralelo, secciones 15 a 18).
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
 ## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
+_Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
 |---|---|---|---|
 | C1 | 🔴 | Contrato inicial (45 min): `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` mergeados a `main` | A + B |
@@ -17,6 +20,7 @@ Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlo
 Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/schema.sql`. **B** = `backend/app/api/`, `mcp_server/`, `execution/`, `frontend/`. Si el tiempo aprieta, se recorta el dashboard antes que el flujo Dual MCP.
 
 ## Fase 1 · Base y datos
+_Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 1 | 🔴 | Inicializar Next.js + TypeScript en `frontend/` | — |
@@ -30,6 +34,7 @@ Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
 
 ## Fase 2 · Motor y backtest
+_Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones | 7 |
@@ -42,6 +47,7 @@ Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
 ## Fase 3 · Doble MCP y UI
+_Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 18 | 🟢 | Cliente del MCP oficial de IOL (cartera y saldos) | 4 |
