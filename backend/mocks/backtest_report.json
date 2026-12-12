@@ -1,0 +1,44 @@
+{
+  "equity_curve": [
+    {
+      "timestamp": "2026-11-02T11:00:00-03:00",
+      "equity": 10000.0
+    },
+    {
+      "timestamp": "2026-11-02T13:30:00-03:00",
+      "equity": 10090.0
+    },
+    {
+      "timestamp": "2026-11-03T12:15:00-03:00",
+      "equity": 10030.0
+    }
+  ],
+  "net_return_pct": 0.3,
+  "sharpe": null,
+  "max_drawdown_pct": 0.59465,
+  "win_rate": 0.5,
+  "profit_factor": 1.5,
+  "total_commissions": 20.0,
+  "trades": [
+    {
+      "symbol": "DEMO",
+      "entry_timestamp": "2026-11-02T11:00:00-03:00",
+      "exit_timestamp": "2026-11-02T13:30:00-03:00",
+      "entry_price": 100.0,
+      "exit_price": 102.0,
+      "quantity": 50.0,
+      "commission": 10.0,
+      "net_pnl": 90.0
+    },
+    {
+      "symbol": "DEMO",
+      "entry_timestamp": "2026-11-03T11:15:00-03:00",
+      "exit_timestamp": "2026-11-03T12:15:00-03:00",
+      "entry_price": 100.0,
+      "exit_price": 99.0,
+      "quantity": 50.0,
+      "commission": 10.0,
+      "net_pnl": -60.0
+    }
+  ]
+}

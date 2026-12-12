@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## OAuth2 de IOL API v2
+
+Se implementó el conector con sandbox por defecto y renovación anticipada. Queda pendiente validar la autenticación con una cuenta de sandbox.
+
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
@@ -13,3 +17,19 @@ Se agregó **Cuenta IOL** a la terminal de Balta. Muestra posiciones, efectivo d
 
 ## Próximos pasos
 Completar el consentimiento OAuth y verificar la consulta de cartera con la cuenta de demo. Continuar con las tareas pendientes en `PENDING.md`.
+## Contexto de integraciones previas
+Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/contracts.py`. El snapshot admite métricas nulas durante el calentamiento y distingue los timeframes. El siguiente paso es integrar los contratos con el stack y el motor quant.
+
+## Decisiones
+- Stack: Next.js + TS (front), FastAPI (back), PostgreSQL con persistencia OHLCV mediante psycopg 3, MCP de InvertirOnline.
+- Deploy en Google Cloud con Terraform y GitHub Actions.
+- Trading autónomo en el backend; arrancar en simulación.
+- WebSocket de IOL sin documentación oficial: confirmar antes de usarlo.
+- PostgreSQL: esquema de las siete tablas en `backend/db/schema.sql` con defaults de daytrading y pesos del score. Las instantáneas conservan un registro por símbolo, temporalidad y fecha. Próximo paso: aplicar el esquema en el stack e iniciar la ingesta.
+- Paper trading y `dry_run` por defecto; live solo con toggle explícito.
+- Sin tests por falta de tiempo.
+- La tarea 6 agregó los adaptadores de respaldo de Yahoo Finance, Binance y FRED y el calendario FOMC de 2025 a 2027. El warm start de la tarea 7 puede consumir las velas normalizadas en UTC.
+- Commits atómicos por tarea, una rama por tarea y PR a `main`.
+
+## Próximos pasos
+C3 quedó lista con seis ejemplos JSON ficticios en `backend/mocks/`, validados contra los contratos del PR #5. Resolver los pendientes bloqueantes de `PENDING.md` y usar los ejemplos mientras el warm start y la integración con datos reales llegan al Sync Point 1.

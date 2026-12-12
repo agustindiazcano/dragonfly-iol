@@ -11,26 +11,31 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
 |---|---|---|---|
 | C1 | 🔴 | Contrato inicial (45 min): `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` mergeados a `main` | A + B |
+| C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
-| C3 | 🟡 | JSON estático que cumple `contracts.py` como mock hasta el Sync Point 1 | B |
+| C3 | ✅ | Ejemplos JSON de los seis contratos en `backend/mocks/`, disponibles hasta el Sync Point 1 | B |
 | C4 | 🟡 | Sync Point 1 (fin día 1): base poblada con velas e indicadores reales; GET y MCP devuelven datos reales | A + B |
 | C5 | 🟢 | Sync Point 2 (fin día 2): flujo completo por MCP en `dry_run` (Top 10, betas y régimen, backtest, orden simulada) | A + B |
 | C6 | 🟢 | Día 3: demo con 2 o 3 escenarios reproducibles (tendencia, lateral bloqueado por comisiones, beta negativo ante FOMC) | A + B |
 
 Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/schema.sql`. **B** = `backend/app/api/`, `mcp_server/`, `execution/`, `frontend/`. Si el tiempo aprieta, se recorta el dashboard antes que el flujo Dual MCP.
 
+La tarea 6 está completada. Los adaptadores de respaldo quedan disponibles para el warm start.
+
 ## Fase 1 · Base y datos
 _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
-| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`) | 2 |
+| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`). Implementado en rama propia. | 2 |
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness | 3, 4, 6 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV implementada | 3, 4, 6 |
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
+
+✅ **Tarea #4 completada.** El conector OAuth2 de IOL API v2 está implementado. Queda pendiente validar la autenticación en sandbox.
 
 ## Fase 2 · Motor y backtest
 _Ver `PLANIFICACION.md`, secciones 10 a 13._

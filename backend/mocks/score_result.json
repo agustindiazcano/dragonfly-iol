@@ -1,0 +1,13 @@
+{
+  "symbol": "DEMO",
+  "score": 0.62,
+  "components": {
+    "macd": 0.9,
+    "adx": 0.8,
+    "bollinger": 0.75,
+    "rvol": 0.65,
+    "macro_beta": -0.35
+  },
+  "regime": "TRENDING",
+  "strategy": "TREND"
+}
