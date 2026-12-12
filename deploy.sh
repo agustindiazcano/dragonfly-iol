@@ -27,6 +27,7 @@ CLOUD_SQL_CONNECTION="${GCP_PROJECT_ID}:${GCP_REGION}:${CLOUD_SQL_INSTANCE}"
 IMAGE_URI="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${SERVICE_NAME}/${CLOUD_RUN_SERVICE}:latest"
 
 SECRETS_LIST=("DB_PASSWORD=${DB_PASSWORD_SECRET}:latest")
+SECRETS_LIST+=("JWT_SECRET=${SERVICE_NAME}-jwt-secret:latest")
 
 if gcloud secrets versions list "${SERVICE_NAME}-gemini-api-key" --project="$GCP_PROJECT_ID" --filter="state=ENABLED" --format="value(name)" 2>/dev/null | grep -q .; then
   SECRETS_LIST+=("GEMINI_API_KEY=${SERVICE_NAME}-gemini-api-key:latest")

@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Cuentas de usuario
+
+La terminal exige iniciar sesión con email y contraseña (mínimo 10 caracteres); `/mcp` sigue público. El backend (`backend/app/auth.py`) guarda usuarios con scrypt en Cloud SQL, emite JWT HS256 de 30 días con secreto `wiel-jwt-secret` en Secret Manager y limita a 10 intentos por 15 minutos por IP y email. La sesión queda en localStorage, se valida y renueva al abrir y se cierra solo ante un 401. Por usuario se guardan en `user_state` (`bot`, `strategy`, `preferences`) los libros del simulador, la estrategia y ajustes por activo y el modo; se cargan al entrar y se guardan con 1,5 s de espera. Las tablas se crean al primer uso. El monitor local del bot (`.iol/`), el chat y los permisos de IOL no se sincronizan con la cuenta.
+
 ## Acceso al panel de riesgo
 
 Trading System muestra un botón de apalancamiento y opciones junto a Estrategia. El enlace /trading-system#riesgo abre el panel. Si el backend no incluye los datos de riesgo se indica la incompatibilidad sin ofrecer activación. Verificado en Chrome con el servicio anterior y con una captura de estado del nuevo monitor. No se activó margen ni opciones.

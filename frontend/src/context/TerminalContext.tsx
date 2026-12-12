@@ -15,6 +15,8 @@ import { proposeAction } from '@/lib/chatActions';
 import { isMonitorAction, monitorAction } from '@/lib/chatMonitor';
 import { streamAiChat } from '@/lib/aiClient';
 import { useChats } from '@/lib/useChats';
+import { useAuth } from '@/context/AuthContext';
+import { useCloudSync } from '@/lib/useCloudSync';
 import type {
   Alert,
   Asset,
@@ -36,6 +38,7 @@ export interface MinimizedPanel {
 
 interface TerminalContextValue {
   paper: ReturnType<typeof usePaper>;
+  cloud: { loaded: boolean; error: string };
   assets: Asset[];
   selectedAssetIndex: number;
   selectedAsset: Asset;
@@ -130,6 +133,16 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     ...prev, { id: makeId('ast'), role: 'assistant', content, modality: 'text', ephemeral: true }
   ]);
   const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol), notify);
+  const { token } = useAuth();
+  const cloud = useCloudSync(
+    token,
+    { strategy: paper.persisted.strategy, bot: paper.persisted.bot, preferences: { evangelion: isEvangelionMode } },
+    (state) => {
+      paper.hydrate({ strategy: state.strategy?.value, bot: state.bot?.value });
+      const evangelion = state.preferences?.value?.evangelion;
+      if (typeof evangelion === 'boolean') setIsEvangelionMode(evangelion);
+    },
+  );
   const historySource = process.env.NEXT_PUBLIC_BASE_PATH
     ? (candles.length ? 'Data912 · Diario' : 'Histórico público diario de acciones argentinas')
     : candles.length ? 'IOL · MCP' : bars.error || bars.data ? 'Sin velas de IOL' : isLiveEnabled ? 'Consultando IOL…' : 'Pausado';
@@ -450,7 +463,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     portfolioAuthorized, setPortfolioAuthorized, cancelChatMessage, clearChatSession: () => switchChat(), appendVoiceTranscript,
     chatHistory, selectChat: id => switchChat(id), deleteChat: id => switchChat(id, true),
     historyEnabled, setHistoryEnabled, getChatHistory,
-    paper, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
+    paper, cloud, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
     isAgentOpen, chatMessages, activeModal, candles, historySource, timeframe, setTimeframe,
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
     pendingAction: !!pending, resolveAction, sendChatMessage, openModal, closeModal, activeView, setActiveView, isLiveEnabled,

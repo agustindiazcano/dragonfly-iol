@@ -12,6 +12,12 @@
 
 - [x] Publicar en el README la demo, el acceso a IOL, las funciones, los MCP y el árbol de carpetas.
 
+## Cuentas de usuario
+- [x] Registro, login, sesión persistente y estado del simulador y la estrategia guardado por usuario en Cloud SQL.
+- [ ] Exigir sesión también en los endpoints de chat y voz de Gemini (hoy solo se protege la terminal) y asociar las sesiones al usuario.
+- [ ] Sincronizar con la cuenta el monitor local del bot (`.iol/simulation.json`) y el historial de chats.
+- [ ] Recuperación de contraseña y verificación de email. Hoy un registro con email ajeno no se valida.
+
 ## Chat y simulación
 - [x] Chat multiturno de texto y voz con historial local, chats nuevos y recarga de cuenta al abrir o cambiar de sesión.
 - [ ] Probar en Pages el cambio entre chats con micrófono y la cartera guardada cifrada.
