@@ -99,13 +99,27 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   const [lots,size]=useState(1);
   const [draft,edit]=useState<Rules>();
   const [custom,change]=useState<Alerts>();
+  const m=feed.data;
+  const riskPanel=useRef<HTMLDetailsElement>(null);
+  const [riskOpen,showRisk]=useState(false);
+  useEffect(()=>{
+    if(chat || !m)return;
+    const openFromLink=()=>{
+      if(window.location.hash==='#riesgo'){
+        showRisk(true);
+        riskPanel.current?.scrollIntoView({block:'center'});
+      }
+    };
+    openFromLink();
+    window.addEventListener('hashchange',openFromLink);
+    return ()=>window.removeEventListener('hashchange',openFromLink);
+  },[chat,!!m]);
   const settings=useRef<HTMLDetailsElement>(null);
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [code,setCode]=useState('');
   const [token,setToken]=useState('');
   const [market,select]=useState<'AR'|'US'>('AR');
-  const m=feed.data;
   async function command(action:string,params:Record<string,unknown>={}) {
     if(busy)return;
     setBusy(true);setMessage('');
@@ -166,6 +180,12 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       <button className="flex items-center gap-2 rounded-lg bg-violet-300 text-slate-950 font-bold px-4 py-3"
         onClick={()=>{if(settings.current){settings.current.open=!settings.current.open;if(settings.current.open)settings.current.scrollIntoView({block:'nearest'});}}}>
         <SlidersHorizontal size={16}/> Estrategia · {m.rules.strategy}</button>
+      <button type="button" aria-controls="riesgo" aria-expanded={riskOpen}
+        className="rounded-lg border border-indigo-300/60 bg-indigo-400/15 text-indigo-100 font-semibold px-4 py-3 hover:bg-indigo-400/25"
+        onClick={()=>{
+          showRisk(!riskOpen);
+          if(!riskOpen)riskPanel.current?.scrollIntoView({block:'center'});
+        }}>Apalancamiento y opciones</button>
       <button className={btn} disabled={busy||m.locked} onClick={()=>apply({entries:!m.rules.entries})}>{m.rules.entries?'Pausar compras':'Habilitar compras'}</button>
       <button className={btn+' flex items-center gap-2 border border-white/10'} disabled={busy} onClick={()=>command(m.running?'pause':'start',{rules:m.rules})}>
         {m.running?<Pause size={15}/>:<Play size={15}/>}{m.running?'Pausar todo':'Iniciar bot'}</button>
@@ -195,8 +215,12 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
 
 
     {message && <p role="status" className="text-amber-200">{message}</p>}
-    {m.risk && <details className="rounded-xl border border-indigo-300/25 bg-indigo-950/25 p-3">
-      <summary className="cursor-pointer font-semibold">Riesgo simulado · {m.rules.leverage?'Margen 2×':'Sin apalancamiento'} · Opciones {m.rules.options?'habilitadas':'apagadas'}</summary>
+    <details id="riesgo" ref={riskPanel} open={riskOpen} onToggle={e=>showRisk(e.currentTarget.open)}
+      className="scroll-mt-28 rounded-xl border border-indigo-300/25 bg-indigo-950/25 p-3">
+      <summary className="cursor-pointer font-semibold">Riesgo simulado · {m.risk ? <>{m.rules.leverage?'Margen 2×':'Sin apalancamiento'} · Opciones {m.rules.options?'habilitadas':'apagadas'}</> : 'Configuración no disponible'}</summary>
+      {!m.risk ? <p role="status" className="mt-3 text-amber-200">
+        El backend conectado todavía no ofrece margen 2× ni opciones GGAL. Actualizá y reiniciá el backend de Wiel para habilitar los controles. Solo se aplican al simulador local.
+      </p> : <>
       <div className="my-3 grid gap-3 sm:grid-cols-2">
         {(['AR','US'] as const).map(k=>{
           const b=m.risk![k], unit=k==='AR'?'ARS':'USD';
@@ -229,7 +253,8 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
         {(positions.length>=m.rules.slots||m.pnl.AR.count>=10)&&<p>Sin cupos disponibles. Cerrá una posición para liberar un cupo.</p>}
         {option&&<p>Oferta {fmt(option.ask)} · Demanda {fmt(option.bid)} · Total con comisión {money(premium,'ARS')} {overBudget?'· Supera el límite disponible':''}</p>}
       </div>}
-    </details>}
+      </>}
+    </details>
     <details ref={settings} className="rounded-lg bg-white/5 p-3">
       <summary className="cursor-pointer font-semibold">Estrategias, capital y salidas</summary>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-3">

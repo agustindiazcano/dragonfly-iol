@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Acceso al panel de riesgo
+
+Trading System muestra un botón de apalancamiento y opciones junto a Estrategia. El enlace /trading-system#riesgo abre el panel. Si el backend no incluye los datos de riesgo se indica la incompatibilidad sin ofrecer activación. Verificado en Chrome con el servicio anterior y con una captura de estado del nuevo monitor. No se activó margen ni opciones.
+
 ## Riesgo opcional en la simulación local
 
 Trading System permite habilitar por separado margen virtual aislado 2× para compras nuevas y compra manual de calls y puts GGAL. Ambos controles quedan apagados de fábrica. El servidor bloquea todas las entradas tras una pérdida del 10% en cualquier moneda y conserva el bloqueo al reiniciar. Se verificaron cálculos, cierres, persistencia y lectura de contratos de la cadena de IOL en un entorno aislado. El proceso local activo no se reinició.
