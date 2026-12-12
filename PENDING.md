@@ -31,7 +31,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: carga local de velas diarias de 180 d?as y rangos intradiarios implementada en `backend/app/ingestion/warm_start.py`; falta integrar indicadores; persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC _(módulo puro `backend/app/quant/betas.py` implementado; falta integrar con warm-start/DB)_ | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking *(en curso: cálculo puro en `backend/app/quant/volume.py`; pendiente persistencia en `volume_rankings` y actualización real en `assets.is_tracked`)* | 7 |
 

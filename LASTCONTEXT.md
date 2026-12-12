@@ -14,7 +14,7 @@ Se migró y adaptó la configuración de Google Cloud y Terraform desde `nasa-ma
 
 ### Contexto de integraciones previas
 - Cuenta IOL en la terminal de Balta consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
-- PostgreSQL persiste OHLCV mediante psycopg 3. Los adaptadores de respaldo para el warm start son Yahoo Finance, Binance, FRED y el calendario FOMC.
+- PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start carga velas diarias de 180 d?as e intradiarias por rango expl?cito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
 - La tarea 7 incorporó EMA, MACD, DEA, histograma, bandas de Bollinger con BBW (`backend/app/quant/trend.py`), ADX/+DI/-DI/Choppiness (`backend/app/quant/direction.py`) y RVOL/ADR% (`backend/app/quant/activity.py`).
 - La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC.
 - La tarea 9 incorporó el ranking Top 10/20 y candidatos a tracking en `backend/app/quant/volume.py`.
