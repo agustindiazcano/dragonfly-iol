@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Inicio de voz
+
+Se reprodujo upstream_unavailable en el WebSocket público con Aoede. Gemini Live ahora recibe un tipo único y nullable para take_profit_pct. Se omiten mapas libres opcionales y parámetros vacíos solo en voz. El contrato de texto y el plan del bot siguen intactos.
+
 ## Nombre de la aplicación
 
 Se unificó el nombre Wiel en ambos temas, títulos, documentación, página MCP, pantalla de carga, ícono y componente WielLogo. No se modificaron claves de sesión ni almacenamiento.

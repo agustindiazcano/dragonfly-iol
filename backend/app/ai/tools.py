@@ -1310,6 +1310,25 @@ def get_openai_tool_declarations() -> list[dict[str, Any]]:
     ]
 
 
+def _live_parameters(schema: dict[str, Any]) -> dict[str, Any]:
+    """Vertex usa un único tipo por campo y nullable separado de type."""
+    result = schema.copy()
+    types = schema.get("type")
+    if isinstance(types, list) and len(types) == 2 and "null" in types:
+        result["type"] = next(t for t in types if t != "null")
+        result["nullable"] = True
+    if "properties" in schema:
+        # Los mapas libres opcionales (strategy.params) no tienen esquema para Live.
+        result["properties"] = {
+            name: _live_parameters(field)
+            for name, field in schema["properties"].items()
+            if field != {"type": "object"} or name in schema.get("required", [])
+        }
+    if "items" in schema:
+        result["items"] = _live_parameters(schema["items"])
+    return result
+
+
 def get_gemini_live_tool_declarations() -> list[dict[str, Any]]:
     """Devuelve las declaraciones de herramientas en formato Gemini Live API."""
     return [
@@ -1318,7 +1337,8 @@ def get_gemini_live_tool_declarations() -> list[dict[str, Any]]:
                 {
                     "name": spec["name"],
                     "description": spec["description"],
-                    "parameters": spec["parameters"],
+                    **({"parameters": _live_parameters(spec["parameters"])}
+                       if spec["parameters"].get("properties") else {}),
                 }
                 for spec in _TOOL_SPECS
             ]
