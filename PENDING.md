@@ -108,3 +108,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance Agente 1 · Tarea 19 (FastMCP local)
 - **Avance parcial tarea 19**: se implementó el servidor FastMCP estrictamente local (`stdio`) en `backend/app/mcp_server/server.py` (con `backend/requirements-mcp.txt` separado y `backend/app/mcp_server/README.md`), exponiendo las 10 tools determinísticas con adaptadores inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y rechazo incondicional de `dry_run=False`.
 - **Pendiente de integración**: inyectar el simulador completo de `backend/app/backtest/` en `BacktestRunner`, el ejecutor paper (Agente 2) en `PaperOrderExecutor` y validar contra una instancia PostgreSQL poblada.
+
+### Avance Agente 6 · Demo local reproducible
+- ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
+- 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+
