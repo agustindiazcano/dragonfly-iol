@@ -62,6 +62,7 @@ export interface AiMetaPayload {
 }
 
 export interface AiDonePayload {
+  corrected_text?: string;
   text?: string;
   content?: string;
   tools_used?: string[];

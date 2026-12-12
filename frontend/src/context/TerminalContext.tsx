@@ -373,7 +373,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
                 return {
                   ...m,
                   content:
-                    reply || m.content.trim() ||
+                    reply || payload.corrected_text || m.content.trim() ||
                     'No se recibió contenido de respuesta. Intentá reformular tu consulta.',
                   ephemeral: m.ephemeral || tools?.includes("get_portfolio_composition"),
                   toolsUsed: tools,
