@@ -1,41 +1,7 @@
 # LASTCONTEXT
 
-## Botón Conectar IOL
+## Compras IOL del chat local
 
-El header muestra «Conectar IOL» apenas se inicia sesión, sin exigir email verificado. En la terminal local envía al OAuth de solo lectura de IOL y pasa a «IOL conectado» cuando la cuenta responde. En el sitio público abre una explicación de cómo vincular desde la terminal local, porque el backend desplegado no guarda credenciales de IOL por usuario. Vincular IOL por usuario en la nube queda pendiente y exige diseñar el almacenamiento seguro de tokens.
+Se integró el botón Conectar IOL de main y se ajustaron los textos al permiso vigente. El atajo Compras IOL y los pedidos por cantidad abren una propuesta efímera independiente de Gemini y las tablas de rankings. El login de Wiel requiere su backend de autenticación. Se consultan saldo T+1 y puntas de IOL. Hay cinco criterios de selección y hasta 20 compras en una cuenta a elección. La validación es individual, con enlace externo o confirmación explícita para el envío directo. Los tickets de un uso quedan en memoria, asociados a usuario, chat y credencial. El bot local sigue simulado. Se corrige el texto repetido al finalizar la respuesta.
 
-## Chat del agente
-
-El panel del agente pasó de ocupar toda la altura con la pantalla oscurecida a un widget anclado abajo a la derecha (400 × 680 px como máximo, se adapta a pantallas chicas) que no tapa la terminal. Suma una guía de uso (`AgentGuide`) que aparece sola en un chat nuevo y se abre con el botón «?»: mercado, ayuda de IOL, cuenta IOL y bot local (solo en la terminal local), simulador con confirmación, voz, historial y MCP. Los ejemplos reflejan la gramática real del simulador. Causa del defecto original: `.macos-glass` fija `position: relative` y pisaba al `fixed` del panel, que por eso se movía con el scroll; ahora se fuerza con `fixed!` y el fondo es casi opaco. Verificado en el navegador en local con una sesión simulada.
-
-## Sincronización y recuperación de cuenta
-
-El chat y la voz de Gemini siguen sin exigir sesión. Con la cuenta ahora se sincronizan también el historial de chats (el mismo ya filtrado, sin datos privados; local por usuario en el navegador) y el monitor local del bot (reglas, alertas, caja, eventos y avisos). El monitor se restaura al iniciar sesión solo si el local está vacío, sin apalancamiento ni opciones y solo con posiciones al contado; si ya tiene actividad, prevalece lo local. Verificación de email y recuperación de contraseña usan tokens de un solo uso (hash en `auth_tokens`, 3 días y 1 hora) enviados por SMTP (`backend/app/mailer.py`). Cambiar la contraseña invalida todas las sesiones. Sin SMTP configurado esos envíos responden 503. Para activarlo: variable de repositorio `SMTP_USER` (y opcional `SMTP_FROM`) y secreto `wiel-smtp-password` en Secret Manager (contraseña de aplicación de Gmail), y volver a desplegar. El login de Wiel es independiente de IOL, que se conecta aparte desde la terminal local.
-
-## Cuentas de usuario
-
-La terminal exige iniciar sesión con email y contraseña (mínimo 10 caracteres); `/mcp` sigue público. El backend (`backend/app/auth.py`) guarda usuarios con scrypt en Cloud SQL, emite JWT HS256 de 30 días con secreto `wiel-jwt-secret` en Secret Manager y limita a 10 intentos por 15 minutos por IP y email. La sesión queda en localStorage, se valida y renueva al abrir y se cierra solo ante un 401. Por usuario se guardan en `user_state` (`bot`, `strategy`, `preferences`) los libros del simulador, la estrategia y ajustes por activo y el modo; se cargan al entrar y se guardan con 1,5 s de espera. Las tablas se crean al primer uso. El monitor local del bot (`.iol/`), el chat y los permisos de IOL no se sincronizan con la cuenta.
-
-## Acceso al panel de riesgo
-
-Trading System muestra un botón de apalancamiento y opciones junto a Estrategia. El enlace /trading-system#riesgo abre el panel. Si el backend no incluye los datos de riesgo se indica la incompatibilidad sin ofrecer activación. Verificado en Chrome con el servicio anterior y con una captura de estado del nuevo monitor. No se activó margen ni opciones.
-
-## Riesgo opcional en la simulación local
-
-Trading System permite habilitar por separado margen virtual aislado 2× para compras nuevas y compra manual de calls y puts GGAL. Ambos controles quedan apagados de fábrica. El servidor bloquea todas las entradas tras una pérdida del 10% en cualquier moneda y conserva el bloqueo al reiniciar. Se verificaron cálculos, cierres, persistencia y lectura de contratos de la cadena de IOL en un entorno aislado. El proceso local activo no se reinició.
-
-## Chat multiturno e historial
-
-Texto y voz comparten contexto: antes de iniciar el audio se detiene el chat en curso, y el contexto restaurado se filtra para no reenviar propuestas, respuestas privadas ni errores. El historial local (hasta 20 chats, localStorage, opcional) permite abrir chats nuevos, cambiar entre ellos y borrarlos. Al cambiar de chat se revoca la autorización de cartera y se vuelve a consultar la cuenta con la nueva sesión; el panel muestra la hora de la última actualización. La última cartera se puede guardar cifrada en el equipo, por país y con consentimiento. Verificado con tsc y build de Next; no se probó con micrófono ni en Pages.
-
-## Documentación del sitio
-
-El README enlaza la demo, el simulador y el MCP. La instalación, el bot y la configuración de clientes están en [la guía técnica](docs/terminal-local.md). La cuenta IOL requiere autorización local de solo lectura. Se conserva el seguimiento de la verificación de la cuenta y las alertas.
-
-## Chat de texto, biblioteca y simulación
-
-Gemini 3.5 Flash responde y Flash Lite valida la entrada antes de crear historial. Las guías de IOL y la landing MCP tienen enlaces fijos. Los importes de saldo T0 y la variación estimada de las tenencias actuales se calculan en el navegador local con autorización. La voz usa Gemini Live y valida transcripciones para herramientas e historial, sin filtrar previamente el audio.
-
-En el chat se confirma cada cambio del simulador por activo durante 60 segundos. El monitor del bot local es independiente. «Apagar bot» pausa entradas y stops y cancela propuestas. «Vender todo» cierra las posiciones simuladas de ese monitor al último precio disponible, aunque esté desactualizado. No modifica órdenes IOL. El MCP HTTP público sigue sin acceso privado. Consultar backend/app/mcp_server/local_terminal.md para control local.
-
-Verificar el despliegue de Pages y Cloud Run, la cuenta local autorizada y los canales de alertas. Sin órdenes reales, cambios de permisos ni suites nuevas.
+Pasaron el build de Next, la frase original y las comprobaciones en memoria de validación, rechazo de duplicados y envío con un doble de MCP. Sin órdenes externas. Esta copia no tiene OAuth vinculado. Falta comprobar el entorno paper y el estado devuelto por el broker. El conector disponible no expone validate_multiple_orders. No desplegado en Pages ni Cloud Run. La credencial es local y compartida por el proceso, para una sola persona.

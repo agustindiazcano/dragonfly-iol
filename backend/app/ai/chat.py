@@ -632,6 +632,11 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                 return
 
             final_text = "".join(full_assistant_parts).strip()
+            # Algunos proveedores repiten el turno completo al terminar una herramienta.
+            split = final_text.find(final_text[:80], 100)
+            repeated = split >= 100 and final_text[:split].rstrip(". \n") == final_text[split:].rstrip(". \n")
+            if repeated:
+                final_text = final_text[split:]
             assistant_turn = await append_turn(
                 user_id,
                 session_id,
@@ -646,6 +651,7 @@ async def chat_stream(body: ChatRequest, request: Request) -> StreamingResponse:
                 {
                     "message_id": assistant_turn.id,
                     "tools_used": tools_used,
+                    **({"corrected_text": final_text} if repeated else {}),
                 },
             )
         except Exception as exc:  # noqa: BLE001

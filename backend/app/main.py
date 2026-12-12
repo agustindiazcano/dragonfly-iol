@@ -165,7 +165,7 @@ async def connection() -> AsyncIterator[ClientSession]:
     try:
         async with asyncio.timeout(35), oauth_lock:
             if not token and await storage.renew() is None:
-                raise HTTPException(401, "Vinculá tu cuenta y elegí Solo lectura en IOL.")
+                raise HTTPException(401, "Vinculá tu cuenta en IOL y revisá los permisos de conexión.")
             async with httpx.AsyncClient(
                 auth=None if token else iol_oauth(storage),
                 headers={"Authorization": f"Bearer {token}"} if token else None,
@@ -174,7 +174,14 @@ async def connection() -> AsyncIterator[ClientSession]:
                 async with streamable_http_client(IOL_MCP_URL, http_client=client) as streams:
                     async with ClientSession(streams[0], streams[1]) as session:
                         await session.initialize()
-                        yield session
+                        # Evitar que los TaskGroup del SDK envuelvan errores HTTP del panel.
+                        failure = None
+                        try:
+                            yield session
+                        except HTTPException as exc:
+                            failure = exc
+                if failure is not None:
+                    raise failure
     except HTTPException:
         raise
     except TimeoutError:
@@ -183,7 +190,7 @@ async def connection() -> AsyncIterator[ClientSession]:
         raise HTTPException(502, "IOL sin datos. Revisá la vinculación.") from None
 
 
-ReadTool = Literal["get_asset_quote", "get_options_chain", "get_portfolio",
+ReadTool = Literal["get_balance", "get_asset_quote", "get_options_chain", "get_portfolio",
                    "get_price_history", "get_intraday_prices", "get_activities", "get_access_mode",
                    "get_stop_loss_and_take_profit", "get_order_status"]
 
@@ -191,6 +198,10 @@ ReadTool = Literal["get_asset_quote", "get_options_chain", "get_portfolio",
 async def query(session: ClientSession, tool: ReadTool, **params) -> dict:
     if tool not in get_args(ReadTool):
         raise ValueError("Consulta no permitida")
+    return await _broker_call(session, tool, params)
+
+
+async def _broker_call(session: ClientSession, tool: str, params: dict) -> dict:
     result = await session.call_tool(tool, params)
     if result.isError:
         raise ValueError(tool)
@@ -489,6 +500,9 @@ app.include_router(ai_live_router)
 
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
+    from .orders import order_router
+
+    local_iol.include_router(order_router(connection, query, _broker_call, storage))
     app.include_router(local_iol)
 
 # Importar únicamente las rutas de MCP. Un montaje en "/" oculta los routers

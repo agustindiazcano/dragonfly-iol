@@ -19,7 +19,7 @@ const items: Item[] = [
   },
   ...(PAGES ? [] : [{
     title: 'Tu cuenta IOL (solo en la terminal local)',
-    body: 'Conectá tu cuenta desde el panel de cuenta y tildá «Cartera IOL» arriba para dar permiso de solo lectura en esta sesión. Wiel no envía órdenes a IOL.',
+    body: 'Conectá tu cuenta desde el panel de cuenta y tildá «Cartera IOL» arriba para dar permiso de solo lectura en esta sesión. En la terminal local escribí «abrí 20 operaciones» para preparar compras y elegir una para validar y confirmar en IOL.',
     examples: ['¿Cuál es mi saldo?', '¿Cuánto ganamos o perdimos?'],
   }]),
   {

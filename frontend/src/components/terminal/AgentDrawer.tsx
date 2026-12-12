@@ -1,4 +1,5 @@
 'use client';
+import { IolOrders, orderCount } from './IolOrders';
 import { Proposal } from './PaperPanel';
 import { Monitor } from './Monitor';
 
@@ -39,6 +40,8 @@ export function AgentDrawer() {
   const [showHistory, setShowHistory] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [orders, setOrders] = useState<{prompt: string; count: number; id: number}>();
+  useEffect(() => { setOrders(undefined); }, [aiSessionId, aiUserId]);
   const [input, setInput] = useState('');
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Aoede');
   const [availableVoices, setAvailableVoices] = useState<VoiceOption[]>(DEFAULT_VOICES);
@@ -155,7 +158,10 @@ export function AgentDrawer() {
     e.preventDefault();
     if (!input.trim() || isChatStreaming) return;
     stopVoice();
-    sendChatMessage(input);
+    const count = process.env.NODE_ENV === 'development' ? orderCount(input) : 0;
+    setOrders(count ? {prompt: input, count, id: Date.now()} : undefined);
+    if (count && pendingAction) resolveAction(false);
+    if (!count) sendChatMessage(input);
     setInput('');
   };
 
@@ -285,7 +291,7 @@ export function AgentDrawer() {
       ) : (
       <>
       <div className="flex items-center justify-between gap-2 mt-2 mb-2.5">
-        <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · IOL solo lectura</span>
+        <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · IOL {process.env.NODE_ENV === 'development' ? '· según permisos' : 'solo lectura'}</span>
         {!process.env.NEXT_PUBLIC_BASE_PATH && <label
           className="inline-flex items-center gap-1.5 text-[11.5px] text-[#afbdd1] cursor-pointer select-none"
           title="Autoriza explícitamente consultas de solo lectura a tu cartera IOL en esta sesión local"
@@ -293,7 +299,7 @@ export function AgentDrawer() {
           <input
             type="checkbox"
             checked={portfolioAuthorized}
-            onChange={(e) => { stopVoice(); setPortfolioAuthorized(e.target.checked); }}
+            onChange={(e) => { stopVoice(); setOrders(undefined); setPortfolioAuthorized(e.target.checked); }}
             className="accent-[#b8a0ff] cursor-pointer"
           />
           <ShieldCheck className="w-3.5 h-3.5 text-[#42dfb1]" />
@@ -343,16 +349,22 @@ export function AgentDrawer() {
         </div>}
         <Monitor chat />
         <Proposal />
+        {orders && <IolOrders key={orders.id} {...orders} close={() => setOrders(undefined)} />}
         <div ref={bottomRef} />
       </div>
 
       <div className="flex flex-wrap gap-1 my-[10px]">
+        {process.env.NODE_ENV === 'development' && <button type="button"
+          disabled={isChatStreaming} className="text-[13px] py-1 px-2 rounded-lg bg-violet-300/15 text-violet-200"
+          onClick={() => { setInput('Prepará 20 compras en IOL'); inputRef.current?.focus(); }}>
+          Compras IOL
+        </button>}
         {suggestions.map((item) => (
           <button
             key={item.label}
             type="button"
             disabled={isChatStreaming}
-            onClick={() => { stopVoice(); sendChatMessage(item.prompt); }}
+            onClick={() => { stopVoice(); setOrders(undefined); sendChatMessage(item.prompt); }}
             className="flex-auto text-[12.5px] px-2 py-1.5 rounded-[7px] bg-transparent border border-transparent text-[#afbdd1] hover:text-white hover:bg-[#24314b] disabled:opacity-45 transition cursor-pointer"
           >
             {item.label}
