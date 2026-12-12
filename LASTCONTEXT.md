@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Aprendizaje de entradas
+
+El monitor suma al árbol de mercado y al ajuste por estrategia dos señales del historial local realizado. El activo aporta hasta ±8 puntos y su combinación con la estrategia hasta ±6. Se muestra el desglose en Trading System y se guarda la explicación en cada entrada automática. No se mezclan los eventos de Wiel con ejecuciones de IOL. Se verificó la compilación de Next y el recálculo de prioridades sobre 200 eventos. Falta habilitar la ejecución externa exclusivamente en paper y conciliar cierres.
+
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea · Snapshots intradiarios 5m/15m (tarea A del reparto)
