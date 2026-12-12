@@ -55,6 +55,8 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) _(avance parcial: módulo puro `backend/app/backtest/metrics.py` para `BacktestReport` — retorno neto, Sharpe con frecuencia explícita, max drawdown causal, win rate, profit factor y comisiones totales; faltan simulador completo y endpoint `POST /backtest/run`)_ | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
+**Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
+
 ## Fase 3 · Doble MCP y UI
 _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
