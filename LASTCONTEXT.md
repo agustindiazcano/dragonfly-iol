@@ -146,3 +146,6 @@ Se inyectó [PaperOrderAdapter](backend/app/mcp_server/paper_adapter.md) en Fast
   - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_raw=-0.008034 dec/bp` -> `-0.8034/pp` (`r=-0.9799`, `R²=0.9603`), FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `score=-0.3948`, `HIGH_RISK_EVENT`, `HOLD`, `SKIPPED_BY_VETO` (0 órdenes ejecutadas) y veto `VETO_HOLD` auditado en memoria.
 - **Pendiente**: conectar C6 completo con `execution/settings.py`, `mcp_server/server.py` y `POST /backtest/run`.
 
+
+## Avance Agente E · sizing del backtest
+Se revisó y completó `backend/app/backtest/sizing.py` (módulo puro) y se agregó la fachada `position_size(...)` con la firma acordada y [sizing.md](backend/app/backtest/sizing.md). Validación manual: tamaño cero sin datos suficientes, sin ventaja o sin caja; costos respetados. Próximo paso: integrarlo en `runner.py` desde `feat/backtest-integracion`.

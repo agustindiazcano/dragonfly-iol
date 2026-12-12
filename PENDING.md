@@ -133,3 +133,5 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance · Sesión intradiaria del backtest (feat/backtest-session)
 - **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
 - 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
+
+**Tarea 17 / 16 (avance Agente E):** `backend/app/backtest/sizing.py` ([guía](backend/app/backtest/sizing.md)) implementa FIXED, Volatility Targeting y Quarter-Kelly causales con `position_size(...)`. Falta que `feat/backtest-integracion` lo conecte a `runner.py`.
