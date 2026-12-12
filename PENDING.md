@@ -1,5 +1,10 @@
 # PENDING
 
+## Seguimiento del bot
+
+- [x] Aprendizaje local por activo, estrategia y combinación, con desglose de prioridad.
+- [ ] Identificar inequívocamente el entorno paper en la cuenta conectada y conciliar órdenes, costos y cierres de CEDEARs sin mezclar resultados locales.
+
 Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
 📄 **Planificación completa: [`PLANIFICACION.md`](PLANIFICACION.md)** (Parte I: visión y datos · Parte II: plan quant, secciones 8 a 14 · Parte III: roles y ejecución en paralelo, secciones 15 a 18).
