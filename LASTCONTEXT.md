@@ -2,7 +2,11 @@
 
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
-## Última tarea · Backtest diario (16)
+## Última tarea · Snapshots intradiarios 5m/15m (tarea A del reparto)
+
+Se completó [`intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md): velas cerradas por `as_of`, RVOL por franja contra sesiones previas, calentamiento causal y upsert idempotente solo en `5m`/`15m` (nunca toca `1d`). Se ajustó la firma acordada `materialize_intraday_snapshots(conn, *, symbol, timeframe, start, end) -> int` (UTC `[start, end)`); el resumen completo queda en `materialize_intraday_snapshots_summary`. Validación manual en memoria y con conexión simulada: idempotencia, `1d` intacto, ventana igual al recorte causal. No se probó contra PostgreSQL real. Falta que `feat/backtest-integracion` lo invoque y cargar velas intradiarias.
+
+## Tarea previa · Backtest diario (16)
 
 Se separó el flujo diario de `run_backtest` y se integró [CUSTOM_DSL](backend/app/backtest/README.md) para un símbolo con FIXED. La regla dispara entradas en la próxima apertura con el trailing de la estrategia. La salida depende del riesgo o del fin del período. Se conserva el contrato público.
 
