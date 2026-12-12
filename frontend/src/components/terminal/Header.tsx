@@ -9,6 +9,7 @@ import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
 import { useAuth } from '@/context/AuthContext';
 import { sendVerification } from '@/lib/auth';
+import { ConnectIolButton } from '@/components/terminal/ConnectIolButton';
 import { WieldLogo } from '@/components/terminal/WieldLogo';
 import { useTerminal } from '@/context/TerminalContext';
 import { assetPath, fmt } from '@/lib/format';
@@ -39,6 +40,7 @@ export function Header() {
   };
   const account = (
     <span className="inline-flex items-center gap-2 text-[12px] text-slate-300">
+      <ConnectIolButton />
       <span title={cloud.error || 'Datos guardados en tu cuenta'} className={cloud.error ? 'text-amber-300' : ''}>
         {user?.email}{cloud.error ? ' ⚠' : ''}
       </span>
