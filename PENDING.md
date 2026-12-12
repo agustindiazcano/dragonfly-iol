@@ -2,17 +2,70 @@
 
 Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
+📄 **Planificación completa: [`PLANIFICACION.md`](PLANIFICACION.md)** (Parte I: visión y datos · Parte II: plan quant, secciones 8 a 14 · Parte III: roles y ejecución en paralelo, secciones 15 a 18).
+
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
+## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
+_Ver `PLANIFICACION.md`, secciones 15 a 18._
+| # | Prioridad | Tarea | Responsable |
+|---|---|---|---|
+| C1 | 🔴 | Contrato inicial (45 min): `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` mergeados a `main` | A + B |
+| C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
+| C3 | 🟡 | JSON estático que cumple `contracts.py` como mock hasta el Sync Point 1 | B |
+| C4 | 🟡 | Sync Point 1 (fin día 1): base poblada con velas e indicadores reales; GET y MCP devuelven datos reales | A + B |
+| C5 | 🟢 | Sync Point 2 (fin día 2): flujo completo por MCP en `dry_run` (Top 10, betas y régimen, backtest, orden simulada) | A + B |
+| C6 | 🟢 | Día 3: demo con 2 o 3 escenarios reproducibles (tendencia, lateral bloqueado por comisiones, beta negativo ante FOMC) | A + B |
+
+Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/schema.sql`. **B** = `backend/app/api/`, `mcp_server/`, `execution/`, `frontend/`. Si el tiempo aprieta, se recorta el dashboard antes que el flujo Dual MCP.
+
+## Fase 1 · Base y datos
+_Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 1 | 🔴 | Inicializar proyecto Next.js + TypeScript en `frontend/` | — |
-| 2 | 🔴 | Inicializar proyecto FastAPI en `backend/` | — |
-| 3 | 🟡 | Integrar el MCP de InvertirOnline en el backend | 2 |
-| 4 | 🟡 | Conectar frontend con el backend | 1, 2 |
-| 5 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
-| 6 | 🟢 | GitHub Actions para build y deploy | 5 |
-| 7 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
-| 8 | 🟡 | Elegir y probar proveedores de datos: Alpaca (USA) y BYMA Open Data (AR) | 2 |
-| 9 | 🟢 | Diseñar motor de trading autónomo con gestión de riesgo y kill switch | 3 |
-| 10 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
+| 1 | 🔴 | Inicializar Next.js + TypeScript en `frontend/` | — |
+| 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
+| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`) | 2 |
+| 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
+| 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
+| 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness | 3, 4, 6 |
+| 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC | 7 |
+| 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
+
+## Fase 2 · Motor y backtest
+_Ver `PLANIFICACION.md`, secciones 10 a 13._
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones | 7 |
+| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
+| 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
+| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
+| 15 | 🟢 | Evaluador de reglas DSL | 11 |
+| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
+| 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
+
+## Fase 3 · Doble MCP y UI
+_Ver `PLANIFICACION.md`, secciones 9 y 14._
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 18 | 🟢 | Cliente del MCP oficial de IOL (cartera y saldos) | 4 |
+| 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
+| 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
+| 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
+| 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+
+## Infra
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 23 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
+| 24 | 🟢 | GitHub Actions para build y deploy (sin tests) | 23 |
+
+## Fase 4 · Opcional
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 25 | ⚪ | Meta-labeling: Triple Barrier + LightGBM para estimar P(éxito) | 17 |
+| 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
+| 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
+| 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
