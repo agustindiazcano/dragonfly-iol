@@ -14,6 +14,9 @@ Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad
 
 Trading System expone modos de un clic, pausa de compras y pausa general, estrategia por símbolo, PnL por mercado y de cada posición, ejecuciones y resultados por estrategia. Se incorporó el logo de IOL desde su sitio oficial. Se comprobó en la simulación la recuperación del estado y se recalcularon indicadores de las posiciones abiertas. El próximo paso es contrastar el modo rápido en un backtest conjunto con costos.
 
+### Avance tarea B · universo histórico de backtest
+Se completó `backend/app/backtest/universe.py` con `resolve_universe(conn, *, market, session_date, window_days, top_n) -> list[VolumeRank]`, sobre `quant.readings.read_rankings` y solo con `ranking_date < session_date`. `resolve_session_universe` informa `MISSING`, `STALE` o `PARTIAL`. Se verificó manualmente que un ranking futuro no cambia el resultado. No se tocaron runner, MCP ni esquema. Falta probar con PostgreSQL real y que lo consuma el integrador. Ver [universe.md](backend/app/backtest/universe.md).
+
 ## Contexto previo
 
 El bot multiactivo registra operaciones virtuales en Wiel. La integración con IOL permanece limitada a consultas. El monitor en FastAPI usa 61 históricos del MCP para dos rankings de 10, cinco estrategias y gestión de salidas. Se verificó en Chrome el panel y en el backend el límite de diez posiciones por mercado, el ajuste de pisos y el cierre por retroceso. La configuración y el historial virtual se guardan fuera de Git. El README explica los tres modos, los límites y la diferencia con el laboratorio individual.
