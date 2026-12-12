@@ -1208,10 +1208,11 @@ def create_mcp_server(
             raise ValueError(f"CustomStrategyDSL inválido: {exc}") from exc
 
         saved = s_provider.save_custom_strategy(dsl, name=name)
+        saved_payload = saved.model_dump(mode="json") if hasattr(saved, "model_dump") else saved
         return {
             "status": "saved",
             "dsl": dsl.model_dump(mode="json"),
-            "strategy": saved,
+            "strategy": saved_payload,
         }
 
     @mcp.tool()
@@ -1220,9 +1221,14 @@ def create_mcp_server(
         if not isinstance(enabled, bool):
             raise ValueError("enabled debe ser booleano (true/false).")
         new_value = s_provider.set_daytrading_enabled(enabled)
+        resolved = (
+            new_value.daytrading_enabled
+            if hasattr(new_value, "daytrading_enabled")
+            else new_value
+        )
         return {
             "status": "ok",
-            "daytrading_enabled": bool(new_value),
+            "daytrading_enabled": bool(resolved),
         }
 
     @mcp.tool()
