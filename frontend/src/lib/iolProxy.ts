@@ -6,18 +6,19 @@ export async function proxyIol(request: Request) {
     return Response.json({ detail: 'La cuenta IOL está disponible solo en la terminal local.' }, { status: 403, headers });
   }
 
+  const port = Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000);
   const url = new URL(request.url);
   const endpoint = url.pathname.split('/').pop();
   if (!endpoint || !['quotes', 'history', 'portfolio', 'activities'].includes(endpoint)) {
     return new Response(null, {status: 404});
   }
   const query = new URLSearchParams();
-  for (const key of ['country', 'symbol', 'timeframe']) {
+  for (const key of ['country', 'symbol', 'timeframe', 'progressive']) {
     const value = url.searchParams.get(key);
     if (value) query.set(key, value);
   }
   try {
-    const upstream = await fetch(`http://127.0.0.1:8000/${endpoint}?${query}`, {
+    const upstream = await fetch(`http://127.0.0.1:${port}/${endpoint}?${query}`, {
       cache: 'no-store',
       signal: AbortSignal.timeout(40_000),
     });

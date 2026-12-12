@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from time import monotonic
 from typing import Literal, get_args
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -235,28 +236,60 @@ async def option_symbols(session: ClientSession) -> list[str]:
     return [o["symbol"] for o in active[:4]]
 
 
+# Sólo datos de mercado. Las pestañas comparten una consulta en curso.
+class QuoteBatch:
+    def __init__(self) -> None:
+        self.prices: dict[str, Quote] = {}
+        self.finished = 0.0
+        self.task = asyncio.create_task(self.load())
+        self.task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+
+    async def load(self) -> None:
+        try:
+            await fetch_quotes(self.prices)
+        finally:
+            self.finished = monotonic()
+
+
+batch: QuoteBatch | None = None
+
+
 @local_iol.get("/quotes")
-async def quotes(response: Response) -> list[Quote]:
+async def quotes(response: Response, progressive: bool = False) -> list[Quote]:
+    global batch
     response.headers["Cache-Control"] = "no-store"
+    if batch is None or (batch.task.done() and monotonic() - batch.finished >= 15):
+        batch = QuoteBatch()
+    current = batch
+    if progressive and not current.task.done():
+        response.status_code = 202
+    else:
+        await asyncio.shield(current.task)
+    symbols = dict.fromkeys([*MARKETS, *current.prices])
+    return [current.prices[s] for s in symbols if s in current.prices]
+
+
+async def fetch_quotes(prices: dict[str, Quote]) -> None:
     async with connection() as session:
         limit = asyncio.Semaphore(4)
 
-        async def quote(symbol: str) -> Quote:
+        async def quote(symbol: str) -> None:
             async with limit:
                 data = await query(session, "get_asset_quote", market=MARKETS.get(symbol, "BCBA"),
                                    symbol=symbol, term="t1")
             trade = data["trade"]
-            return Quote(symbol=symbol, price=trade["lot_price"]["value"],
+            prices[symbol] = Quote(symbol=symbol, price=trade["lot_price"]["value"],
                          currency=trade["lot_price"]["currency"], change24h=trade["variation"],
                          volume=trade.get("total_nominal_volume"), timestamp=trade["timestamp"],
                          bids=data.get("bids") or [], asks=data.get("asks") or [])
 
-        try:
-            options = await option_symbols(session)
-        except (ValueError, KeyError, TypeError):
-            options = []
-        results = await asyncio.gather(*(quote(s) for s in [*MARKETS, *options]), return_exceptions=True)
-        return [q for q in results if isinstance(q, Quote)]
+        async def options() -> None:
+            symbols = await option_symbols(session)
+            await asyncio.gather(*(quote(s) for s in symbols), return_exceptions=True)
+
+        await asyncio.gather(*(quote(s) for s in MARKETS), options(), return_exceptions=True)
+        if not prices:
+            raise ValueError("Sin cotizaciones disponibles")
 
 
 class Candle(BaseModel):

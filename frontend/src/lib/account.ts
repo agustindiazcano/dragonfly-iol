@@ -20,7 +20,7 @@ export type Portfolio = {
 
 export function useIol<T>(url: string, interval: number, enabled = true) {
   const [revision, update] = useState(0);
-  const [result, setResult] = useState<{url: string; data?: T; error?: string; reconnect?: boolean}>();
+  const [result, setResult] = useState<{url: string; data?: T; pending?: boolean; error?: string; reconnect?: boolean}>();
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
@@ -29,6 +29,14 @@ export function useIol<T>(url: string, interval: number, enabled = true) {
         const response = await fetch(url, {signal: controller.signal, cache: 'no-store'});
         const data = await response.json();
         if (controller.signal.aborted) return;
+        if (response.status === 202) {
+          setResult(previous => ({
+            url, pending: true,
+            data: Array.isArray(previous?.data) && previous.data.length > data.length ? previous.data : data,
+          }));
+          timer = setTimeout(load, 1000);
+          return;
+        }
         if (response.ok) setResult({url, data});
         else setResult({url, error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.', reconnect: [401,502].includes(response.status)});
       } catch {

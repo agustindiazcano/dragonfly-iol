@@ -66,11 +66,12 @@ function makeId(prefix: string): string {
 export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [isLiveEnabled, setIsLiveEnabled] = useState(true);
   const [symbol, setSymbol] = useState('GGAL');
-  const quotes = useIol<RawQuote[]>('/api/market/quotes', 30000, isLiveEnabled);
-  const argentina = useIol<Portfolio>('/api/iol/portfolio?country=argentina', 60000);
-  const usa = useIol<Portfolio>('/api/iol/portfolio?country=estados_Unidos', 60000);
+  const quotes = useIol<RawQuote[]>('/api/market/quotes?progressive=true', 30000, isLiveEnabled);
+  const argentina = useIol<Portfolio>('/api/iol/portfolio?country=argentina', 60000, !!quotes.data?.length);
+  const usa = useIol<Portfolio>('/api/iol/portfolio?country=estados_Unidos', 60000, !!quotes.data?.length);
   const [assets, setAssets] = useState<Asset[]>([]);
   useEffect(() => {
+    if (!quotes.data?.length) return;
     setAssets(previous => (quotes.data ?? []).map(q => {
       const info = instruments[q.symbol] ?? {
         category: 'Opciones' as const, name: 'Opción GGAL', color: '#ea9122', badge: q.symbol[3],
@@ -186,11 +187,12 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   if (!selectedAsset) {
     return <main className="p-10 text-white space-y-4">
       <h1 className="text-xl">Wiel · IOL</h1>
-      <p role="status">{quotes.error ?? (quotes.data ? 'Sin cotizaciones disponibles.' : 'Consultando cotizaciones de IOL…')}</p>
-      {quotes.reconnect && <form action="http://127.0.0.1:8000/iol/connect" method="post" target="_blank" rel="noopener">
+      {!quotes.error && <div aria-hidden="true" className="h-1 w-40 animate-pulse rounded bg-teal-300" />}
+      <p role="status">{quotes.error ?? (quotes.data && !quotes.pending ? 'Sin cotizaciones disponibles.' : 'Conectando con IOL…')}</p>
+      {quotes.reconnect && <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">
         <button className="rounded bg-slate-700 p-3">Vincular IOL · Elegí Solo lectura</button>
       </form>}
-      <button onClick={() => {setIsLiveEnabled(true); quotes.refresh(); argentina.refresh(); usa.refresh();}}>Actualizar</button>
+      {(quotes.error || (quotes.data && !quotes.pending)) && <button onClick={() => {setIsLiveEnabled(true); quotes.refresh(); argentina.refresh(); usa.refresh();}}>Reintentar</button>}
     </main>;
   }
 
@@ -202,7 +204,16 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     setIsLiveEnabled, minimizedPanels, minimizePanel, restorePanel, isPanelMinimized,
   };
 
-  return <TerminalContext.Provider value={value}>{children}</TerminalContext.Provider>;
+  return <TerminalContext.Provider value={value}>
+    {quotes.error && <div role="alert" className="bg-amber-950 text-amber-100 p-2 text-center text-sm">
+      {quotes.error} Mostrando la última cotización recibida.
+      <button className="ml-3 underline" onClick={quotes.refresh}>Reintentar</button>
+      {quotes.reconnect && <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">
+        <button className="underline">Vincular IOL</button>
+      </form>}
+    </div>}
+    {children}
+  </TerminalContext.Provider>;
 }
 
 export function useTerminal(): TerminalContextValue {

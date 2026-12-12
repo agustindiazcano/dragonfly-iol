@@ -37,7 +37,7 @@ export function IolAccount() {
       {!account && !error && <p role="status">Consultando la cuenta IOL…</p>}
       {error && <p role="alert">{error}</p>}
       {reconnect && (
-        <form action="http://127.0.0.1:8000/iol/connect" method="post" target="_blank" rel="noopener">
+        <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">
           <button className="rounded bg-[#192335] px-3 py-2" type="submit">Vincular IOL · Solo lectura</button>
         </form>
       )}
