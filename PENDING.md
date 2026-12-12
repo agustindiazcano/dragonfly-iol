@@ -57,9 +57,11 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
-| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) integrado con Top 10 histórico por mercado, cuatro modos y tres tamaños. Se delegan 5m/15m con daytrading al motor de #55. Pendientes 1h, macro histórica, validación con datos de mercado y terminal. | 13 |
-| 17 | ✅ | Momentum, reversión a la media, volatilidad objetivo y Quarter-Kelly integrados al simulador diario. | 16 |
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
+| 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 | 17a | ✅ | [Señales causales](backend/app/backtest/signals.md) con universo por sesión, cuartil superior y plazo de reversión congelado al abrir. | 17 |
+
+**Actualización de las tareas 16 y 17.** El [simulador diario](backend/app/backtest/README.md) ya integra el Top 10 histórico por mercado, Momentum, reversión a la media, volatilidad objetivo y Quarter-Kelly. Las corridas 5m y 15m con daytrading delegan en el motor de #55. Restan 1h, macro histórica, datos de mercado y terminal.
 
 ### Avance Agente 4 · Integración quant/analysis.py
 - Implementado `backend/app/quant/analysis.py` integrando `quant/regime.py`, `quant/macro.py` y `quant/score.py` sin duplicar fórmulas, con unidades explícitas (`bbw_unit`, `rates_beta_unit="decimal_per_bp"`, correlación firmada desde `r2`/`beta`), causalidad estricta (`as_of`, `prev_snapshot`), propagación de vetos por eventos `(0, 48h]` y modelos Pydantic v2 (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`) listos para API y MCP.
