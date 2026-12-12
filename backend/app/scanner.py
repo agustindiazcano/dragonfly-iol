@@ -87,19 +87,23 @@ def minute_bars(sessions):
     return list(bars.values())[-90:]
 
 
+def outcome(events, window, step, cap):
+    """Cierres más recientes primero. Un empate no suma ni resta."""
+    pnl = [round(e["pnl"], 2) for e in events
+           if e["side"] == "VENTA" and e["pnl"] is not None][:window]
+    wins, losses = sum(v > 0 for v in pnl), sum(v < 0 for v in pnl)
+    return dict(wins=wins, losses=losses, count=len(pnl),
+                bonus=max(-cap, min(cap, step*(wins-losses))))
+
+
 def feedback(events):
-    # Los últimos 20 cierres por estrategia. Un empate no suma ni resta.
-    result = {}
-    for strategy in WEIGHTS:
-        pnl = [round(e["pnl"], 2) for e in events
-               if e["strategy"] == strategy and e["pnl"] is not None][:20]
-        wins, losses = sum(v > 0 for v in pnl), sum(v < 0 for v in pnl)
-        result[strategy] = dict(wins=wins, losses=losses, count=len(pnl),
-                                bonus=max(-15, min(15, 3*(wins-losses))))
-    return result
+    return {s: outcome((e for e in events if e["strategy"] == s), 20, 3, 15)
+            for s in WEIGHTS}
 
 
-def choose(row, rules, rewards):
+def choose(row, rules, rewards, events=()):
+    history = [e for e in events if e["symbol"] == row["symbol"]]
+    asset = outcome(history, 10, 2, 8)
     scores = row["scores"]
     strategy = rules.overrides.get(row["symbol"],rules.strategy)
     allowed = [s for s in WEIGHTS if strategy in ("Todas",s)]
@@ -111,9 +115,15 @@ def choose(row, rules, rewards):
     else:
         preferred = ["Reversión"]
     candidates = allowed if rules.rotate else valid or allowed
+    pairs = {s: outcome((e for e in history if e["strategy"] == s), 5, 2, 6)
+             for s in candidates}
+
     def priority(s):
-        return scores[s] + rewards[s]["bonus"] + (8 if s in preferred else 0)
+        return (scores[s] + rewards[s]["bonus"] + asset["bonus"]
+                + pairs[s]["bonus"] + (8 if s in preferred else 0))
     best = max(candidates, key=priority)
     passed = best in valid and scores[best] >= rules.entry
+    row["learning"] = dict(asset=asset, pair=pairs[best],
+                           strategy=rewards[best]["bonus"], branch=8 if best in preferred else 0)
     row.update(strategy=best, score=scores[best], priority=round(priority(best),2),
                accepted=passed or rules.rotate, exploratory=not passed and rules.rotate)

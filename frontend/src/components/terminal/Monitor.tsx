@@ -7,7 +7,8 @@ import {useIol} from '@/lib/account';
 import {fmt, money} from '@/lib/format';
 
 type Order = {symbol:string; time:string; price:number; side:string; reason:string; strategy:string; qty:number; pnl:number|null};
-type Row = {priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
+type Outcome = {bonus:number;wins:number;losses:number;count:number};
+type Row = {learning?:{asset:Outcome;pair:Outcome;strategy:number;branch:number};priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
   strategy:string; score?:number; accepted:boolean; adx:number; rvol:number; macd:number; dea:number;
   lower:number; upper:number; scores:Record<string,number>};
 type Position = {cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
@@ -255,14 +256,22 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
           <td>{x.price?fmt(x.price):'—'}</td>
           {x.score==null?<td colSpan={8}>Sin señal disponible</td>:<>
           <td>{fmt(x.macd)} / {fmt(x.dea)}</td><td>{fmt(x.adx)}</td><td>{fmt(x.rvol)}</td><td>{fmt(x.lower)} – {fmt(x.upper)}</td>
-          <td className="p-2">{strategyPicker(x.symbol,x.strategy)}</td><td title={JSON.stringify(x.scores)} className="text-teal-300">{fmt(x.score)}</td><td>{fmt(x.priority)}</td>
+          <td className="p-2">{strategyPicker(x.symbol,x.strategy)}</td><td title={JSON.stringify(x.scores)} className="text-teal-300">{fmt(x.score)}</td><td>{fmt(x.priority)}
+            {x.learning && <small className="block text-slate-300">
+              Activo {x.learning.asset.bonus} · Estrat. {x.learning.strategy} · Par {x.learning.pair.bonus} · Rama {x.learning.branch}
+            </small>}
+          </td>
           <td>{m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.exploratory?'Rotación':x.accepted?'Apta':'Esperar'}</td></>}
         </tr>)}</tbody>
       </table>
     </div>
     <details className="rounded-lg bg-white/5 p-3">
-      <summary className="cursor-pointer font-bold">Aprendizaje · resultados por estrategia</summary>
-      <p className="my-2 text-slate-300">RVOL ≥ 1,3 favorece Volumen y Ruptura. Si no, ADX ≥ 22 favorece Tendencia e Impulso. En el resto se favorece Reversión. La rama suma 8 puntos. Cada cierre positivo suma 3 y cada pérdida resta 3, con tope de ±15.</p>
+      <summary className="cursor-pointer font-bold">Aprendizaje · activos y estrategias</summary>
+      <p className="my-2 text-slate-300">RVOL ≥ 1,3 favorece Volumen y Ruptura. Si no, ADX ≥ 22 favorece Tendencia e Impulso. En el resto se favorece Reversión. La rama suma 8 puntos. Por estrategia se cuentan 20 cierres a ±3 puntos, con tope de ±15. Por activo se cuentan 10 cierres a ±2, con tope de ±8. Para cada combinación de activo y estrategia se cuentan 5 cierres a ±2, con tope de ±6. Los empates valen cero. Solo afecta la prioridad de entrada.</p>
+      {rows.map(x=>x.learning && <div key={x.symbol} className="flex flex-wrap justify-between gap-3 border-t border-white/10 py-1">
+        <b>{x.symbol}</b><span>{x.learning.asset.wins} ganadas · {x.learning.asset.losses} perdidas · {x.learning.asset.bonus} pts</span>
+        <span>Con {x.strategy} · {x.learning.pair.count} cierres · {x.learning.pair.bonus} pts</span>
+      </div>)}
       {Object.entries(m.rewards??{}).map(([k,v])=><div key={k} className="flex justify-between gap-3 border-t border-white/10 py-1">
         <b>{k}</b><span>{v.wins} ganadas · {v.losses} perdidas · {v.count} cierres</span>
         <strong className={v.bonus>0?'text-teal-300':v.bonus<0?'text-rose-300':''}>{v.bonus>0?'+':''}{v.bonus} pts</strong>
