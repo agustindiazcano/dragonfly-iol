@@ -1,5 +1,7 @@
 # PENDING
 
+- [x] Unificar la marca Wiel en la terminal, el recorrido, la página MCP y la documentación.
+
 - [x] Consultar primero el MCP IOL del usuario para cotizaciones por voz y texto.
 - [ ] Verificar voz con OAuth de usuario en Cloud Run y continuidad del vínculo entre instancias.
 

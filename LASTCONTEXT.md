@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Nombre de la aplicación
+
+Se unificó el nombre Wiel en ambos temas, títulos, documentación, página MCP, pantalla de carga, ícono y componente WielLogo. No se modificaron claves de sesión ni almacenamiento.
+
 ## Cotizaciones del agente
 
 La herramienta get_quotes de Gemini Live y chat consulta get_asset_quote T+1 del usuario de Wiel vinculado a IOL. En la terminal puede usar la conexión local. Si no hay precio, usa Data912, pantalla sin valores de demostración o una vela histórica identificada. Se verificaron GGAL con respuesta capturada de IOL y las referencias públicas de GGAL y AAPL. El vínculo de sesión sigue en memoria por instancia.

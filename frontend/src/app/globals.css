@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-wield-bg: #070b14;
-  --color-wield-panel: rgba(17, 22, 34, 0.68);
-  --color-wield-header: rgba(14, 18, 28, 0.62);
-  --color-wield-input: rgba(0, 0, 0, 0.38);
-  --color-wield-surface: rgba(255, 255, 255, 0.06);
-  --color-wield-line: rgba(255, 255, 255, 0.10);
-  --color-wield-border: rgba(255, 255, 255, 0.14);
-  --color-wield-text: rgba(255, 255, 255, 0.94);
-  --color-wield-dim: rgba(226, 232, 240, 0.60);
-  --color-wield-up: #34d399;
-  --color-wield-down: #fb7185;
-  --color-wield-blue: #0a84ff;
-  --color-wield-agent: #b8a0ff;
-  --color-wield-agent-text: #140d31;
+  --color-wiel-bg: #070b14;
+  --color-wiel-panel: rgba(17, 22, 34, 0.68);
+  --color-wiel-header: rgba(14, 18, 28, 0.62);
+  --color-wiel-input: rgba(0, 0, 0, 0.38);
+  --color-wiel-surface: rgba(255, 255, 255, 0.06);
+  --color-wiel-line: rgba(255, 255, 255, 0.10);
+  --color-wiel-border: rgba(255, 255, 255, 0.14);
+  --color-wiel-text: rgba(255, 255, 255, 0.94);
+  --color-wiel-dim: rgba(226, 232, 240, 0.60);
+  --color-wiel-up: #34d399;
+  --color-wiel-down: #fb7185;
+  --color-wiel-blue: #0a84ff;
+  --color-wiel-agent: #b8a0ff;
+  --color-wiel-agent-text: #140d31;
 }
 
 :root {

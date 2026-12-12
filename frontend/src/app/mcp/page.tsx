@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { McpLanding } from '@/components/mcp/McpLanding';
 
 export const metadata: Metadata = {
-  title: 'Wield · Conectar MCP',
+  title: 'Wiel · Conectar MCP',
   description:
-    'Conectá el servidor MCP cuantitativo de Wield en 1 comando con Claude, ChatGPT, Gemini y Antigravity.',
+    'Conectá el servidor MCP cuantitativo de Wiel en 1 comando con Claude, ChatGPT, Gemini y Antigravity.',
 };
 
 export default function McpPage() {

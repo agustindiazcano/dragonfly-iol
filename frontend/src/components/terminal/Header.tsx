@@ -11,7 +11,7 @@ import { MacToggle } from '@/components/terminal/MacToggle';
 import { useAuth } from '@/context/AuthContext';
 import { sendVerification } from '@/lib/auth';
 import { ConnectIolButton } from '@/components/terminal/ConnectIolButton';
-import { WieldLogo } from '@/components/terminal/WieldLogo';
+import { WielLogo } from '@/components/terminal/WielLogo';
 import { useTerminal } from '@/context/TerminalContext';
 import { assetPath, fmt } from '@/lib/format';
 
@@ -119,10 +119,10 @@ export function Header() {
         <div className="h-1.5 eu-hazard" />
         <div className="flex flex-wrap items-center gap-3 px-[2%] py-2">
           <Link href="/" onClick={() => setActiveNav('mercado')} className="flex items-center gap-2">
-            <WieldLogo eva size={26} />
+            <WielLogo eva size={26} />
             <EvaStatusPlate status="NOMINAL" label="NERV HQ // TOKYO-3" />
             <strong className="eu-telop text-[22px] font-bold text-[#f08724] tracking-wider">
-              WIELD <span className="text-[#4c96ff] text-[11px]">PATTERN: BLUE</span>
+              WIEL <span className="text-[#4c96ff] text-[11px]">PATTERN: BLUE</span>
             </strong>
             <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#f08724]/45" />
             <img
@@ -219,9 +219,9 @@ export function Header() {
           onClick={() => setActiveNav('mercado')}
           className="flex items-center gap-2 text-left"
         >
-          <WieldLogo size={28} />
+          <WielLogo size={28} />
           <strong className="text-[19px] tracking-[-0.03em] font-bold text-white/95">
-            Wield
+            Wiel
           </strong>
           <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
           <img src={assetPath('/logos/iol.svg')} className="w-[105px] h-auto brightness-0 invert" width="105" height="25" alt="IOL invertironline" />
