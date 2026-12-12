@@ -103,10 +103,9 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
 - **Próximos pasos:** conectar `SettingsStore` desde el servidor FastMCP (Agente 1) y verificar `PostgresSettingsRepository` contra PostgreSQL real.
 
 ### Avance Agente 1 · FastMCP local
-- Se implementó el servidor FastMCP local (`stdio`, sin HTTP expuesto) en `backend/app/mcp_server/server.py`, junto a `backend/app/mcp_server/__init__.py`, `backend/app/mcp_server/README.md` y `backend/requirements-mcp.txt` separado de `backend/requirements.txt`.
-- Se definieron cuatro `Protocol` inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y sus implementaciones por defecto (`PostgresQuantDataProvider`, `PendingBacktestRunner`, `PostgresSettingsProvider`, `PendingPaperOrderExecutor`), además de la fábrica `create_mcp_server(...) -> FastMCP`.
-- Se expusieron las 10 tools (`get_asset_indicators`, `get_macro_context`, `detect_sideways_and_suggest`, `compute_weighted_score`, `rank_assets_by_volume`, `run_configurable_backtest`, `configure_custom_strategy`, `set_daytrading_mode`, `get_daytrading_mode`, `execute_deterministic_order`), validando contratos Pydantic v2 y rechazando `dry_run=False` de forma incondicional.
-- Validación manual ejecutada con Python en el worktree usando adaptadores en memoria sobre `backend/mocks/*.json` y contratos válidos (sin conexión a PostgreSQL ni simulador completo de backtest, declarados como pendientes).
+- `create_mcp_server` conserva los cuatro adaptadores inyectables. Para `run_configurable_backtest` usa por defecto `PostgresBacktestRunner`, que delega en `app.backtest.runner.run_backtest` y evita exponer detalles de conexión. La herramienta conserva `status`, `validated_config` y `report`.
+- Validación manual con cliente FastMCP por stdio y PostgreSQL 16.16 aislado. Cinco sesiones sintéticas, dos operaciones y el mismo informe que el runner directo. Verificados el rechazo de 5m, daytrading e historial insuficiente y el mensaje del adaptador sin conexión.
+- Con el módulo del PR #45 el servidor cargó `PaperOrderAdapter()`, rechazó `dry_run=False` y devolvió `SIMULATED` y `DUPLICATE` al repetir la clave, con una sola fila en auditoría. Si falta el módulo, la ejecución simulada responde `pending_dependency`. Queda verificar C5 con datos de mercado e intradía. No se tocó IOL ni el servidor HTTP.
 
 ### Avance Agente 6 · Demo local reproducible
 - Se implementó `backend/demo/` (`__init__.py`, `synthetic_data.py`, `run_demo.py`, `README.md`) como demo local reproducible 100 % offline con datos sintéticos determinísticos (`is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), sin IOL, red/nube ni PostgreSQL.
