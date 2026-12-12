@@ -376,7 +376,8 @@ async def monitor_view(response: Response) -> dict:
 
 
 class Command(BaseModel):
-    action: Literal["start","pause","configure","alerts","confirm","manual","link","test"]
+    action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test"]
+    confirmed: bool = Field(default=False, strict=True)
     rules: Rules | None = None
     alerts: Alerts | None = None
     symbol: str = ""
@@ -392,6 +393,15 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
     if request.headers.get("origin") not in {"http://127.0.0.1:3000","http://localhost:3000"}:
         raise HTTPException(403,"Solo desde la terminal local")
     m = monitor
+    if cmd.action == "close_all":
+        if not cmd.confirmed:
+            raise HTTPException(400, "Confirmá el cierre total de posiciones simuladas.")
+        try:
+            closed = m.close_all()
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        m.save()
+        return {**m.snapshot(), "closed": closed}
     if cmd.action == "pause":
         m.running=False
         m.proposals.clear()

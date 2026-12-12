@@ -111,7 +111,8 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       if(!r.ok) throw Error(typeof body.detail==='string'?body.detail:'Revisá límites y porcentajes.');
       if(action==='link')setToken('');
       if(params.rules)edit(undefined);
-      setMessage(action==='link'?'Telegram vinculado. Activá el canal y guardá.':'Listo · Simulación local');
+      setMessage(action==='close_all' ? `Bot pausado. Posiciones simuladas cerradas: ${body.closed}. Propuestas canceladas.`
+        : action==='link'?'Telegram vinculado. Activá el canal y guardá.':'Listo · Simulación local');
       feed.refresh();
     } catch(e){setMessage(e instanceof Error?e.message:'Sin conexión');}
     finally{setBusy(false);}
@@ -160,6 +161,11 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       <button className={btn} disabled={busy} onClick={()=>apply({entries:!m.rules.entries})}>{m.rules.entries?'Pausar compras':'Habilitar compras'}</button>
       <button className={btn+' flex items-center gap-2 border border-white/10'} disabled={busy} onClick={()=>command(m.running?'pause':'start',{rules:m.rules})}>
         {m.running?<Pause size={15}/>:<Play size={15}/>}{m.running?'Pausar todo':'Iniciar bot'}</button>
+      <button className={btn+' text-rose-200'} disabled={busy || !positions.length}
+        onClick={()=>{
+          if(window.confirm('¿Cerrar todas las posiciones simuladas al último precio registrado, que puede estar desactualizado? Se pausará el bot y se cancelarán las propuestas. No se enviarán órdenes a IOL.'))
+            void command('close_all',{confirmed:true});
+        }}>Cerrar todo simulado</button>
     </div>
     <div className="flex gap-3 flex-wrap items-center text-xs text-slate-300">
       <span className={stale?'text-amber-300':'text-teal-300'}>● {stale?'Verificando precios':'Último cálculo'} · {m.last?clock(m.last):'en espera'}</span>
