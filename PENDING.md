@@ -11,6 +11,7 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |
 |---|---|---|---|
 | C1 | 🔴 | Contrato inicial (45 min): `docker-compose.yml`, `backend/db/schema.sql` y `backend/app/schemas/contracts.py` mergeados a `main` | A + B |
+| C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
 | C3 | 🟡 | JSON estático que cumple `contracts.py` como mock hasta el Sync Point 1 | B |
 | C4 | 🟡 | Sync Point 1 (fin día 1): base poblada con velas e indicadores reales; GET y MCP devuelven datos reales | A + B |

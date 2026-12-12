@@ -3,7 +3,7 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Se agregó la Parte II de `PLANIFICACION.md` (fuentes y fallbacks, arquitectura con PostgreSQL y doble MCP, indicadores y betas, score ponderado, daytrading, backtest, estrategias quant y roadmap sin tests) y se cargaron todas las tareas en `PENDING.md`. Se sumó la Parte III con el reparto de roles entre Persona A (Data/Quant) y Persona B (API/MCP/UI), el contrato inicial, los Sync Points y las reglas de coordinación.
+Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/contracts.py`. El snapshot admite métricas nulas durante el calentamiento y distingue los timeframes. El siguiente paso es integrar los contratos con el stack y el motor quant.
 
 ## Decisiones
 - Stack: Next.js + TS (front), FastAPI (back), MCP de InvertirOnline.
