@@ -52,7 +52,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance parcial: módulo puro `backend/app/quant/macro.py` con matriz 10.C, filtro `\|correlation\| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `betas.py` y helper `macro_beta`; pendiente integrar con `quant/score.py`, pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL _(avance: evaluador puro y determinístico en `backend/app/execution/dsl.py` con despacho explícito de operadores, cruces, trazabilidad por condición y soporte `IndicatorSnapshot`/OHLCV; falta integrar con `strategies`, backtester y FastMCP)_ | 11 |
-| 16 | ?? | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, score, riesgo y métricas implementado en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, Top 10 histórico, macro, DSL, estrategias y tamaños alternativos, UI y MCP. | 13 |
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, score, riesgo y métricas implementado en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, Top 10 histórico, macro, DSL, estrategias y tamaños alternativos, UI y MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
 
 ## Fase 3 · Doble MCP y UI
