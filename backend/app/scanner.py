@@ -72,7 +72,7 @@ def analyze(bars: list[dict], price: float, fast=False) -> dict:
         "Impulso": d.adx >= 22 and momentum > 0,
         "Volumen": rvol >= 1.3 and price > closes[-2],
     }
-    return dict(macd=t.macd, dea=t.dea, adx=d.adx, rvol=rvol, lower=t.bb_lower,
+    return dict(macd=t.macd, dea=t.dea, plus=d.plus_di, minus=d.minus_di, adx=d.adx, rvol=rvol, lower=t.bb_lower,
                 upper=t.bb_upper, scores=scores, eligible=eligible)
 
 

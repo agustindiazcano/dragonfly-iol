@@ -7,13 +7,15 @@ LOT = 100
 
 
 def marked_value(pos, price, fee=0):
+    if pos.get("short"):
+        return max(0.0, pos["margin"] + (pos["entry"]-price*(1+fee/100))*pos["qty"])
     # Margen aislado sin recurso. El préstamo se cancela antes de liberar efectivo.
     return max(0.0, price * pos["qty"] * (1 - fee / 100) - pos.get("debt", 0))
 
 
 def exposure(capital, owned, spent, fee):
     limit = capital / 10
-    trial = [p for p in owned if p.get("option") or p.get("debt", 0) > 0]
+    trial = [p for p in owned if p.get("multiple",1)>1 or p.get("option") or p.get("debt", 0) > 0]
     reserved = sum(p["cost"] for p in trial)
     floating_loss = sum(max(0.0, p["cost"] - marked_value(p, p["price"], fee)) for p in trial)
     return dict(limit=limit, spent=spent, reserved=reserved, loss=spent + floating_loss,

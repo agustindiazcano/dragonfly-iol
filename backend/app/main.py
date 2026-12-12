@@ -137,6 +137,8 @@ class Balances(BaseModel):
 
 
 class Asset(BaseModel):
+    currency: str | None = None
+    type: str | None = None
     symbol: str
     description: str
     market: str
@@ -155,6 +157,8 @@ class Portfolio(BaseModel):
     exchange_rate: float | None = None
     access_mode: str | None = None
     total_valuation: float
+    portfolio_gain_amount: float | None = None
+    portfolio_gain_pct: float | None = None
     balances: Balances
     positions: list[Position]
 
@@ -380,6 +384,7 @@ async def monitor_view(response: Response) -> dict:
 
 class Command(BaseModel):
     action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test","buy_option","restore"]
+    minutes: int = Field(default=50, ge=1, le=180, strict=True)
     lots: int = Field(default=1, ge=1, le=10000, strict=True)
     confirmed: bool = Field(default=False, strict=True)
     rules: Rules | None = None
@@ -422,7 +427,18 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
     elif cmd.action in ("start","configure") and cmd.rules:
         if cmd.rules.slots < len(m.positions):
             raise HTTPException(400,"Cerrá posiciones antes de reducir el límite.")
-        if cmd.rules.fast and cmd.action=="start" and (not m.deadline or m.deadline <= datetime.now(m.deadline.tzinfo)):
+        if m.rules.short != cmd.rules.short:
+            if m.positions:
+                raise HTTPException(409,"Cerrá las posiciones antes de cambiar de dirección.")
+            m.rows = []
+            m.deadline = None
+        if cmd.rules.short and cmd.action=="start" and (not m.deadline or m.deadline <= datetime.now(timezone.utc)):
+            if m.positions or m.locked:
+                raise HTTPException(409,"Revisá el bloqueo y los cierres pendientes.")
+            m.session_balance = m.cash.copy()
+            m.deadline = datetime.now(timezone.utc)+timedelta(minutes=cmd.minutes)
+            m.rows = []
+        if not cmd.rules.short and cmd.rules.fast and cmd.action=="start" and (not m.deadline or m.deadline <= datetime.now(m.deadline.tzinfo)):
             m.deadline=datetime.now(timezone.utc)+timedelta(hours=3)
         if not cmd.rules.fast:
             m.deadline=None
