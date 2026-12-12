@@ -4,7 +4,7 @@ import os
 from typing import Literal
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from mcp import ClientSession
@@ -38,6 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+local_iol = APIRouter()
 oauth_lock = asyncio.Lock()
 storage = LocalTokenStorage()
 login: asyncio.Task[None] | None = None
@@ -61,7 +62,7 @@ def _health_response() -> JSONResponse:
                 "vertex_ai": vertex_info,
             },
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         return JSONResponse(
             status_code=503,
             content={
@@ -69,7 +70,7 @@ def _health_response() -> JSONResponse:
                 "service": settings.service_name,
                 "postgres": {
                     "status": "error",
-                    "error": str(exc),
+                    "error": "PostgreSQL no está disponible.",
                 },
                 "vertex_ai": vertex_info,
             },
@@ -86,7 +87,7 @@ def api_health() -> JSONResponse:
     return _health_response()
 
 
-@app.post("/iol/connect")
+@local_iol.post("/iol/connect")
 async def connect(request: Request) -> RedirectResponse:
     global login
     if request.headers.get("origin") not in {"http://127.0.0.1:3000", "http://localhost:3000"}:
@@ -134,7 +135,7 @@ class Portfolio(BaseModel):
     positions: list[Position]
 
 
-@app.get("/portfolio", response_model=Portfolio)
+@local_iol.get("/portfolio", response_model=Portfolio)
 async def portfolio(
     response: Response,
     country: Literal["argentina", "estados_Unidos"] = "argentina",
@@ -175,3 +176,8 @@ async def portfolio(
 
     response.headers["Cache-Control"] = "no-store"
     return account
+
+
+# Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
+if not os.getenv("K_SERVICE"):
+    app.include_router(local_iol)
