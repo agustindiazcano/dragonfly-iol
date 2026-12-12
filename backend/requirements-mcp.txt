@@ -1,0 +1,9 @@
+# Dependencias opcionales y separadas para el servidor FastMCP local de Wiel.
+# No se incluyen en backend/requirements.txt para mantener liviana la imagen de
+# Cloud Run (el servidor FastMCP corre exclusivamente en local sobre stdio).
+#
+# Instalación local:
+#   pip install -r backend/requirements.txt -r backend/requirements-mcp.txt
+
+fastmcp>=2,<5
+mcp>=1.26,<3

@@ -104,3 +104,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance Agente 5 · Persistencia DSL y toggle daytrading
 - **Hecho:** implementado `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` (tabla `strategies`) y configuración/toggle `daytrading_enabled` (tabla `system_config`), incluyendo `LiveModeNotAllowedError`, modelos Pydantic v2 (`StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`), protocolo `SettingsStore`, `PostgresSettingsRepository` (transaccional con `psycopg` 3 y `Jsonb`) e `InMemorySettingsRepository`.
 - **Pendiente derivado:** integrar `SettingsStore` / `PostgresSettingsRepository` en FastMCP (Agente 1, tareas #12, #15 y #19) y validar `PostgresSettingsRepository` contra una instancia real de PostgreSQL (no había Postgres local en `127.0.0.1:5432` durante la validación).
+
+### Avance Agente 1 · Tarea 19 (FastMCP local)
+- **Avance parcial tarea 19**: se implementó el servidor FastMCP estrictamente local (`stdio`) en `backend/app/mcp_server/server.py` (con `backend/requirements-mcp.txt` separado y `backend/app/mcp_server/README.md`), exponiendo las 10 tools determinísticas con adaptadores inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y rechazo incondicional de `dry_run=False`.
+- **Pendiente de integración**: inyectar el simulador completo de `backend/app/backtest/` en `BacktestRunner`, el ejecutor paper (Agente 2) en `PaperOrderExecutor` y validar contra una instancia PostgreSQL poblada.

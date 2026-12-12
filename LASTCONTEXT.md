@@ -72,3 +72,9 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
   - No se creó `backend/app/execution/__init__.py` ni se tocaron archivos fuera de alcance.
 - **Validación:** se validaron manualmente todos los flujos con `InMemorySettingsRepository` y con un doble de conexión/cursor para `PostgresSettingsRepository`. No había PostgreSQL local corriendo en `127.0.0.1:5432`, por lo que la conexión real a Postgres no fue probada todavía.
 - **Próximos pasos:** conectar `SettingsStore` desde el servidor FastMCP (Agente 1) y verificar `PostgresSettingsRepository` contra PostgreSQL real.
+
+### Avance Agente 1 · FastMCP local
+- Se implementó el servidor FastMCP local (`stdio`, sin HTTP expuesto) en `backend/app/mcp_server/server.py`, junto a `backend/app/mcp_server/__init__.py`, `backend/app/mcp_server/README.md` y `backend/requirements-mcp.txt` separado de `backend/requirements.txt`.
+- Se definieron cuatro `Protocol` inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y sus implementaciones por defecto (`PostgresQuantDataProvider`, `PendingBacktestRunner`, `PostgresSettingsProvider`, `PendingPaperOrderExecutor`), además de la fábrica `create_mcp_server(...) -> FastMCP`.
+- Se expusieron las 10 tools (`get_asset_indicators`, `get_macro_context`, `detect_sideways_and_suggest`, `compute_weighted_score`, `rank_assets_by_volume`, `run_configurable_backtest`, `configure_custom_strategy`, `set_daytrading_mode`, `get_daytrading_mode`, `execute_deterministic_order`), validando contratos Pydantic v2 y rechazando `dry_run=False` de forma incondicional.
+- Validación manual ejecutada con Python en el worktree usando adaptadores en memoria sobre `backend/mocks/*.json` y contratos válidos (sin conexión a PostgreSQL ni simulador completo de backtest, declarados como pendientes).
