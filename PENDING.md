@@ -12,4 +12,7 @@ Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlo
 | 4 | 🟡 | Conectar frontend con el backend | 1, 2 |
 | 5 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
 | 6 | 🟢 | GitHub Actions para build y deploy | 5 |
-| 7 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
+| 7 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
+| 8 | 🟡 | Elegir y probar proveedores de datos: Alpaca (USA) y BYMA Open Data (AR) | 2 |
+| 9 | 🟢 | Diseñar motor de trading autónomo con gestión de riesgo y kill switch | 3 |
+| 10 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
