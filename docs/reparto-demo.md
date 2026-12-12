@@ -1,6 +1,12 @@
 # Nueve tareas para la demo de Wiel
 
-Corte de origin/main en a28326a. Este reparto es una propuesta. Cada responsable debe confirmar disponibilidad antes de empezar. El objetivo es completar C5 en local y conservar C6 como alternativa offline.
+## Estado tras el PR #54
+
+Los nueve entregables del reparto original están en main. El PR #45 aporta la simulación auditada, #46 conecta FastMCP local y #47 integra las reglas DSL diarias. Los PR #48 a #53 aportan la demo offline, el cálculo de cantidades, los snapshots intradiarios, las señales, las sesiones y el ranking histórico.
+
+El PR #55 incorpora la simulación intradiaria. Queda integrar y ensayar el recorrido conjunto de la sección final. El siguiente reparto se conserva como referencia histórica. No volver a lanzar estas tareas.
+
+## Plan original sobre a28326a
 
 ## Coordinación con Lucas y Balta
 

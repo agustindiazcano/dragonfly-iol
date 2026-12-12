@@ -388,7 +388,7 @@ class Monitor:
         rewards = feedback(self.events)
         for row in self.rows:
             if row.get("scores"):
-                choose(row,r,rewards)
+                choose(row, r, rewards, self.events)
         if expired and not self.positions:
             self.running = False
         if self.running and r.entries and not expired:
@@ -396,6 +396,11 @@ class Monitor:
                 s = row["symbol"]
                 if row.get("accepted") and s not in held and row["time"] > sold.get(s,""):
                     reason = "Rotación · cupo disponible" if row["exploratory"] else "Umbral superado"
+                    learning = row["learning"]
+                    reason += (f" · activo {learning['asset']['bonus']:+d}"
+                               f" · estrategia {learning['strategy']:+d}"
+                               f" · combinación {learning['pair']['bonus']:+d}"
+                               f" · mercado {learning['branch']:+d}")
                     self.propose(s,"COMPRA",row["price"],row["strategy"],reason,row["time"])
 
     def propose(self,s,side,price,strategy,reason,time):

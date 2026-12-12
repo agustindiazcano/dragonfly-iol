@@ -1,16 +1,21 @@
 # PENDING
 
+## Seguimiento del bot
+
+- [x] Aprendizaje local por activo, estrategia y combinación, con desglose de prioridad.
+- [ ] Identificar inequívocamente el entorno paper en la cuenta conectada y conciliar órdenes, costos y cierres de CEDEARs sin mezclar resultados locales.
+
 Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
 📄 **Planificación completa: [`PLANIFICACION.md`](PLANIFICACION.md)** (Parte I: visión y datos · Parte II: plan quant, secciones 8 a 14 · Parte III: roles y ejecución en paralelo, secciones 15 a 18).
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
-## Próxima integración local
+## Integración local de la demo
 
-- [x] Revisar PR y separar [nueve tareas de la demo](docs/reparto-demo.md) sin duplicar el router de #34.
-- [ ] Confirmar con Lucas y Balta el registro local y el contrato. Coordinar #30, #42 y #44 con el monitor integrado en #35.
-- [ ] Conectar backtest y simulación auditada en FastMCP local. Verificar C5 intradiario y C6 offline.
+- [x] Las [nueve tareas del reparto](docs/reparto-demo.md) entraron en main en los PR #45 a #53.
+- [ ] Validar juntos los módulos desde HTTP y FastMCP con PostgreSQL y ensayar C5 con históricos de mercado.
+- [ ] Confirmar con Lucas y Balta el consumo desde la terminal y la equivalencia de costos, estrategias y asignación por activo.
 
 ## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
 _Ver `PLANIFICACION.md`, secciones 15 a 18._
@@ -40,7 +45,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🟡 | OAuth2 de IOL v2 implementado. Falta validar en sandbox. | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | ✅ | Adaptadores de respaldo implementados para Yahoo Finance, Binance, FRED y calendario FOMC. | — |
-| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Integrar la generación de snapshots intradiarios. | 3, 4, 6 |
+| 7 | 🟡 | Carga local de velas e indicadores diarios en PostgreSQL implementada. Snapshots 5m/15m en [`ingestion/intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md) (PR feat/intraday-snapshots); falta validar el upsert en PostgreSQL 16 real, cargar velas intradiarias y que el backtest lo invoque. | 3, 4, 6 |
 | 8 | ✅ | Betas móviles y R² contra tasas, S&P 500 y BTC integrados en los snapshots diarios de PostgreSQL. | 7 |
 | 9 | ✅ | Ranking histórico Top 10/20 y seguimiento persistidos por mercado en ingestion/rankings.py. El ranking en vivo corresponde al bot. | 7 |
 
@@ -57,9 +62,10 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión _(avance parcial: módulo puro `backend/app/quant/daytrading.py` implementado; falta integrar con score, backtest, `system_config` y MCP)_ | 11 |
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
-| 15 | 🟢 | Evaluador de reglas DSL _(avance: evaluador puro y determinístico en `backend/app/execution/dsl.py` con despacho explícito de operadores, cruces, trazabilidad por condición y soporte `IndicatorSnapshot`/OHLCV; falta integrar con `strategies`, backtester y FastMCP)_ | 11 |
-| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, score, riesgo y métricas implementado en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, Top 10 histórico, macro, DSL, estrategias y tamaños alternativos, UI y MCP. | 13 |
+| 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
+| 17a | 🟡 | [Señales causales de backtest](backend/app/backtest/signals.md) `evaluate_signal` (QUANT_MOMENTUM y MEAN_REVERSION) entregadas como módulo en `feat/backtest-signals`. Falta que el integrador de `runner.py` las conecte, pase `universe` desde `universe.py` y persista `time_stop_bars` por posición. | 17 |
 
 **Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
 
@@ -104,8 +110,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance Agente 3 · Repositorio execution_audit
 - **Implementado (`backend/app/execution/audit.py`)**: contratos Pydantic v2 (`ExecutionAuditEntry` con `extra="forbid"`, `AuditRecordResult`, `AuditPage`), validación y exclusión de datos sensibles (`sanitize_audit_metadata`, `to_public_dict()`, rechazo de secretos/tokens/JWT/saltos de línea), helper `format_paper_idempotency_key`, repositorio PostgreSQL transaccional y paginado (`PostgresExecutionAuditRepository` con `pg_advisory_xact_lock` por `(mode, iol_order_id)`) y `InMemoryExecutionAuditRepository`.
 - **Pendiente**:
-  - Validar `PostgresExecutionAuditRepository` contra una instancia PostgreSQL 16 en vivo (no había instancia local disponible en `127.0.0.1:5432`; se validó el SQL y flujo transaccional con conexión simulada).
-  - Integrar el repositorio en el ejecutor simulado (`execute_deterministic_order`, tarea #20) y en los endpoints/dashboard de auditoría (tarea #21).
+  - ✅ Validada la persistencia de simulaciones, rechazos y deduplicación con PostgreSQL 16.16 local y FastMCP.
+  - Exponer la auditoría en endpoints y dashboard (tarea #21).
   - Evaluar en una migración futura de `backend/db/schema.sql` agregar un índice único parcial `UNIQUE (mode, iol_order_id) WHERE iol_order_id IS NOT NULL` como segunda línea de defensa adicional al `pg_advisory_xact_lock`.
 
 ### Avance Agente 2 · Ejecución determinística paper
@@ -113,7 +119,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - Bloqueo duro: cualquier ejecución con `dry_run is not True` lanza `LiveExecutionNotAllowedError`; no hay llamadas a IOL ni órdenes reales.
 - Reutiliza `backend/app/execution/risk.py` (`TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost`, `estimate_net_expected_edge`) para costos ida y vuelta, slippage y `net_expected_edge`, además de validar `max_order_notional`, `max_daily_notional` y `min_net_expected_edge`.
 - Contrato de idempotencia acordado con `execution/audit.py` (Agente 3): prefijo obligatorio `paper:` (`paper:<sha256[:24]>` o `paper:<sanitized>`), deduplicación en memoria (`idempotency_store`) y por protocolo estructural (`AuditRepositoryProtocol`: `find_by_idempotency_key` + `record_execution`).
-- Pendiente: conectar `execute_deterministic_order` al repositorio real de `execution/audit.py`, FastAPI y FastMCP (Tarea 19/20).
+- ✅ [PaperOrderAdapter](backend/app/mcp_server/paper_adapter.md) conecta el ejecutor a PostgreSQL mediante inyección en FastMCP local. Queda activar el adaptador por defecto en el servidor stdio, validar C5 y coordinar FastAPI.
 
 ### Avance Agente 5 · Persistencia DSL y toggle daytrading
 - **Hecho:** implementado `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` (tabla `strategies`) y configuración/toggle `daytrading_enabled` (tabla `system_config`), incluyendo `LiveModeNotAllowedError`, modelos Pydantic v2 (`StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`), protocolo `SettingsStore`, `PostgresSettingsRepository` (transaccional con `psycopg` 3 y `Jsonb`) e `InMemorySettingsRepository`.
@@ -121,8 +127,22 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 
 ### Avance Agente 1 · Tarea 19 (FastMCP local)
 - **Avance parcial tarea 19**: se implementó el servidor FastMCP estrictamente local (`stdio`) en `backend/app/mcp_server/server.py` (con `backend/requirements-mcp.txt` separado y `backend/app/mcp_server/README.md`), exponiendo las 10 tools determinísticas con adaptadores inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y rechazo incondicional de `dry_run=False`.
-- **Pendiente de integración**: inyectar el simulador completo de `backend/app/backtest/` en `BacktestRunner`, el ejecutor paper (Agente 2) en `PaperOrderExecutor` y validar contra una instancia PostgreSQL poblada.
+- ✅ [Backtest diario por stdio](backend/app/mcp_server/README.md) conectado a `run_backtest` y validado con PostgreSQL 16 local y datos sintéticos. El servidor detecta el adaptador PAPER del PR #45.
+- 🟡 Integrar ambos PR y recorrer C5 con históricos de mercado. Siguen pendientes intradía, cierre EOD y validación conjunta con el MCP de lectura.
 
-### Avance Agente 6 · Demo local reproducible
-- ✅ **Demo local offline reproducible (`backend/demo/`)** implementada para C6 con datos sintéticos determinísticos claramente etiquetados (`is_synthetic=True`, prefijo `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), ejecutando los módulos reales `trend`, `direction`, `activity`, `betas`, `regime`, `macro`, `score`, `risk`, `dsl` (bonus) y `backtest/metrics`, sin IOL, nube ni PostgreSQL.
-- 🟡 **Pendiente de integración sobre la demo / C6 completo**: conectar con `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+### Avance Agente 6 / Agente F · Demo local reproducible offline
+- ✅ **Demo local offline reproducible (`backend/demo/`)** actualizada para C6: conecta los tres escenarios sintéticos determinísticos (`SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`, `is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`) a `app.quant.analysis` (`analyze_asset_snapshot` + `MacroAnalysisContext` con `bbw_unit="percent"` y `rates_beta_unit="decimal_per_bp"`), `app.execution.paper` (`execute_deterministic_order`, `dry_run=True`, `mode="PAPER"`, con verificación de idempotencia `SIMULATED` -> `DUPLICATE`) y `app.execution.audit` (`InMemoryExecutionAuditRepository`, auditando `OPEN_LONG` y vetos `VETO_HOLD` con 0 órdenes ejecutadas), junto a `risk.py`, `dsl.py` y `backtest/metrics.py`, 100 % offline sin IOL, red ni PostgreSQL.
+- 🟡 **Pendiente de integración sobre C6 completo**: conectar con `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`) cuando se integren en `main`.
+
+## Backtest · universo histórico (tarea B)
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| B1 | ✅ | [`app/backtest/universe.py`](backend/app/backtest/universe.md): `resolve_universe(conn, *, market, session_date, window_days, top_n)` con `ranking_date < session_date`, faltantes informados y validación manual | 9 |
+| B2 | 🟡 | Probar `resolve_universe` contra PostgreSQL local con rankings reales y conectarlo desde el integrador (`feat/backtest-integracion`) | B1 |
+
+
+### Avance · Sesión intradiaria del backtest (feat/backtest-session)
+- **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
+- 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
+
+**Tarea 17 / 16 (avance Agente E):** `backend/app/backtest/sizing.py` ([guía](backend/app/backtest/sizing.md)) implementa FIXED, Volatility Targeting y Quarter-Kelly causales con `position_size(...)`. Falta que `feat/backtest-integracion` lo conecte a `runner.py`.
