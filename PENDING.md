@@ -1,5 +1,11 @@
 # PENDING
 
+## Monitor y cartera IOL
+
+- [x] Subir el motor de cortos locales, el ranking intradiario y la separación entre el historial de Wiel y la cartera de IOL.
+- [ ] Contrastar señales de cortos con un backtest que incluya costos de préstamo y deslizamiento.
+- [ ] Verificar soporte explícito para venta en corto y entorno de simulación del broker antes de integrar ejecución externa.
+
 ## Acceso al panel de riesgo
 
 - [x] Acceso directo a riesgo en Trading System y aviso para servidores sin soporte.

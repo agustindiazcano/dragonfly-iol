@@ -8,9 +8,11 @@ export type Portfolio = {
   access_mode?: string;
   exchange_rate: number | null;
   total_valuation: number;
+  portfolio_gain_amount?: number | null;
+  portfolio_gain_pct?: number | null;
   balances: Record<'arg_ars' | 'arg_usd' | 'eeuu_usd', Cash | null>;
   positions: Array<{
-    asset: { symbol: string; description: string; market: string };
+    asset: { currency?: string | null; type?: string | null; symbol: string; description: string; market: string };
     quantity: number;
     unit_price: number;
     daily_change_pct: number;
@@ -89,6 +91,32 @@ async function fetchStaticFallback(url: string, signal: AbortSignal): Promise<un
   return null;
 }
 
+const CACHE_PREFIX = 'wiel.iol.cache:';
+
+function readCache<T>(url: string): T | undefined {
+  if (!url.startsWith('/api/market/') || typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem(CACHE_PREFIX + url);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { data?: T };
+    return parsed?.data;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeCache<T>(url: string, data: T): void {
+  if (!url.startsWith('/api/market/') || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      CACHE_PREFIX + url,
+      JSON.stringify({ data, savedAt: Date.now() })
+    );
+  } catch {
+    // Quota or private mode
+  }
+}
+
 export function useIol<T>(url: string, interval: number, enabled = true, session = '') {
   const [revision, update] = useState(0);
   const [result, setResult] = useState<{
@@ -99,9 +127,22 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
     pending?: boolean;
     error?: string;
     reconnect?: boolean;
-  }>();
+    cached?: boolean;
+  }>(() => {
+    const cached = session ? undefined : readCache<T>(url);
+    return cached !== undefined ? { url, data: cached, cached: true } : { url };
+  });
 
   useEffect(() => {
+    const cached = session ? undefined : readCache<T>(url);
+    if (cached !== undefined) {
+      setResult((prev) =>
+        prev.url === url && prev.data !== undefined
+          ? prev
+          : { url, data: cached, cached: true }
+      );
+    }
+
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
@@ -121,27 +162,38 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (response.status === 202) {
-          setResult((previous) => ({
-            url,
-            pending: true,
-            data: Array.isArray(previous?.data) && previous.data.length > data.length ? previous.data : data,
-          }));
+          setResult((previous) => {
+            const prevData = previous.url === url && (!session || previous.session === session) ? previous.data : session ? undefined : readCache<T>(url);
+            const nextData =
+              Array.isArray(prevData) && Array.isArray(data) && prevData.length > data.length
+                ? prevData
+                : data;
+            if (!session && nextData !== undefined) writeCache(url, nextData);
+            return { url, session, pending: true, data: nextData };
+          });
           timer = setTimeout(load, 1000);
           return;
         }
-        if (response.ok) setResult({ url, data, session, updatedAt: Date.now() });
-        else
+        if (response.ok) {
+          if (!session) writeCache(url, data);
+          setResult({ url, session, updatedAt: Date.now(), data, cached: false });
+        } else {
           setResult((previous) => ({
             url, session,
-            data: url.endsWith('/monitor') ? previous?.data : undefined,
+            data: previous.url === url && (!session || previous.session === session) ? previous.data : session ? undefined : readCache<T>(url),
+            updatedAt: previous.url === url && previous.session === session ? previous.updatedAt : undefined,
+            cached: true,
             error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.',
             reconnect: [401, 502].includes(response.status),
           }));
+        }
       } catch {
         if (!controller.signal.aborted) {
           setResult((previous) => ({
             url, session,
-            data: url.endsWith('/monitor') ? previous?.data : undefined,
+            data: previous.url === url && (!session || previous.session === session) ? previous.data : session ? undefined : readCache<T>(url),
+            updatedAt: previous.url === url && previous.session === session ? previous.updatedAt : undefined,
+            cached: true,
             error: 'Sin conexión a IOL.',
           }));
         }
@@ -154,5 +206,14 @@ export function useIol<T>(url: string, interval: number, enabled = true, session
       clearTimeout(timer);
     };
   }, [url, interval, enabled, revision, session]);
-  return { ...(result?.url === url && (!session || result.session === session || process.env.NEXT_PUBLIC_BASE_PATH) ? result : undefined), refresh: () => update((v) => v + 1) };
+
+  const active: typeof result =
+    result.url === url && (!session || result.session === session || process.env.NEXT_PUBLIC_BASE_PATH)
+      ? result
+      : (() => {
+          const cached = session ? undefined : readCache<T>(url);
+          return cached !== undefined ? { url, data: cached, cached: true } : { url };
+        })();
+
+  return { ...active, refresh: () => update((v) => v + 1) };
 }
