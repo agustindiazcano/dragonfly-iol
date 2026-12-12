@@ -150,6 +150,7 @@ export function AgentDrawer() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isChatStreaming) return;
+    stopVoice();
     sendChatMessage(input);
     setInput('');
   };
@@ -278,7 +279,7 @@ export function AgentDrawer() {
           <input
             type="checkbox"
             checked={portfolioAuthorized}
-            onChange={(e) => setPortfolioAuthorized(e.target.checked)}
+            onChange={(e) => { stopVoice(); setPortfolioAuthorized(e.target.checked); }}
             className="accent-[#b8a0ff] cursor-pointer"
           />
           <ShieldCheck className="w-3.5 h-3.5 text-[#42dfb1]" />
@@ -288,6 +289,7 @@ export function AgentDrawer() {
 
       <div className="mb-2.5">
         <VoiceControls
+          startDisabled={isChatStreaming}
           state={voice.state}
           isConnected={voice.isConnected}
           isMuted={voice.isMuted}
@@ -335,7 +337,7 @@ export function AgentDrawer() {
             key={item.label}
             type="button"
             disabled={isChatStreaming}
-            onClick={() => sendChatMessage(item.prompt)}
+            onClick={() => { stopVoice(); sendChatMessage(item.prompt); }}
             className="flex-auto text-[12.5px] px-2 py-1.5 rounded-[7px] bg-transparent border border-transparent text-[#afbdd1] hover:text-white hover:bg-[#24314b] disabled:opacity-45 transition cursor-pointer"
           >
             {item.label}

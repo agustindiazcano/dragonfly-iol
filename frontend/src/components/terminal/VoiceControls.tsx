@@ -25,6 +25,7 @@ export interface VoiceControlsProps {
   liveInputTranscript: string;
   liveOutputTranscript: string;
   error: string | null;
+  startDisabled?: boolean;
   onStart: () => void;
   onStop: () => void;
   onToggleMute: () => void;
@@ -100,6 +101,7 @@ export function VoiceControls({
   liveInputTranscript,
   liveOutputTranscript,
   error,
+  startDisabled,
   onStart,
   onStop,
   onToggleMute,
@@ -172,6 +174,7 @@ export function VoiceControls({
       {showStartButton ? (
         <button
           type="button"
+          disabled={startDisabled}
           onClick={onStart}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[10px] bg-[#b8a0ff] text-[#140d31] font-semibold text-[13px] hover:brightness-105 active:scale-[0.98] transition cursor-pointer shadow-[0_6px_18px_-6px_rgba(184,160,255,0.55)]"
         >
