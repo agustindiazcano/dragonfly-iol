@@ -14,7 +14,7 @@ _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | C1-P | ✅ | Contratos Pydantic para indicadores, score, recomendaciones macro, backtest y DSL implementados en su rama | A + B |
 | C2 | 🔴 | Crear ramas `feat/quant-engine` (A) y `feat/api-mcp-ui` (B), cada una con su worktree | A + B |
 | C3 | ✅ | Ejemplos JSON de los seis contratos en `backend/mocks/`, disponibles hasta el Sync Point 1 | B |
-| C4 | 🟡 | Sync Point 1 (fin día 1): base poblada con velas e indicadores reales; GET y MCP devuelven datos reales | A + B |
+| C4 | 🟡 | Sync Point 1 (parcial): [GET históricos de indicadores y rankings](backend/app/api/quant.md) implementados en router independiente. Coordinar registro con Lucas, conectar MCP y validar con datos reales | A + B |
 | C5 | 🟢 | Sync Point 2 (fin día 2): flujo completo por MCP en `dry_run` (Top 10, betas y régimen, backtest, orden simulada) | A + B |
 | C6 | 🟢 | Día 3: demo con 2 o 3 escenarios reproducibles (tendencia, lateral bloqueado por comisiones, beta negativo ante FOMC) | A + B |
 

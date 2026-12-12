@@ -2,7 +2,11 @@
 
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
-## Última tarea
+## C4 · Consultas históricas de solo lectura
+
+Se implementaron los GET de indicadores y ranking por volumen en `backend/app/api/quant.py`, con [contrato para UI y MCP](backend/app/api/quant.md). Las consultas de `app.quant.readings` usan sesiones anteriores a una fecha UTC exclusiva y conservan las betas y el régimen persistidos. Se verificaron sobre PostgreSQL 16 local con datos sintéticos. Falta coordinar el registro con Lucas, conectar FastMCP y validar la ingesta real.
+
+## Integración previa
 Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones de GGAL, velas, saldos, tenencias y actividad provienen de consultas de lectura. Se retiraron los datos ficticios, las fuentes alternativas de la terminal y la ejecución manual y automática. Los indicadores y las alertas son locales.
 
 Se verificaron en Chrome las dos carteras, las cotizaciones, el libro de GGAL, el histórico y los movimientos. El backend restringe las llamadas a una lista de consultas. Las rutas locales permanecen fuera de Cloud Run. Los permisos otorgados a IOL se muestran en la cartera y se administran en IOL.
