@@ -113,7 +113,7 @@ async def authorize(redirect_url: asyncio.Future[str] | None = None) -> None:
 
         async def redirect(url: str) -> None:
             if redirect_url is None:
-                print("Abrí este enlace y elegí Solo lectura en IOL:", url, sep="\n", flush=True)
+                print("Abrí este enlace y elegí los permisos en IOL:", url, sep="\n", flush=True)
             elif not redirect_url.done():
                 redirect_url.set_result(url)
 

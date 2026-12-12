@@ -9,12 +9,12 @@ export async function proxyIol(request: Request) {
   const port = Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000);
   const url = new URL(request.url);
   const endpoint = url.pathname.split('/').pop();
-  if (!endpoint || !['quotes', 'history', 'portfolio', 'activities', 'monitor', 'stops', 'status'].includes(endpoint)) {
+  if (!endpoint || !['quotes', 'history', 'portfolio', 'activities', 'monitor', 'stops', 'status', 'orders'].includes(endpoint)) {
     return new Response(null, {status: 404});
   }
   const post = request.method === 'POST';
   const origin = request.headers.get('origin') ?? '';
-  if (post && (endpoint !== 'monitor' || origin !== 'http://' + host ||
+  if (post && (!['monitor', 'orders'].includes(endpoint) || origin !== 'http://' + host ||
       !request.headers.get('content-type')?.startsWith('application/json'))) {
     return new Response(null, {status: 403});
   }
@@ -26,7 +26,8 @@ export async function proxyIol(request: Request) {
   try {
     const upstream = await fetch(`http://127.0.0.1:${port}/${endpoint}?${query}`, {
       method: post ? 'POST' : 'GET',
-      ...(post && {headers: {'Content-Type':'application/json', Origin:origin}, body:await request.text()}),
+      ...(post && {headers: {'Content-Type':'application/json', Origin:origin,
+        ...(endpoint === 'orders' && {Authorization: request.headers.get('authorization') ?? ''})}, body:await request.text()}),
       cache: 'no-store',
       signal: AbortSignal.timeout(40_000),
     });

@@ -2,7 +2,7 @@
 
 **[Abrir la demo](https://agustindiazcano.github.io/dragonfly-iol/)** · [Simulador](https://agustindiazcano.github.io/dragonfly-iol/trading-system/) · [Conectar el MCP](https://agustindiazcano.github.io/dragonfly-iol/mcp/)
 
-Wiel es una terminal de inversiones creada para la hackatón de InvertirOnline (IOL). Permite seguir activos de Argentina y Estados Unidos, consultar tu cartera y probar estrategias con dinero virtual. **Todas las operaciones son simuladas.**
+Wiel es una terminal de inversiones creada para la hackatón de InvertirOnline (IOL). Permite seguir activos de Argentina y Estados Unidos, consultar tu cartera y probar estrategias con dinero virtual. **El bot es simulado. El panel de compras del chat local puede enviar órdenes a la cuenta vinculada de IOL.**
 
 ## Qué podés hacer
 
@@ -15,8 +15,10 @@ Wiel es una terminal de inversiones creada para la hackatón de InvertirOnline (
 La demo pública se puede explorar sin cuenta. Identifica los datos de Data912 y los precios de ejemplo. **Para consultar tu saldo, posiciones y movimientos necesitás una cuenta de [InvertirOnline](https://www.invertironline.com/) y la terminal local.**
 
 1. Seguí la [guía de instalación](docs/terminal-local.md) y abrí [Wiel en tu equipo](http://127.0.0.1:3000).
-2. Pulsá **Vincular IOL**, iniciá sesión en IOL y elegí **Solo lectura**.
+2. Pulsá **Vincular IOL**, iniciá sesión en IOL y elegí los permisos. Para consultar alcanza con **Solo lectura**.
 3. Volvé a Wiel y activá **Cartera IOL** en el chat. Probá «¿Cuál es mi saldo?» o «¿Cuánto ganamos hoy?». La variación diaria es una estimación sobre las posiciones actuales.
+
+Para preparar compras en la terminal local, usá **Compras IOL** en el chat de texto o escribí «abrí 20 operaciones». Revisá la [guía de la terminal](docs/terminal-local.md) antes de confirmar.
 
 ## Integración MCP
 

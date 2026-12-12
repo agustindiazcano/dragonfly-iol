@@ -1,5 +1,11 @@
 # PENDING
 
+## Compras del chat IOL
+
+- [x] Preparar hasta 20 propuestas desde el chat local con saldo y cotizaciones MCP, validar y enviar una selección individual.
+- [ ] Verificar el circuito en el entorno paper identificado por IOL con consentimiento OAuth local y confirmar el formato de estado.
+- [ ] Incorporar validación por lote cuando el MCP exponga validate_multiple_orders y su contrato.
+
 ## Acceso al panel de riesgo
 
 - [x] Acceso directo a riesgo en Trading System y aviso para servidores sin soporte.
@@ -124,7 +130,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18j | ✅ | Sesión rápida, árbol de prioridad, rotación opcional, PnL por mercado y total persistente, estrategias por activo y recuperación tras cortes | 18g |
 | 18k | 🟡 | Contrastar con un backtest conjunto el costo de rotación y las cinco estrategias intradiarias | 18j |
 | 18i | 🟡 | Validar entrega al celular tras vinculación personal, ampliar el universo cuando haya catálogo MCP y reproducir las cinco estrategias en el motor de backtest conjunto | 18h |
-| 18f | ⚪ | Fuera del alcance actual por decisión de Lucas. Mantener el registro local y no enviar órdenes al broker | 13, 20 |
+| 18f | ⚪ | Monitor simulado. El panel de compras del chat local permite envíos individuales a IOL | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
 | 19 | ✅ | FastMCP propio con las tools determinísticas (stdio local en `app/mcp_server/server.py` + Streamable HTTP remoto en `/mcp` en `app/mcp_server/http_server.py`, listo para 1 comando en Claude/ChatGPT/Gemini/Antigravity) | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |

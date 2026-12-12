@@ -34,14 +34,14 @@ export function IolAccount() {
           Actualizado a las {new Date(updatedAt).toLocaleTimeString('es-AR')}
         </span>}
         {account?.access_mode && (
-          <span className="text-xs text-slate-400">Permiso IOL · {account.access_mode} · Wiel solo consulta</span>
+          <span className="text-xs text-slate-400">Permiso IOL · {account.access_mode}</span>
         )}
       </div>
       {!account && !error && <p role="status">Consultando la cuenta IOL…</p>}
       {error && <p role="alert">{error}</p>}
       {reconnect && (
         <form action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT || 8000)}/iol/connect`} method="post" target="_blank" rel="noopener">
-          <button className="rounded bg-[#192335] px-3 py-2" type="submit">Vincular IOL · Solo lectura</button>
+          <button className="rounded bg-[#192335] px-3 py-2" type="submit">Vincular IOL</button>
         </form>
       )}
       {account && (

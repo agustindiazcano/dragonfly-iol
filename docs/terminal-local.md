@@ -26,7 +26,7 @@ npm.cmd ci
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-Abrí `http://127.0.0.1:3000` y pulsá **Vincular IOL** y elegí **Solo lectura** en IOL. El consentimiento es independiente del de Codex y usa el puerto local 8765 durante cinco minutos. Volvé a Wiel, pulsá **Reintentar** si aparece y, desde la cartera, elegí Argentina o Estados Unidos y pulsá **Actualizar**. Esta vista local consulta `get_portfolio` del [MCP oficial de IOL](https://mcp.invertironline.com/documentacion-tecnica).
+Abrí `http://127.0.0.1:3000` y pulsá **Vincular IOL** y elegí los permisos en IOL. Para consultar alcanza con **Solo lectura**. El consentimiento es independiente del de Codex y usa el puerto local 8765 durante cinco minutos. Volvé a Wiel, pulsá **Reintentar** si aparece y, desde la cartera, elegí Argentina o Estados Unidos y pulsá **Actualizar**. Esta vista local consulta `get_portfolio` del [MCP oficial de IOL](https://mcp.invertironline.com/documentacion-tecnica).
 
 ### Datos de la terminal
 
@@ -36,14 +36,14 @@ La terminal local usa exclusivamente el MCP de IOL para los datos financieros. E
 - `get_options_chain` selecciona hasta cuatro contratos vigentes de GGAL del vencimiento más próximo, ordenados por cercanía al precio del subyacente. Se omiten los instrumentos sin cotización.
 - `get_price_history` trae velas diarias de los últimos 240 días. Las velas intradiarias se calculan a partir de las transacciones del día de `get_intraday_prices`. Los intervalos sin transacciones quedan vacíos. Se actualizan cada minuto.
 - `get_portfolio` devuelve saldos, posiciones y valuaciones por país. `get_access_mode` informa el permiso otorgado en IOL. Wiel solo consulta, incluso si la conexión tiene permisos más amplios. `get_activities` devuelve los movimientos y operaciones de los últimos 30 días.
-- La simulación y el monitor corren en tu equipo. El chat y la voz usan Gemini. La terminal no genera órdenes, no mueve fondos y no cambia el permiso de la cuenta.
+- La simulación y el monitor corren en tu equipo. El chat y la voz usan Gemini. El panel de compras del chat usa el MCP de IOL con los permisos vigentes.
 
 El directorio de OAuth se puede indicar mediante `WIEL_AUTH_DIR` para reutilizar una autorización local entre worktrees del mismo usuario. Usar un único proceso de FastAPI por directorio.
 
 
 ## Bot multiactivo de Wiel
 
-En `/trading-system#monitor` se consulta el seguimiento y se inicia o pausa la simulación. El bot es local, para un usuario y un proceso. Funciona mientras el backend permanezca encendido y tenga autorización. Tras reiniciar FastAPI se recuperan la configuración, las tenencias y las últimas 200 ejecuciones virtuales, y se reanuda el estado guardado, incluida una sesión automática activa. Ninguna acción envía órdenes a IOL. Si cambiás el puerto de FastAPI, indicá el mismo en `frontend/.env.local` mediante `NEXT_PUBLIC_WIEL_PORT`.
+En `/trading-system#monitor` se consulta el seguimiento y se inicia o pausa la simulación. El bot es local, para un usuario y un proceso. Funciona mientras el backend permanezca encendido y tenga autorización. Tras reiniciar FastAPI se recuperan la configuración, las tenencias y las últimas 200 ejecuciones virtuales, y se reanuda el estado guardado, incluida una sesión automática activa. El monitor no envía órdenes a IOL. Si cambiás el puerto de FastAPI, indicá el mismo en `frontend/.env.local` mediante `NEXT_PUBLIC_WIEL_PORT`.
 
 - **Datos.** El MCP permite consultas por símbolo. El universo de `backend/app/scanner.py` contiene 21 acciones argentinas y 40 de EE. UU. El ranking por país usa los últimos 30 días calendario de volumen nominal de IOL con al menos cinco sesiones. Es una selección parcial del mercado. El historial se renueva cada 30 minutos y se consultan precios T+1 en cada ciclo. Hay 30 segundos de espera entre ciclos, más el tiempo de red. Se excluyen de la ejecución precios de más de cinco minutos. Las posiciones abiertas siguen bajo observación si salen del ranking.
 - **Puntaje.** Tendencia, ruptura, reversión, impulso y volumen ponderan MACD, ADX direccional, posición entre bandas, volumen relativo con signo e impulso de cinco ruedas. Los pesos y filtros están en `scanner.py`. El modo Todas elige la estrategia elegible con mayor puntaje y conserva esa estrategia para evaluar el cierre. Los umbrales iniciales son 60 y 10. Las reglas son experimentales, sin calibración de rentabilidad. Si falta la vela de hoy se muestra la fecha de referencia del indicador.
@@ -97,3 +97,12 @@ Herramientas disponibles (determinísticas, solo lectura o simulación `dry_run=
 ## Publicación de la demo
 
 El flujo deploy-pages.yml publica únicamente frontend/out. Para reproducir la exportación usá un worktree temporal sin frontend/src/app/api y definí GITHUB_PAGES=true, NEXT_PUBLIC_BASE_PATH=/dragonfly-iol y NEXT_PUBLIC_API_URL con el origen HTTPS de la API. No cargues credenciales en variables públicas.
+
+## Compras desde el chat local
+
+Usá la terminal en desarrollo en el puerto 3000 en un equipo personal. La credencial IOL es compartida por el proceso local. Iniciá sesión en Wiel, conectá IOL y verificá qué cuenta está vinculada. **El permiso automático no identifica un entorno de prueba. Una confirmación puede enviar una orden con dinero real.**
+
+1. Tocá **Compras IOL** o escribí «necesito levantar 20 operaciones, dividí mi capital y abrilas con estrategias genéricas». Elegí la cuenta y autorizá la lectura. La propuesta es temporal y no se guarda en el historial.
+2. Revisá de 1 a 20 compras limitadas T+1. Wiel divide el 99% del efectivo disponible en esa moneda, redondea cantidades hacia abajo y limita cada una a la primera oferta. La reserva no garantiza cubrir las comisiones. Alterna cinco criterios sobre un universo predefinido con datos de hasta cinco minutos de antigüedad. No vende posiciones para financiar compras.
+3. Elegí una compra y pulsá **Validar** antes de tres minutos. Si IOL pide confirmación externa, usá el enlace de IOL. Si la validación es directa en modo automático, revisá advertencias y pulsá **Confirmar y enviar** en 60 segundos. Una DDJJ pendiente requiere intervención en IOL.
+4. Consultá el estado con el número de orden o en Movimientos. Una orden enviada puede seguir pendiente. Ante una interrupción, revisá IOL antes de volver a prepararla. No hay reintentos de envío ni validación en lote.
