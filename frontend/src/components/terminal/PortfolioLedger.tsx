@@ -18,6 +18,9 @@ export function PortfolioLedger() {
     isPanelMinimized,
   } = useTerminal();
 
+  const stops = useIol<Record<string,unknown>[]>('/api/iol/stops', 60000, activePortfolioTab === 4);
+  const [order,setOrder] = React.useState('');
+  const status = useIol<Record<string,unknown>>('/api/iol/status?order_id='+order, 0, !!order);
   const showActivity = activePortfolioTab === 1 || activePortfolioTab === 3;
   const activity = useIol<Record<'operations'|'movements', Record<string, unknown>[]>>(
     '/api/iol/activities', 60000, showActivity
@@ -29,6 +32,7 @@ export function PortfolioLedger() {
     { id: 0, label: 'Cuenta IOL' },
     { id: 1, label: 'Operaciones' },
     { id: 3, label: 'Movimientos' },
+    { id: 4, label: 'Stops IOL' },
     { id: 2, label: 'Alertas locales (' + alerts.length + ')' },
   ];
 
@@ -60,12 +64,19 @@ export function PortfolioLedger() {
       </div>
 
       {activePortfolioTab === 0 && <IolAccount />}
+      {activePortfolioTab === 4 && <div className="text-sm">
+        <button className="text-teal-300 mr-3" onClick={stops.refresh}>Actualizar</button>
+        {stops.error ?? (!stops.data ? 'Consultando IOL…' : !stops.data.length ? 'Sin stops ni alarmas registrados en IOL.' :
+          stops.data.map((row,i)=><p key={i}>{Object.entries(row).map(([k,v])=>k+' · '+String(v)).join('  /  ')}</p>))}
+      </div>}
       {showActivity && (
         <div className="space-y-2 text-sm">
           <div className="flex gap-4 text-slate-400">
             IOL · Últimos 30 días
             <button className="text-teal-300" onClick={activity.refresh}>Actualizar</button>
           </div>
+          {order && activePortfolioTab===1 && <div><button onClick={()=>setOrder('')}>Cerrar estado</button>
+            <pre className="text-xs">{status.error ?? JSON.stringify(status.data,null,2)}</pre></div>}
           {activity.error ?? (!rows ? 'Consultando IOL…' : rows.length === 0 ? 'Sin registros en este período.' :
             rows.map((row, i) => (
               <dl key={i} className="flex flex-wrap gap-5 border-t border-white/10 py-2">
@@ -75,6 +86,7 @@ export function PortfolioLedger() {
                     <dd>{typeof v === 'object' ? JSON.stringify(v) : key.endsWith('_date') ? String(v).slice(0,10) : String(v)}</dd>
                   </div>
                 ))}
+                {activePortfolioTab===1 && !!row.transaction_id && <button className="text-teal-300" onClick={()=>setOrder(String(row.transaction_id))}>Ver estado</button>}
               </dl>
             )))}
         </div>

@@ -42,6 +42,6 @@ export interface ChatMessage {
 }
 
 export type Timeframe = '5m' | '15m' | '1h' | '4h' | '1D';
-export type PortfolioTab = 0 | 1 | 2 | 3;
+export type PortfolioTab = 0 | 1 | 2 | 3 | 4;
 export type SortMode = 0 | 1 | 2;
 export type ModalType = 'compare' | 'alert' | 'simulate' | null;

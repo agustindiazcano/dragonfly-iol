@@ -1,3 +1,4 @@
+import { DashboardPnl } from '@/components/terminal/Monitor';
 import { ChartPanel } from '@/components/terminal/ChartPanel';
 import { OrderBook } from '@/components/terminal/OrderBook';
 import { OrderTicket } from '@/components/terminal/OrderTicket';
@@ -6,6 +7,8 @@ import { Watchlist } from '@/components/terminal/Watchlist';
 
 export default function HomePage() {
   return (
+    <>
+    <DashboardPnl />
     <main className="terminal-grid">
       <Watchlist />
       <ChartPanel />
@@ -13,5 +16,6 @@ export default function HomePage() {
       <PortfolioLedger />
       <OrderBook />
     </main>
+    </>
   );
 }

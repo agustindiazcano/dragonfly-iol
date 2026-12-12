@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from time import monotonic
 from typing import Literal, get_args
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
@@ -145,7 +146,7 @@ async def connection() -> AsyncIterator[ClientSession]:
     token = os.getenv("IOL_MCP_ACCESS_TOKEN", "").strip()
     try:
         async with asyncio.timeout(35), oauth_lock:
-            if not token and await storage.get_tokens() is None:
+            if not token and await storage.renew() is None:
                 raise HTTPException(401, "Vinculá tu cuenta y elegí Solo lectura en IOL.")
             async with httpx.AsyncClient(
                 auth=None if token else iol_oauth(storage),
@@ -165,7 +166,8 @@ async def connection() -> AsyncIterator[ClientSession]:
 
 
 ReadTool = Literal["get_asset_quote", "get_options_chain", "get_portfolio",
-                   "get_price_history", "get_intraday_prices", "get_activities", "get_access_mode"]
+                   "get_price_history", "get_intraday_prices", "get_activities", "get_access_mode",
+                   "get_stop_loss_and_take_profit", "get_order_status"]
 
 
 async def query(session: ClientSession, tool: ReadTool, **params) -> dict:
@@ -235,28 +237,60 @@ async def option_symbols(session: ClientSession) -> list[str]:
     return [o["symbol"] for o in active[:4]]
 
 
+# Sólo datos de mercado. Las pestañas comparten una consulta en curso.
+class QuoteBatch:
+    def __init__(self) -> None:
+        self.prices: dict[str, Quote] = {}
+        self.finished = 0.0
+        self.task = asyncio.create_task(self.load())
+        self.task.add_done_callback(lambda t: None if t.cancelled() else t.exception())
+
+    async def load(self) -> None:
+        try:
+            await fetch_quotes(self.prices)
+        finally:
+            self.finished = monotonic()
+
+
+batch: QuoteBatch | None = None
+
+
 @local_iol.get("/quotes")
-async def quotes(response: Response) -> list[Quote]:
+async def quotes(response: Response, progressive: bool = False) -> list[Quote]:
+    global batch
     response.headers["Cache-Control"] = "no-store"
+    if batch is None or (batch.task.done() and monotonic() - batch.finished >= 15):
+        batch = QuoteBatch()
+    current = batch
+    if progressive and not current.task.done():
+        response.status_code = 202
+    else:
+        await asyncio.shield(current.task)
+    symbols = dict.fromkeys([*MARKETS, *current.prices])
+    return [current.prices[s] for s in symbols if s in current.prices]
+
+
+async def fetch_quotes(prices: dict[str, Quote]) -> None:
     async with connection() as session:
         limit = asyncio.Semaphore(4)
 
-        async def quote(symbol: str) -> Quote:
+        async def quote(symbol: str) -> None:
             async with limit:
                 data = await query(session, "get_asset_quote", market=MARKETS.get(symbol, "BCBA"),
                                    symbol=symbol, term="t1")
             trade = data["trade"]
-            return Quote(symbol=symbol, price=trade["lot_price"]["value"],
+            prices[symbol] = Quote(symbol=symbol, price=trade["lot_price"]["value"],
                          currency=trade["lot_price"]["currency"], change24h=trade["variation"],
                          volume=trade.get("total_nominal_volume"), timestamp=trade["timestamp"],
                          bids=data.get("bids") or [], asks=data.get("asks") or [])
 
-        try:
-            options = await option_symbols(session)
-        except (ValueError, KeyError, TypeError):
-            options = []
-        results = await asyncio.gather(*(quote(s) for s in [*MARKETS, *options]), return_exceptions=True)
-        return [q for q in results if isinstance(q, Quote)]
+        async def options() -> None:
+            symbols = await option_symbols(session)
+            await asyncio.gather(*(quote(s) for s in symbols), return_exceptions=True)
+
+        await asyncio.gather(*(quote(s) for s in MARKETS), options(), return_exceptions=True)
+        if not prices:
+            raise ValueError("Sin cotizaciones disponibles")
 
 
 class Candle(BaseModel):
@@ -298,6 +332,118 @@ async def history(response: Response, symbol: str, timeframe: Literal["5m", "15m
         return list(bars.values())
 
 
+from .monitor import Monitor, Rules, Alerts, LOCAL, store
+from pydantic import SecretStr, Field
+
+monitor = Monitor(connection, query)
+
+
+@local_iol.get("/stops")
+async def stops(response: Response) -> list[dict]:
+    response.headers["Cache-Control"] = "no-store"
+    async with connection() as session:
+        return (await query(session, "get_stop_loss_and_take_profit"))["result"]
+
+
+@local_iol.get("/status")
+async def order_status(order_id: int, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    async with connection() as session:
+        return await query(session, "get_order_status", order_id=order_id)
+
+
+@local_iol.get("/monitor")
+async def monitor_view(response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    monitor.watch()
+    return monitor.snapshot()
+
+
+class Command(BaseModel):
+    action: Literal["start","pause","configure","alerts","confirm","manual","link","test"]
+    rules: Rules | None = None
+    alerts: Alerts | None = None
+    symbol: str = ""
+    time: str = ""
+    side: Literal["COMPRA","VENTA"] | None = None
+    token: SecretStr | None = None
+    code: str = Field(default="",max_length=32)
+
+
+@local_iol.post("/monitor")
+async def command(cmd: Command, request: Request, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    if request.headers.get("origin") not in {"http://127.0.0.1:3000","http://localhost:3000"}:
+        raise HTTPException(403,"Solo desde la terminal local")
+    m = monitor
+    if cmd.action == "pause":
+        m.running=False
+        m.proposals.clear()
+    elif cmd.action in ("start","configure") and cmd.rules:
+        if cmd.rules.slots < len(m.positions):
+            raise HTTPException(400,"Cerrá posiciones antes de reducir el límite.")
+        if cmd.rules.fast and cmd.action=="start" and (not m.deadline or m.deadline <= datetime.now(m.deadline.tzinfo)):
+            m.deadline=datetime.now(timezone.utc)+timedelta(hours=3)
+        if not cmd.rules.fast:
+            m.deadline=None
+        for symbol, pos in m.positions.items():
+            if cmd.rules.overrides.get(symbol) != m.rules.overrides.get(symbol):
+                selected = cmd.rules.overrides.get(symbol)
+                row = next((x for x in m.rows if x["symbol"]==symbol), {})
+                pos["strategy"] = selected or row.get("strategy",pos["strategy"])
+                pos.pop("previous_score",None)
+        m.rules=cmd.rules
+        m.proposals.clear()
+        m.running=cmd.action=="start"
+        m.watch()
+    elif cmd.action=="alerts" and cmd.alerts:
+        if cmd.alerts.telegram and not (LOCAL/"telegram.json").exists():
+            raise HTTPException(400,"Vinculá Telegram primero.")
+        m.alerts=cmd.alerts
+        m.watch()
+    elif cmd.action in ("confirm","manual"):
+        s=cmd.symbol
+        item=None
+        if cmd.action=="confirm" and m.running and m.rules.mode=="agent":
+            item=m.proposals.get(s)
+        elif cmd.action=="manual" and (cmd.side=="VENTA" or m.rules.mode=="manual"):
+            row=next((r for r in m.rows if r["symbol"]==s and r.get("price")),None)
+            if cmd.side=="VENTA":
+                row=m.positions.get(s)
+            if row and cmd.side:
+                item=dict(symbol=s,side=cmd.side,price=row["price"],time=row["time"],
+                          strategy=row.get("strategy","Tendencia"),reason="Manual")
+        if not item or item["time"]!=cmd.time or not m.fill(item):
+            raise HTTPException(409,"Revisá precio, cupos, monto y posición. La señal pudo vencer.")
+        m.proposals.pop(s,None)
+    elif cmd.action=="link" and cmd.token:
+        token=cmd.token.get_secret_value().strip()
+        import re
+        if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{20,}",token) or not re.fullmatch(r"[a-f0-9]{12}",cmd.code):
+            raise HTTPException(400,"Revisá el token y el código.")
+        try:
+            async with httpx.AsyncClient(timeout=8) as client:
+                updates=(await client.get("https://api.telegram.org/bot"+token+"/getUpdates")).json()["result"]
+            chat=next(u["message"]["chat"]["id"] for u in reversed(updates)
+                      if u.get("message",{}).get("text")=="/start "+cmd.code
+                      and u["message"]["chat"]["type"]=="private")
+        except Exception:
+            raise HTTPException(400,"Mandá el código desde tu chat privado al bot y revisá el token.") from None
+        store("telegram.json",dict(token=token,chat=chat))
+    elif cmd.action=="test" and m.alerts.telegram:
+        if not await m.telegram("Wiel · Prueba de notificaciones. Sin envío de órdenes a IOL."):
+            raise HTTPException(502,"Telegram no confirmó la entrega.")
+    else:
+        raise HTTPException(400,"Configuración incompleta.")
+    m.save()
+    return m.snapshot()
+
+
 # Las rutas de cartera usan el almacenamiento OAuth compartido del backend local.
 if not os.getenv("K_SERVICE"):
     app.include_router(local_iol)
+
+    @app.on_event("startup")
+    async def recover_watch():
+        if monitor.running or monitor.positions or monitor.alerts.telegram or monitor.alerts.dots:
+            monitor.watch()

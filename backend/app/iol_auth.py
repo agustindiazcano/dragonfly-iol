@@ -1,4 +1,5 @@
 import os
+import time
 import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -34,6 +35,33 @@ class LocalTokenStorage:
 
     async def get_tokens(self) -> OAuthToken | None:
         return self._read("tokens.json", OAuthToken)
+
+    async def renew(self, force: bool = False) -> OAuthToken | None:
+        """Renovar antes del vencimiento bajo el lock de conexión del backend."""
+        tokens = await self.get_tokens()
+        if not tokens:
+            return None
+        issued = (LOCAL_AUTH / "tokens.json").stat().st_mtime
+        if not force and (not tokens.expires_in or time.time() < issued + tokens.expires_in - 75):
+            return tokens
+        info = await self.get_client_info()
+        if not info or not tokens.refresh_token:
+            return None
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.post(IOL_MCP_URL + "/token", data={
+                "grant_type": "refresh_token",
+                "client_id": info.client_id,
+                "refresh_token": tokens.refresh_token,
+            })
+        if response.status_code in (400, 401, 403):
+            return None
+        response.raise_for_status()
+        data = response.json()
+        if not data.get("refresh_token"):
+            data["refresh_token"] = tokens.refresh_token
+        updated = OAuthToken.model_validate(data)
+        await self.set_tokens(updated)
+        return updated
 
     async def set_tokens(self, tokens: OAuthToken) -> None:
         self._write("tokens.json", tokens)
