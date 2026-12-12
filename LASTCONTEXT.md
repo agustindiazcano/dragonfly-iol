@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Riesgo opcional en la simulación local
+
+Trading System permite habilitar por separado margen virtual aislado 2× para compras nuevas y compra manual de calls y puts GGAL. Ambos controles quedan apagados de fábrica. El servidor bloquea todas las entradas tras una pérdida del 10% en cualquier moneda y conserva el bloqueo al reiniciar. Se verificaron cálculos, cierres, persistencia y lectura de contratos de la cadena de IOL en un entorno aislado. El proceso local activo no se reinició.
+
 ## Chat multiturno e historial
 
 Texto y voz comparten contexto: antes de iniciar el audio se detiene el chat en curso, y el contexto restaurado se filtra para no reenviar propuestas, respuestas privadas ni errores. El historial local (hasta 20 chats, localStorage, opcional) permite abrir chats nuevos, cambiar entre ellos y borrarlos. Al cambiar de chat se revoca la autorización de cartera y se vuelve a consultar la cuenta con la nueva sesión; el panel muestra la hora de la última actualización. La última cartera se puede guardar cifrada en el equipo, por país y con consentimiento. Verificado con tsc y build de Next; no se probó con micrófono ni en Pages.

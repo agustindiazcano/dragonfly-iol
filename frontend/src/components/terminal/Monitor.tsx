@@ -11,16 +11,18 @@ type Outcome = {bonus:number;wins:number;losses:number;count:number};
 type Row = {learning?:{asset:Outcome;pair:Outcome;strategy:number;branch:number};priority:number; exploratory:boolean;basis?:string;symbol:string; market:'AR'|'US'; rank:number; volume:number; price?:number; time:string;
   strategy:string; score?:number; accepted:boolean; adx:number; rvol:number; macd:number; dea:number;
   lower:number; upper:number; scores:Record<string,number>};
-type Position = {cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
+type Position = {debt?:number;option?:OptionQuote|null;cost:number;entry:number; peak:number; price:number; qty:number; floor:number; target:number; time:string; strategy:string};
 const numbers = {
   slots:'Posiciones simultáneas', ars:'Tope por compra ARS', usd:'Tope por compra USD', entry:'Entrada ≥', exit:'Salida ≤',
   stop:'Stop loss %', trail:'Distancia trailing %', target:'Objetivo %', giveback:'Retroceso de ganancia %', fee:'Comisión por lado %'
 };
-type Rules = Record<keyof typeof numbers,number> & {entries:boolean; overrides: Record<string,string>; mode:string; strategy:string; rotate:boolean; fast:boolean; trailing:boolean; protect:boolean};
+type Rules = Record<keyof typeof numbers,number> & {leverage?:boolean;options?:boolean;entries:boolean; overrides: Record<string,string>; mode:string; strategy:string; rotate:boolean; fast:boolean; trailing:boolean; protect:boolean};
 type Alerts = {decline:number; cooldown:number; telegram:boolean; dots:boolean; trades:boolean; stops:boolean};
 type MarketPnl = {realized:number;floating:number;total:number;percent:number;count:number};
 type Total = {value:number; rate:number; time:string};
-type Snapshot = {confirmed?:Total; markets:Record<string,string>; failures:number; authRequired:boolean;
+type OptionQuote = {symbol:string;kind:'C'|'P';strike:number;expiry:string;bid:number;ask:number;time:string};
+type Budget = {limit:number;loss:number;reserved:number;available:number};
+type Snapshot = {locked?:boolean;risk?:Record<'AR'|'US',Budget>;optionQuotes?:OptionQuote[];optionError?:string;confirmed?:Total; markets:Record<string,string>; failures:number; authRequired:boolean;
   pnl: Record<'AR'|'US',MarketPnl>;
   rewards: Record<string,{wins:number;losses:number;count:number;bonus:number}>;
   deadline:string|null;
@@ -93,6 +95,8 @@ export function DashboardPnl() {
 
 export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   const feed=useIol<Snapshot>(url,4000);
+  const [contract,pick]=useState('');
+  const [lots,size]=useState(1);
   const [draft,edit]=useState<Rules>();
   const [custom,change]=useState<Alerts>();
   const settings=useRef<HTMLDetailsElement>(null);
@@ -142,6 +146,10 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
   const stale = !!feed.error || !m.last || Date.now()-Date.parse(m.last)>90000 || m.failures>0;
 
   const rows=m.rows.filter(row=>row.market===market);
+  const quotes=(m.optionQuotes??[]).filter(x=>x.ask>0&&!m.positions[x.symbol]);
+  const option=quotes.find(x=>x.symbol===contract);
+  const premium=option ? option.ask*100*lots*(1+m.rules.fee/100) : 0;
+  const overBudget=premium>Math.min(m.risk?.AR.available??0,m.cash.AR) || (option?.ask??0)*100*lots>m.rules.ars;
   const prompt='Programá una revisión periódica de alertas de Wiel cada hora. Desde mi equipo local autorizado, leé únicamente '+m.dotPath+
     '. Si hay novedades desde la última revisión, notificame en ChatGPT con hora, símbolo y motivo. Diferenciá la simulación de mi cartera IOL. Si no accedés al archivo, avisame. Nunca envíes órdenes, cambies permisos ni abras otros archivos.';
   return <section id="monitor" className="space-y-3 text-[13px] tabular-nums max-w-[1800px] mx-auto pt-2">
@@ -158,7 +166,7 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       <button className="flex items-center gap-2 rounded-lg bg-violet-300 text-slate-950 font-bold px-4 py-3"
         onClick={()=>{if(settings.current){settings.current.open=!settings.current.open;if(settings.current.open)settings.current.scrollIntoView({block:'nearest'});}}}>
         <SlidersHorizontal size={16}/> Estrategia · {m.rules.strategy}</button>
-      <button className={btn} disabled={busy} onClick={()=>apply({entries:!m.rules.entries})}>{m.rules.entries?'Pausar compras':'Habilitar compras'}</button>
+      <button className={btn} disabled={busy||m.locked} onClick={()=>apply({entries:!m.rules.entries})}>{m.rules.entries?'Pausar compras':'Habilitar compras'}</button>
       <button className={btn+' flex items-center gap-2 border border-white/10'} disabled={busy} onClick={()=>command(m.running?'pause':'start',{rules:m.rules})}>
         {m.running?<Pause size={15}/>:<Play size={15}/>}{m.running?'Pausar todo':'Iniciar bot'}</button>
       <button className={btn+' text-rose-200'} disabled={busy || !positions.length}
@@ -172,8 +180,11 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
       <span>{feed.error ?? m.phase}</span>
       {m.authRequired && <form method="post" target="_blank" rel="noopener" action={`http://127.0.0.1:${Number(process.env.NEXT_PUBLIC_WIEL_PORT||8000)}/iol/connect`}>
         <button className="text-amber-200 underline">Renovar autorización</button></form>}
-      <span>{!m.running?'Entradas y salidas automáticas pausadas, incluidos los stops.':m.rules.mode==='manual'?'Solo botones manuales. Los stops avisan.':m.rules.mode==='agent'?'Confirmá cada entrada y salida desde el agente.':m.rules.entries?'Compras y salidas automáticas':'Solo salidas automáticas'}</span>
+      <span>{m.locked?'Compras bloqueadas por pérdida del 10%.':!m.running?'Entradas y salidas automáticas pausadas, incluidos los stops.':m.rules.mode==='manual'?'Solo botones manuales. Los stops avisan.':m.rules.mode==='agent'?'Confirmá cada entrada y salida desde el agente.':m.rules.entries?'Compras y salidas automáticas':'Solo salidas automáticas'}</span>
     </div>
+    {m.locked && <p role="alert" className="rounded-xl border border-rose-400/50 bg-rose-950/60 p-3 text-rose-100">
+      Límite del 10% alcanzado. Todas las compras están bloqueadas en ambos mercados, incluso al reiniciar. Los cierres siguen disponibles.
+    </p>}
     {m.pnl && <PnlStrip data={m} rate={feed.error?null:rate}/>}
     <div className="flex gap-4 flex-wrap text-slate-300">
       <span>{m.rules.fast?'Intradiario · 1 min':'Diario'}</span>
@@ -184,6 +195,41 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
 
 
     {message && <p role="status" className="text-amber-200">{message}</p>}
+    {m.risk && <details className="rounded-xl border border-indigo-300/25 bg-indigo-950/25 p-3">
+      <summary className="cursor-pointer font-semibold">Riesgo simulado · {m.rules.leverage?'Margen 2×':'Sin apalancamiento'} · Opciones {m.rules.options?'habilitadas':'apagadas'}</summary>
+      <div className="my-3 grid gap-3 sm:grid-cols-2">
+        {(['AR','US'] as const).map(k=>{
+          const b=m.risk![k], unit=k==='AR'?'ARS':'USD';
+          return <div key={k} className="rounded-lg bg-slate-950/50 p-3">
+            <b>{unit} · Límite {money(b.limit,unit)}</b>
+            <p>Reservado {money(b.reserved,unit)} · Pérdidas {money(b.loss,unit)}</p>
+            <p className="text-sky-200">Disponible para riesgo {money(m.locked?0:b.available,unit)}</p>
+          </div>;
+        })}
+      </div>
+      <p className="mb-3 text-slate-300">Margen y primas comparten el 10% inicial de cada moneda. Las ganancias no reponen pérdidas. Si se pierde ese 10% en una moneda, se bloquean todas las entradas. La simulación 2× no cobra intereses.</p>
+      <div className="flex gap-3 flex-wrap">
+        <button className={btn} disabled={busy||(!m.rules.leverage&&m.locked)} aria-pressed={!!m.rules.leverage}
+          onClick={()=>apply({leverage:!m.rules.leverage})}>{m.rules.leverage?'Desactivar':'Activar'} margen aislado 2× para nuevas compras de acciones</button>
+        <button className={btn} disabled={busy||(!m.rules.options&&m.locked)} aria-pressed={!!m.rules.options}
+          onClick={()=>apply({options:!m.rules.options})}>{m.rules.options?'Desactivar':'Activar'} compra manual de opciones GGAL</button>
+      </div>
+      {m.rules.options && !m.locked && <div className="mt-3 space-y-2">
+        <p>Solo compras simuladas sin financiación. Cada lote equivale a 100 unidades. Se compra a la oferta y se cierra a la demanda. Al vencer se liquida el valor intrínseco.</p>
+        {m.optionError && <p className="text-amber-300">{m.optionError}</p>}
+        <div className="flex flex-wrap gap-3 items-end">
+          <label>Contrato GGAL<select value={option?.symbol??''} className={field} onChange={e=>pick(e.target.value)}>
+            <option value="">{quotes.length?'Elegí un contrato':'Sin ofertas vigentes'}</option>
+            {quotes.map(q=><option key={q.symbol} value={q.symbol}>{q.symbol} · {q.kind==='C'?'Call':'Put'} · {fmt(q.strike)} · {q.expiry.slice(0,10)}</option>)}
+          </select></label>
+          <label>Lotes<input type="number" min={1} max={10000} step={1} value={lots} onChange={e=>size(Number(e.target.value))} className={field}/></label>
+          <button className={btn} disabled={busy||!!m.optionError||!option||!Number.isInteger(lots)||lots<1||lots>10000||overBudget||!m.rules.entries||m.pnl.AR.count>=10||positions.length>=m.rules.slots}
+            onClick={()=>option&&command('buy_option',{symbol:option.symbol,time:option.time,lots})}>Simular compra</button>
+        </div>
+        {(positions.length>=m.rules.slots||m.pnl.AR.count>=10)&&<p>Sin cupos disponibles. Cerrá una posición para liberar un cupo.</p>}
+        {option&&<p>Oferta {fmt(option.ask)} · Demanda {fmt(option.bid)} · Total con comisión {money(premium,'ARS')} {overBudget?'· Supera el límite disponible':''}</p>}
+      </div>}
+    </details>}
     <details ref={settings} className="rounded-lg bg-white/5 p-3">
       <summary className="cursor-pointer font-semibold">Estrategias, capital y salidas</summary>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-3">
@@ -214,13 +260,13 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
             <thead className="sticky top-0 bg-[#142137] text-slate-300"><tr>{['Activo','Estrategia','Entrada','Precio','PnL abierto','Stop','Objetivo',''].map(t=><th key={t} className="px-2 py-2">{t}</th>)}</tr></thead>
             <tbody>{positions.map(([s,v])=>{
               const row=m.rows.find(x=>x.symbol===s);
-              const sync=row?.time===v.time && row.price===v.price && !!row.scores && Date.now()-Date.parse(v.time)<120000;
+              const sync=(!!v.option || (row?.time===v.time && row.price===v.price && !!row.scores)) && Date.now()-Date.parse(v.time)<120000;
               return <tr key={s} className="border-t border-white/5 hover:bg-white/5">
-                <td className="text-left px-3 py-1.5"><b>{s}</b> × {v.qty}
-                  <div className={sync?'text-teal-300 text-[10px]':'text-amber-300 text-[10px]'}>{sync?row?.basis:'Sin sincronizar'} · {v.time.slice(11,19)}</div></td>
-                <td>{strategyPicker(s,v.strategy)}</td>
+                <td className="text-left px-3 py-1.5"><b>{s}</b> × {v.qty}{v.debt?' · 2×':''}
+                  <div className={sync?'text-teal-300 text-[10px]':'text-amber-300 text-[10px]'}>{sync?(v.option?'Demanda':row?.basis):'Sin sincronizar'} · {v.time.slice(11,19)}</div></td>
+                <td>{v.option?<>GGAL · {v.strategy} · {v.qty/100} lotes</>:strategyPicker(s,v.strategy)}</td>
                 <td className="px-2">{fmt(v.entry)}</td><td className="px-2">{fmt(v.price)}</td>
-                <td className="px-2 font-semibold"><Result value={v.price*v.qty-v.cost} currency={currency(s)}/></td>
+                <td className="px-2 font-semibold"><Result value={Math.max(0,v.price*v.qty-(v.debt??0))-v.cost} currency={currency(s)}/></td>
                 <td className="px-2 text-rose-200">{fmt(v.floor)}</td><td className="px-2 text-teal-200">{fmt(v.target)}</td>
                 <td><button className="mx-2 px-2 py-1 rounded-md border border-white/15 hover:bg-rose-400/20" disabled={busy} onClick={()=>command('manual',{side:'VENTA',symbol:s,time:v.time})}>Cerrar</button></td>
               </tr>;
@@ -267,7 +313,7 @@ export function Monitor({chat=false,rate}:{chat?:boolean;rate?:number|null}) {
               Activo {x.learning.asset.bonus} · Estrat. {x.learning.strategy} · Par {x.learning.pair.bonus} · Rama {x.learning.branch}
             </small>}
           </td>
-          <td>{m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.exploratory?'Rotación':x.accepted?'Apta':'Esperar'}</td></>}
+          <td>{m.locked?'Bloqueada':m.rules.mode==='manual'?<button className={btn} disabled={busy||!!m.positions[x.symbol]||!m.rules.entries} onClick={()=>command('manual',{side:'COMPRA',symbol:x.symbol,time:x.time})}>Simular compra</button>:x.exploratory?'Rotación':x.accepted?'Apta':'Esperar'}</td></>}
         </tr>)}</tbody>
       </table>
     </div>
