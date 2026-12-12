@@ -98,8 +98,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ### Avance Agente 3 · Repositorio execution_audit
 - **Implementado (`backend/app/execution/audit.py`)**: contratos Pydantic v2 (`ExecutionAuditEntry` con `extra="forbid"`, `AuditRecordResult`, `AuditPage`), validación y exclusión de datos sensibles (`sanitize_audit_metadata`, `to_public_dict()`, rechazo de secretos/tokens/JWT/saltos de línea), helper `format_paper_idempotency_key`, repositorio PostgreSQL transaccional y paginado (`PostgresExecutionAuditRepository` con `pg_advisory_xact_lock` por `(mode, iol_order_id)`) y `InMemoryExecutionAuditRepository`.
 - **Pendiente**:
-  - Validar `PostgresExecutionAuditRepository` contra una instancia PostgreSQL 16 en vivo (no había instancia local disponible en `127.0.0.1:5432`; se validó el SQL y flujo transaccional con conexión simulada).
-  - Integrar el repositorio en el ejecutor simulado (`execute_deterministic_order`, tarea #20) y en los endpoints/dashboard de auditoría (tarea #21).
+  - ✅ Validada la persistencia de simulaciones, rechazos y deduplicación con PostgreSQL 16.16 local y FastMCP.
+  - Exponer la auditoría en endpoints y dashboard (tarea #21).
   - Evaluar en una migración futura de `backend/db/schema.sql` agregar un índice único parcial `UNIQUE (mode, iol_order_id) WHERE iol_order_id IS NOT NULL` como segunda línea de defensa adicional al `pg_advisory_xact_lock`.
 
 ### Avance Agente 2 · Ejecución determinística paper
@@ -107,7 +107,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - Bloqueo duro: cualquier ejecución con `dry_run is not True` lanza `LiveExecutionNotAllowedError`; no hay llamadas a IOL ni órdenes reales.
 - Reutiliza `backend/app/execution/risk.py` (`TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost`, `estimate_net_expected_edge`) para costos ida y vuelta, slippage y `net_expected_edge`, además de validar `max_order_notional`, `max_daily_notional` y `min_net_expected_edge`.
 - Contrato de idempotencia acordado con `execution/audit.py` (Agente 3): prefijo obligatorio `paper:` (`paper:<sha256[:24]>` o `paper:<sanitized>`), deduplicación en memoria (`idempotency_store`) y por protocolo estructural (`AuditRepositoryProtocol`: `find_by_idempotency_key` + `record_execution`).
-- Pendiente: conectar `execute_deterministic_order` al repositorio real de `execution/audit.py`, FastAPI y FastMCP (Tarea 19/20).
+- ✅ [PaperOrderAdapter](backend/app/mcp_server/paper_adapter.md) conecta el ejecutor a PostgreSQL mediante inyección en FastMCP local. Queda activar el adaptador por defecto en el servidor stdio, validar C5 y coordinar FastAPI.
 
 ### Avance Agente 5 · Persistencia DSL y toggle daytrading
 - **Hecho:** implementado `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` (tabla `strategies`) y configuración/toggle `daytrading_enabled` (tabla `system_config`), incluyendo `LiveModeNotAllowedError`, modelos Pydantic v2 (`StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`), protocolo `SettingsStore`, `PostgresSettingsRepository` (transaccional con `psycopg` 3 y `Jsonb`) e `InMemorySettingsRepository`.

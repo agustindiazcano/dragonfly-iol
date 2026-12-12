@@ -86,6 +86,13 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
 - **Validación**: se validaron en Python (`PYTHONPATH=backend`) los modelos/rechazo de secretos, la idempotencia/paginación en `InMemoryExecutionAuditRepository` y las consultas/transacciones de `PostgresExecutionAuditRepository` con conexión simulada; queda pendiente probar contra PostgreSQL en vivo al no haber instancia local en `127.0.0.1:5432`.
 
 ### Avance Agente 2 · Ejecución determinística paper
+
+#### Integración de simulación y auditoría en MCP local
+
+Se inyectó [PaperOrderAdapter](backend/app/mcp_server/paper_adapter.md) en FastMCP 4.0.10 para una validación manual sobre PostgreSQL 16.16 local con el esquema del repo. Para el símbolo sintético SYN, 2 unidades a 100 dieron SIMULATED y el reintento devolvió DUPLICATE con referencia al único registro. Con un límite de 1000, 11 unidades a 100 dieron REJECTED en otra fila. El bloqueo de dry_run=False, los campos ausentes y el símbolo inexistente dejaron intacta la auditoría. Falta activar el adaptador por defecto desde el PR del servidor stdio.
+
+#### Motor de simulación previo
+
 - Se implementó `backend/app/execution/paper.py` (rama `feat/execution-paper`) con `execute_deterministic_order` exclusivamente para simulación (`mode="PAPER"`, `dry_run=True`), sin llamadas a IOL ni secretos.
 - **Seguridad:** `LiveExecutionNotAllowedError(ValueError)` se lanza siempre que `dry_run is not True` (incluyendo `dry_run=False` por `kwargs` o `PaperOrderRequest`).
 - **Riesgo y costos:** reutiliza `TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost` y `estimate_net_expected_edge` de `backend/app/execution/risk.py`; valida `max_order_notional`, `daily_notional_used + notional <= max_daily_notional` y `net_expected_edge >= min_net_expected_edge`, devolviendo `status="REJECTED"` con `reasons` explicativas y auditando `action="REJECTED"` si hay repositorio.
