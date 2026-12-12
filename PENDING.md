@@ -31,11 +31,13 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py` | 3, 4, 6 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV y cálculo de MACD, DEA, histograma, bandas de Bollinger y BBW en `backend/app/quant/trend.py` implementados; también ADX, +DI, -DI y Choppiness en `backend/app/quant/direction.py`; también RVOL y ADR% en `backend/app/quant/activity.py` | 3, 4, 6 |
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC _(módulo puro `backend/app/quant/betas.py` implementado; falta integrar con warm-start/DB)_ | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking *(en curso: cálculo puro en `backend/app/quant/volume.py`; pendiente persistencia en `volume_rankings` y actualización real en `assets.is_tracked`)* | 7 |
 
 ✅ **Tarea #4 completada.** El conector OAuth2 de IOL API v2 está implementado. Queda pendiente validar la autenticación en sandbox.
+
+🟡 **Avance parcial (tareas #7 y #12 siguen pendientes):** se implementó el módulo puro `backend/app/quant/activity.py` (RVOL diario e intradiario por franja horaria, ADR% en puntos porcentuales y evaluación del filtro RVOL/ADR% para daytrading).
 
 ## Fase 2 · Motor y backtest
 _Ver `PLANIFICACION.md`, secciones 10 a 13._

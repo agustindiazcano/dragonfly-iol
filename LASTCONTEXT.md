@@ -17,6 +17,8 @@ La tarea 9 incorporó el ranking Top 10/20 y los candidatos a tracking en `backe
 
 La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC. Queda pendiente integrarlos al warm start.
 
+Las tareas 7 y 12 avanzaron con el cálculo de RVOL diario e intradiario, ADR% y el filtro de actividad para daytrading en `backend/app/quant/activity.py`.
+
 ## Decisiones
 - FastAPI consulta `get_portfolio` en el MCP oficial de IOL. Next.js presenta los datos mediante una ruta local del servidor.
 - El botón Vincular IOL inicia OAuth desde la terminal local. Elegir Solo lectura en IOL. Los tokens se guardan en el backend local.
@@ -28,7 +30,7 @@ Completar el consentimiento OAuth y verificar la consulta de cartera con la cuen
 ## Contexto de integraciones previas
 Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/contracts.py`. El snapshot admite métricas nulas durante el calentamiento y distingue los timeframes. El siguiente paso es integrar los contratos con el stack y el motor quant.
 
-La tarea 7 incorporó EMA, MACD, DEA, histograma y bandas de Bollinger con BBW en `backend/app/quant/trend.py`. El módulo usa Python estándar, inicializa EMA mediante SMA, calcula Bollinger con desvío poblacional y reinicia el calentamiento ante datos faltantes o no finitos. Quedan pendientes el warm start de 180 días, RVOL, ADR%, ADX/+DI/-DI y Choppiness.
+La tarea 7 incorporó EMA, MACD, DEA, histograma y bandas de Bollinger con BBW en `backend/app/quant/trend.py`. El módulo usa Python estándar, inicializa EMA mediante SMA, calcula Bollinger con desvío poblacional y reinicia el calentamiento ante datos faltantes o no finitos. Quedan pendientes la carga histórica de 180 días y la integración de los indicadores con la base.
 
 ## Decisiones
 - Stack: Next.js + TS (front), FastAPI (back), PostgreSQL con persistencia OHLCV mediante psycopg 3, MCP de InvertirOnline.
