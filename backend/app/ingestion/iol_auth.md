@@ -2,6 +2,12 @@
 
 La API v2 de la planificación usa un formulario OAuth2 en `POST /token`. Los recursos autenticados de esa API viven bajo `/api/v2/`. La plataforma nueva ofrece su propio endpoint JSON `POST /auth/token` en otro dominio. [Colección oficial de la API v2](https://developers.invertironline.com/) · [Autenticación de la plataforma nueva](https://developers.iolinversiones.com/docs/auth).
 
+Instalá las dependencias del conector desde la raíz del repositorio.
+
+~~~sh
+python -m pip install -r backend/requirements-iol.txt
+~~~
+
 Creá una instancia de `IOLAuth` por cuenta y bucle de eventos. El código que la configura debe obtener las credenciales desde Secret Manager o variables de entorno inyectadas. El siguiente ejemplo carga una cuenta de sandbox.
 
 ```python
