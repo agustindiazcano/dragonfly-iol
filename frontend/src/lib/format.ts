@@ -26,6 +26,11 @@ export function fmtQty(q: number): string {
   return String(Number(q.toFixed(6)));
 }
 
+export function assetPath(path: string): string {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+  return `${base}${path}`;
+}
+
 const argentinaTime = new Intl.DateTimeFormat('es-AR', {
   timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });

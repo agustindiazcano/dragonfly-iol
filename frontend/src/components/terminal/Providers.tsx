@@ -3,6 +3,7 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { Maximize2, MessageSquareCode } from 'lucide-react';
+import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
 import { AgentDrawer } from '@/components/terminal/AgentDrawer';
 import { Header } from '@/components/terminal/Header';
@@ -13,8 +14,19 @@ function SequoiaWallpaper() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-gradient-to-br from-[#070b1a] via-[#0d1936] to-[#130e2c]"
+      className="bg-noise pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-gradient-to-br from-[#070b14] via-[#0c1428] to-[#110c24]"
     >
+      {/* Ambient CSS Aurora Blobs (zero WebGL overhead) */}
+      <div className="aurora-blob absolute -top-28 -right-24 w-[520px] h-[520px] rounded-full bg-[#38bdf8]/[0.12] blur-[115px]" />
+      <div
+        className="aurora-blob absolute -bottom-32 -left-24 w-[560px] h-[560px] rounded-full bg-[#a855f7]/[0.11] blur-[120px]"
+        style={{ animationDelay: '-8s' }}
+      />
+      <div
+        className="aurora-blob absolute top-1/3 left-1/2 -translate-x-1/2 w-[420px] h-[420px] rounded-full bg-[#34d399]/[0.06] blur-[125px]"
+        style={{ animationDelay: '-14s' }}
+      />
+      <div className="bg-dot-pattern absolute inset-0 opacity-70" />
       <svg
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
@@ -54,25 +66,63 @@ function SequoiaWallpaper() {
 }
 
 function FloatingAgentButton() {
-  const { isAgentOpen, openAgent } = useTerminal();
+  const { isAgentOpen, openAgent, isEvangelionMode } = useTerminal();
   if (isAgentOpen) return null;
 
+  if (isEvangelionMode) {
+    return (
+      <div className="fixed right-4 bottom-5 z-25">
+        <EvaButton
+          type="button"
+          variant="primary"
+          onClick={openAgent}
+          className="inline-flex items-center gap-2 px-4 py-2.5 shadow-[0_0_16px_rgba(240,135,36,0.5)]"
+        >
+          <span className="w-2 h-2 bg-[#060405] eu-blink" />
+          <MessageSquareCode className="w-4 h-4" />
+          <span>MAGI IA // CHAT</span>
+        </EvaButton>
+      </div>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      onClick={openAgent}
-      title="Hablar con el Agente IA"
-      className="fixed right-4 bottom-5 z-25 inline-flex items-center gap-2 bg-[#b8a0ff]/90 backdrop-blur-xl text-[#140d31] font-bold px-4 py-3 rounded-full border border-white/30 shadow-[0_18px_36px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.45)] hover:brightness-105 active:scale-[0.97] transition cursor-pointer"
-    >
-      <MessageSquareCode className="w-4 h-4" />
-      <span>Chat Agente IA</span>
-    </button>
+    <div className="fixed right-4 bottom-5 z-25 border-beam-wrap shadow-[0_18px_36px_-8px_rgba(0,0,0,0.65)]">
+      <button
+        type="button"
+        onClick={openAgent}
+        title="Hablar con el Agente IA"
+        className="inline-flex items-center gap-2 bg-[#16132b]/95 backdrop-blur-xl text-[#eef3fc] font-semibold px-4 py-2.5 rounded-full hover:bg-[#1e193b] active:scale-[0.97] transition cursor-pointer"
+      >
+        <span className="w-2 h-2 rounded-full bg-[#b8a0ff] shadow-[0_0_8px_#b8a0ff] animate-pulse" />
+        <MessageSquareCode className="w-4 h-4 text-[#b8a0ff]" />
+        <span className="text-[13px]">Chat Agente IA</span>
+      </button>
+    </div>
   );
 }
 
 function MinimizedDock() {
-  const { minimizedPanels, restorePanel } = useTerminal();
+  const { minimizedPanels, restorePanel, isEvangelionMode } = useTerminal();
   if (minimizedPanels.length === 0) return null;
+
+  if (isEvangelionMode) {
+    return (
+      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 bg-[#0b0607] border border-[#f08724]/60 shadow-[0_0_20px_rgba(240,135,36,0.25)]">
+        {minimizedPanels.map((panel) => (
+          <EvaButton
+            key={panel.id}
+            type="button"
+            variant="secondary"
+            onClick={() => restorePanel(panel.id)}
+            className="inline-flex items-center gap-2 px-3 py-1"
+          >
+            <span>RESTORE: {panel.label}</span>
+          </EvaButton>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-2 rounded-[20px] bg-[rgba(28,32,44,0.72)] backdrop-blur-2xl border border-white/20 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.28)]">
@@ -93,6 +143,41 @@ function MinimizedDock() {
   );
 }
 
+function ShellFrame({ children }: { children: React.ReactNode }) {
+  const { isEvangelionMode } = useTerminal();
+
+  if (isEvangelionMode) {
+    return (
+      <div className="eu-shell eu-crt-grid eu-scanlines min-h-screen">
+        <Header />
+        <div className="px-3 py-1 bg-[#12090a] border-b border-[#f08724]/35 flex flex-wrap items-center justify-between gap-2 text-[10.5px] uppercase tracking-wider text-[#f08724]/85">
+          <span>CENTRAL DOGMA // LCL PURITY 99.8% // UMBILICAL: CONNECTED</span>
+          <span className="text-[#5ee39b]">PILOTS: IKARI · AYANAMI · SORYU // MAGI ONLINE</span>
+        </div>
+        <TickerTape />
+        {children}
+        <MinimizedDock />
+        <FloatingAgentButton />
+        <AgentDrawer />
+        <Modals />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <SequoiaWallpaper />
+      <Header />
+      <TickerTape />
+      {children}
+      <MinimizedDock />
+      <FloatingAgentButton />
+      <AgentDrawer />
+      <Modals />
+    </>
+  );
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname === '/mcp') {
@@ -106,14 +191,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <TerminalProvider>
-      <SequoiaWallpaper />
-      <Header />
-      <TickerTape />
-      {children}
-      <MinimizedDock />
-      <FloatingAgentButton />
-      <AgentDrawer />
-      <Modals />
+      <ShellFrame>{children}</ShellFrame>
     </TerminalProvider>
   );
 }

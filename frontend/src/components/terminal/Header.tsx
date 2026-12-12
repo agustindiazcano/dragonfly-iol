@@ -3,10 +3,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bot, Plug, Sparkles } from 'lucide-react';
+import { Bot, Plug, Sparkles, Zap } from 'lucide-react';
+import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
+import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
+import { WieldLogo } from '@/components/terminal/WieldLogo';
 import { useTerminal } from '@/context/TerminalContext';
-import { fmt } from '@/lib/format';
+import { assetPath, fmt } from '@/lib/format';
 
 type NavSection = 'mercado' | 'cartera' | 'ordenes' | 'alertas';
 
@@ -19,6 +22,8 @@ export function Header() {
     isLiveEnabled,
     setIsLiveEnabled,
     restorePanel,
+    isEvangelionMode,
+    toggleEvangelionMode,
   } = useTerminal();
 
   const pathname = usePathname();
@@ -80,6 +85,99 @@ export function Header() {
     }`;
   };
 
+  if (isEvangelionMode) {
+    return (
+      <header className="sticky top-0 z-20 bg-[#0b0607] border-b border-[#f08724]/60">
+        <div className="h-1.5 eu-hazard" />
+        <div className="flex flex-wrap items-center gap-3 px-[2%] py-2">
+          <Link href="/" onClick={() => setActiveNav('mercado')} className="flex items-center gap-2">
+            <WieldLogo eva size={26} />
+            <EvaStatusPlate status="NOMINAL" label="NERV HQ // TOKYO-3" />
+            <strong className="eu-telop text-[22px] font-bold text-[#f08724] tracking-wider">
+              WIELD <span className="text-[#4c96ff] text-[11px]">PATTERN: BLUE</span>
+            </strong>
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-[#f08724]/45" />
+            <img
+              src={assetPath('/logos/iol.svg')}
+              className="w-[95px] h-auto brightness-110"
+              width="95"
+              height="23"
+              alt="IOL invertironline"
+            />
+          </Link>
+
+          <div className="flex-1" />
+
+          <nav className="flex flex-wrap items-center gap-1">
+            <EvaButton
+              variant={!isTradingSystem && activeNav === 'mercado' ? 'primary' : 'secondary'}
+              onClick={() => navigateAndScroll('mercado', 'center', 'chart')}
+            >
+              Mercado
+            </EvaButton>
+            <EvaButton
+              variant={!isTradingSystem && activeNav === 'cartera' ? 'primary' : 'secondary'}
+              onClick={() => goPortfolioTab('cartera', 0)}
+            >
+              Cartera
+            </EvaButton>
+            <EvaButton
+              variant={!isTradingSystem && activeNav === 'ordenes' ? 'primary' : 'secondary'}
+              onClick={() => goPortfolioTab('ordenes', 1)}
+            >
+              Operaciones
+            </EvaButton>
+            <EvaButton
+              variant={!isTradingSystem && activeNav === 'alertas' ? 'primary' : 'secondary'}
+              onClick={() => goPortfolioTab('alertas', 2)}
+            >
+              Alertas
+            </EvaButton>
+            <Link
+              href={isTradingSystem ? '/' : '/trading-system'}
+              className="eu-btn px-3 py-1.5 text-[12px] inline-flex items-center gap-1.5"
+              data-variant={isTradingSystem ? 'nominal' : 'secondary'}
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span>Trading System</span>
+            </Link>
+          </nav>
+
+          <div className="flex-1 hidden md:block" />
+
+          <div className="flex items-center gap-2 ml-auto sm:ml-0">
+            <div className="hidden xl:block">
+              <EvaCountdown />
+            </div>
+            <EvaBadge tone="blue" className="hidden lg:inline-flex">
+              EVA-01 SYNC 94.2%
+            </EvaBadge>
+            <EvaBadge tone="amber" className="hidden lg:inline-flex">
+              TC {argentina.data?.exchange_rate ? fmt(argentina.data.exchange_rate) : '—'}
+            </EvaBadge>
+            <EvaSwitch
+              checked={isLiveEnabled}
+              onChange={setIsLiveEnabled}
+              label={isLiveEnabled ? 'SYNC' : 'HALT'}
+            />
+            <EvaButton
+              type="button"
+              variant="emergency"
+              onClick={toggleEvangelionMode}
+              className="inline-flex items-center gap-1"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>Modo Evangelion: ON</span>
+            </EvaButton>
+            <EvaButton type="button" variant="primary" onClick={openAgent}>
+              MAGI IA
+            </EvaButton>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="macos-glass-bar sticky top-0 z-20 flex flex-wrap items-center gap-2 sm:gap-[18px] px-[2%] py-2.5">
       <div className="flex items-center gap-3">
@@ -88,11 +186,12 @@ export function Header() {
           onClick={() => setActiveNav('mercado')}
           className="flex items-center gap-2 text-left"
         >
-          <strong className="text-[20px] tracking-[-0.03em] font-bold text-white/95">
-            <em className="not-italic text-[#5AC8FA]">◢◤</em> Wield
+          <WieldLogo size={28} />
+          <strong className="text-[19px] tracking-[-0.03em] font-bold text-white/95">
+            Wield
           </strong>
           <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
-          <img src="/logos/iol.svg" className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
+          <img src={assetPath('/logos/iol.svg')} className="w-[105px] h-auto" width="105" height="25" alt="IOL invertironline" />
         </Link>
       </div>
 
@@ -164,13 +263,22 @@ export function Header() {
             accentColor="#42dfb1"
           />
         </div>
-        <button
+        <ShimmerButton
           type="button"
+          variant="agent"
           onClick={openAgent}
-          className="inline-flex items-center gap-1.5 bg-[#b8a0ff]/90 text-[#140d31] font-bold px-3.5 py-1.5 rounded-full border border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.45)] hover:brightness-105 active:scale-[0.97] transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 !rounded-full text-[12.5px]"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Agente</span>
+        </ShimmerButton>
+        <button
+          type="button"
+          onClick={toggleEvangelionMode}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold border border-[#f08724]/50 bg-[#f08724]/15 text-[#f08724] hover:bg-[#f08724] hover:text-[#060405] transition cursor-pointer"
+        >
+          <Zap className="w-3.5 h-3.5" />
+          <span>Modo Evangelion</span>
         </button>
       </div>
     </header>

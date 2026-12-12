@@ -61,6 +61,8 @@ interface TerminalContextValue {
   minimizePanel: (id: string, label: string) => void;
   restorePanel: (id: string) => void;
   isPanelMinimized: (id: string) => boolean;
+  isEvangelionMode: boolean;
+  toggleEvangelionMode: () => void;
   candles: CandlePoint[];
   historySource: string;
   timeframe: Timeframe;
@@ -87,6 +89,8 @@ function makeId(prefix: string): string {
 
 export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [isLiveEnabled, setIsLiveEnabled] = useState(true);
+  const [isEvangelionMode, setIsEvangelionMode] = useState(false);
+  const toggleEvangelionMode = useCallback(() => setIsEvangelionMode((p) => !p), []);
   const pathname = usePathname();
   const [symbol, setSymbol] = useState('GGAL');
   const quotes = useIol<RawQuote[]>('/api/market/quotes?progressive=true', 30000, isLiveEnabled);
@@ -422,6 +426,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
     sendChatMessage, openModal, closeModal, activeView, setActiveView, isLiveEnabled,
     setIsLiveEnabled, minimizedPanels, minimizePanel, restorePanel, isPanelMinimized,
+    isEvangelionMode, toggleEvangelionMode,
   };
 
   return <TerminalContext.Provider value={value}>

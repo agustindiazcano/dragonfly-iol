@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-wield-bg: #070b17;
-  --color-wield-panel: rgba(30, 34, 46, 0.72);
-  --color-wield-header: rgba(22, 24, 34, 0.62);
-  --color-wield-input: rgba(12, 16, 28, 0.65);
+  --color-wield-bg: #070b14;
+  --color-wield-panel: rgba(17, 22, 34, 0.68);
+  --color-wield-header: rgba(14, 18, 28, 0.62);
+  --color-wield-input: rgba(0, 0, 0, 0.38);
   --color-wield-surface: rgba(255, 255, 255, 0.06);
-  --color-wield-line: rgba(255, 255, 255, 0.12);
-  --color-wield-border: rgba(255, 255, 255, 0.16);
-  --color-wield-text: rgba(255, 255, 255, 0.92);
-  --color-wield-dim: rgba(235, 235, 245, 0.62);
-  --color-wield-up: #42dfb1;
-  --color-wield-down: #ff768c;
+  --color-wield-line: rgba(255, 255, 255, 0.10);
+  --color-wield-border: rgba(255, 255, 255, 0.14);
+  --color-wield-text: rgba(255, 255, 255, 0.94);
+  --color-wield-dim: rgba(226, 232, 240, 0.60);
+  --color-wield-up: #34d399;
+  --color-wield-down: #fb7185;
   --color-wield-blue: #0a84ff;
   --color-wield-agent: #b8a0ff;
   --color-wield-agent-text: #140d31;
@@ -19,13 +19,13 @@
 
 :root {
   color-scheme: dark;
-  --bg: #070b17;
-  --panel: rgba(30, 34, 46, 0.70);
-  --header: rgba(22, 24, 34, 0.58);
-  --line: rgba(255, 255, 255, 0.12);
-  --dim: rgba(235, 235, 245, 0.62);
-  --up: #42dfb1;
-  --down: #ff768c;
+  --bg: #070b14;
+  --panel: rgba(17, 22, 34, 0.68);
+  --header: rgba(14, 18, 28, 0.58);
+  --line: rgba(255, 255, 255, 0.10);
+  --dim: rgba(226, 232, 240, 0.60);
+  --up: #34d399;
+  --down: #fb7185;
   --blue: #0a84ff;
   --agent: #b8a0ff;
   --agent-text: #140d31;
@@ -40,7 +40,7 @@ html,
 body {
   margin: 0;
   background-color: var(--bg);
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.94);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   font-size: 13.5px;
   font-variant-numeric: tabular-nums;
@@ -51,54 +51,83 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* macOS Sequoia / Liquid Glass Surface Materials */
+/* Tactile SVG Noise / Grain Overlay (anti-banding on dark glass) */
+.bg-noise::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  opacity: 0.028;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Magic UI DotPattern SVG with radial fade mask */
+.bg-dot-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, black 30%, transparent 85%);
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 35%, black 30%, transparent 85%);
+}
+
+/* macOS Sequoia / Liquid Glass Surface Materials + Rim Light */
 .macos-glass {
-  background: rgba(28, 32, 44, 0.68);
+  position: relative;
+  background: rgba(17, 22, 34, 0.66);
   backdrop-filter: blur(28px) saturate(185%);
   -webkit-backdrop-filter: blur(28px) saturate(185%);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
   border-radius: 16px;
   box-shadow:
-    0 24px 52px -12px rgba(0, 0, 0, 0.45),
-    0 8px 20px -6px rgba(0, 0, 0, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition: border-color 0.2s var(--ease-macos), box-shadow 0.2s var(--ease-macos);
+    0 24px 52px -12px rgba(0, 0, 0, 0.50),
+    0 8px 20px -6px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  transition: border-color 0.22s var(--ease-macos), box-shadow 0.22s var(--ease-macos);
 }
 
 .macos-glass-bar {
-  background: rgba(20, 22, 32, 0.58);
+  background: rgba(13, 17, 27, 0.62);
   backdrop-filter: blur(24px) saturate(185%);
   -webkit-backdrop-filter: blur(24px) saturate(185%);
-  border-bottom: 0.5px solid rgba(255, 255, 255, 0.10);
-  box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.06);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.05);
 }
 
 .macos-inset {
-  background: rgba(12, 15, 26, 0.52);
-  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.36);
+  border: 0.5px solid rgba(255, 255, 255, 0.10);
   border-radius: 10px;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.macos-inset:focus {
+.macos-inset:focus,
+.macos-inset:focus-within {
   outline: none;
   border-color: #0a84ff;
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(10, 132, 255, 0.22);
+}
+
+.macos-divider {
+  height: 1px;
+  width: 100%;
+  border: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
 }
 
 .macos-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
   border-radius: 9px;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.90);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition: background 0.15s var(--ease-macos), transform 0.12s var(--ease-macos), border-color 0.15s;
 }
 
 .macos-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .macos-btn:active {
@@ -109,9 +138,10 @@ body {
   display: flex;
   gap: 3px;
   padding: 3px;
-  background: rgba(12, 15, 26, 0.48);
-  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.38);
+  border: 0.5px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .macos-seg-btn {
@@ -120,19 +150,142 @@ body {
   border-radius: 7px;
   font-size: 12.5px;
   font-weight: 500;
-  color: rgba(235, 235, 245, 0.65);
-  transition: background 0.15s var(--ease-macos), color 0.15s;
+  color: rgba(226, 232, 240, 0.62);
+  transition: background 0.16s var(--ease-macos), color 0.16s;
   cursor: pointer;
 }
 
 .macos-seg-btn:hover {
-  color: rgba(255, 255, 255, 0.92);
+  color: rgba(255, 255, 255, 0.95);
 }
 
 .macos-seg-btn.active {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+/* React Bits SpotlightCard zero-rerender glow */
+.spotlight-surface {
+  position: relative;
+  overflow: hidden;
+}
+
+.spotlight-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spotlight-color, rgba(56, 189, 248, 0.11)),
+    transparent 70%
+  );
+  z-index: 0;
+}
+
+.spotlight-surface:hover::after {
+  opacity: 1;
+}
+
+.spotlight-surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Uiverse / Magic UI Shimmer Button */
+.shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-16deg) translateX(-180%);
+  transition: transform 0.75s var(--ease-macos);
+  pointer-events: none;
+}
+
+.shimmer-btn:hover::after {
+  transform: skewX(-16deg) translateX(340%);
+}
+
+/* Aceternity HoverBorderGradient Pill */
+.hover-gradient-pill {
+  position: relative;
+  background: rgba(255, 255, 255, 0.05);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  transition: border-color 0.25s ease, background 0.25s ease, transform 0.15s ease, box-shadow 0.25s ease;
+}
+
+.hover-gradient-pill:hover {
+  background: rgba(255, 255, 255, 0.10);
+  border-color: rgba(90, 200, 250, 0.55);
+  box-shadow: 0 0 20px -4px rgba(90, 200, 250, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+/* Tremor Semantic Ring Badges */
+.tremor-badge-up {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.24);
+}
+
+.tremor-badge-down {
+  background: rgba(251, 113, 133, 0.12);
+  color: #fb7185;
+  box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.24);
+}
+
+.tremor-badge-neutral {
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(226, 232, 240, 0.8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+/* Uiverse / React Bits BorderBeam for focal CTA */
+@keyframes borderBeamSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.border-beam-wrap {
+  position: relative;
+  padding: 1.5px;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.border-beam-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -120%;
+  background: conic-gradient(from 0deg, transparent 280deg, #b8a0ff 330deg, #5ac8fa 360deg);
+  animation: borderBeamSpin 4s linear infinite;
+}
+
+/* Ambient Aurora Drift */
+@keyframes auroraDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(32px, -24px, 0) scale(1.08);
+  }
+}
+
+.aurora-blob {
+  animation: auroraDrift 20s ease-in-out infinite alternate;
 }
 
 /* Continuous Slow Marquee for Top Ticker Tape */
@@ -149,6 +302,11 @@ body {
   display: flex;
   width: max-content;
   animation: tickerMarquee 55s linear infinite;
+}
+
+.ticker-marquee-wrap {
+  -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
 }
 
 .ticker-marquee-wrap:hover .ticker-marquee-track {
@@ -189,6 +347,165 @@ body {
   .terminal-center {
     order: -1;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob,
+  .border-beam-wrap::before,
+  .ticker-marquee-track {
+    animation: none !important;
+  }
+}
+
+/* ================= EVANGELION UI (EVA-UI ff.bio/ui/evangelion) ================= */
+.eu-shell {
+  --eu-bg: #060405;
+  --eu-surface: #0b0607;
+  --eu-surface-2: #12090a;
+  --eu-accent: #f08724;
+  --eu-accent-ink: #060405;
+  --eu-border: rgba(240, 135, 36, 0.5);
+  --eu-border-soft: rgba(240, 135, 36, 0.22);
+  --eu-ink: #f4e8dc;
+  --eu-muted: rgba(244, 232, 220, 0.62);
+  --eu-mint: #5ee39b;
+  --eu-alert: #e31c18;
+  --eu-alert-lift: #4a0700;
+  --eu-blue: #4c96ff;
+  --eu-glow: 0 0 12px rgba(240, 135, 36, 0.42);
+  --eu-alert-glow: 0 0 14px rgba(227, 28, 24, 0.55);
+  --eu-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --eu-beat: 500ms;
+
+  background-color: var(--eu-bg);
+  color: var(--eu-ink);
+  font-family: var(--font-eva-mono), "Share Tech Mono", ui-monospace, monospace;
+}
+
+.eu-crt-grid {
+  background-image:
+    linear-gradient(to right, rgba(240, 135, 36, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(240, 135, 36, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.eu-scanlines::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 46;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.22) 3px
+  );
+}
+
+.eu-card {
+  background: var(--eu-surface);
+  border: 1px solid var(--eu-border);
+  box-shadow: inset 0 0 24px rgba(240, 135, 36, 0.05);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+
+.eu-card-head {
+  background: linear-gradient(90deg, rgba(240, 135, 36, 0.16), rgba(240, 135, 36, 0.03));
+  border-bottom: 1px solid var(--eu-border);
+}
+
+.eu-telop {
+  font-family: var(--font-eva-telop), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.eu-hazard {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(240, 135, 36, 0.26),
+    rgba(240, 135, 36, 0.26) 8px,
+    rgba(6, 4, 5, 0.9) 8px,
+    rgba(6, 4, 5, 0.9) 16px
+  );
+}
+
+.eu-hazard-red {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(227, 28, 24, 0.36),
+    rgba(227, 28, 24, 0.36) 8px,
+    rgba(6, 4, 5, 0.92) 8px,
+    rgba(6, 4, 5, 0.92) 16px
+  );
+}
+
+.eu-btn {
+  position: relative;
+  font-family: var(--font-eva-telop), "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  border: 1px solid var(--eu-border);
+  background: var(--eu-surface-2);
+  color: var(--eu-accent);
+  transition: background 120ms steps(2), color 120ms steps(2), box-shadow 120ms;
+  cursor: pointer;
+}
+
+.eu-btn:hover {
+  background: var(--eu-accent);
+  color: var(--eu-accent-ink);
+  box-shadow: var(--eu-glow);
+}
+
+.eu-btn[data-variant="primary"] {
+  background: var(--eu-accent);
+  color: var(--eu-accent-ink);
+  border-color: var(--eu-accent);
+  box-shadow: var(--eu-glow);
+}
+
+.eu-btn[data-variant="primary"]:hover {
+  filter: brightness(1.12);
+}
+
+.eu-btn[data-variant="nominal"] {
+  border-color: rgba(94, 227, 155, 0.6);
+  color: var(--eu-mint);
+}
+
+.eu-btn[data-variant="nominal"]:hover {
+  background: var(--eu-mint);
+  color: #060405;
+}
+
+.eu-btn[data-variant="emergency"] {
+  border-color: var(--eu-alert);
+  background: var(--eu-alert-lift);
+  color: #fff;
+  box-shadow: var(--eu-alert-glow);
+}
+
+.eu-btn[data-variant="emergency"]:hover {
+  background: var(--eu-alert);
+  color: #fff;
+}
+
+.eu-btn[data-variant="monolith"] {
+  border-color: rgba(244, 232, 220, 0.35);
+  background: #0d0809;
+  color: var(--eu-ink);
+}
+
+@keyframes euFlash {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0.45; }
+}
+
+.eu-blink {
+  animation: euFlash var(--eu-beat) infinite;
 }
 
 /* Subtle dark scrollbars */

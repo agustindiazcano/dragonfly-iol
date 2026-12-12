@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { instruments } from '@/data/assets';
 
 type Currency = 'ARS' | 'USD';
 type Cash = { available: { t0: number } };
@@ -17,35 +18,139 @@ export type Portfolio = {
   }>;
 };
 
+interface Data912Row {
+  symbol: string;
+  c?: number;
+  v?: number;
+  q_bid?: number;
+  px_bid?: number;
+  px_ask?: number;
+  q_ask?: number;
+  pct_change?: number;
+}
+
+const MERVAL_SYMS = new Set(['GGAL', 'YPFD', 'PAMP', 'BMA']);
+
+async function fetchStaticFallback(url: string): Promise<unknown | null> {
+  try {
+    if (url.startsWith('/api/market/quotes')) {
+      const [argRes, usaRes] = await Promise.all([
+        fetch('https://data912.com/live/arg_stocks').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+        fetch('https://data912.com/live/usa_stocks').then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      ]);
+      const argMap = new Map((argRes as Data912Row[]).map((r) => [r.symbol, r]));
+      const usaMap = new Map((usaRes as Data912Row[]).map((r) => [r.symbol, r]));
+      const defaults: Record<string, number> = {
+        GGAL: 7850, YPFD: 46200, PAMP: 3980, BMA: 11200,
+        NVDA: 138.5, AAPL: 248.5, MSFT: 425.1, MELI: 1940,
+        SPY: 598.14, QQQ: 511.32, DIA: 438.2,
+      };
+      const now = new Date().toISOString();
+      return Object.keys(instruments).map((sym) => {
+        const isArs = MERVAL_SYMS.has(sym);
+        const row = isArs ? argMap.get(sym) : usaMap.get(sym);
+        const price = row?.c && row.c > 0 ? row.c : defaults[sym] ?? 100;
+        return {
+          symbol: sym,
+          price,
+          change24h: typeof row?.pct_change === 'number' ? row.pct_change : 0,
+          currency: isArs ? 'ARS' : 'USD',
+          timestamp: now,
+          bids: [{ price: row?.px_bid || Number((price * 0.9994).toFixed(2)), size: row?.q_bid ?? 100 }],
+          asks: [{ price: row?.px_ask || Number((price * 1.0006).toFixed(2)), size: row?.q_ask ?? 100 }],
+          volume: row?.v ?? null,
+        };
+      });
+    }
+
+    if (url.startsWith('/api/market/history')) {
+      const parsed = new URL(url, 'http://localhost');
+      const sym = (parsed.searchParams.get('symbol') ?? 'GGAL').toUpperCase();
+      const endpoint = MERVAL_SYMS.has(sym)
+        ? `https://data912.com/historical/stocks/${encodeURIComponent(sym)}`
+        : `https://data912.com/historical/cedears/${encodeURIComponent(sym)}`;
+      const hist = await fetch(endpoint).then((r) => (r.ok ? r.json() : [])).catch(() => []);
+      if (Array.isArray(hist) && hist.length > 0) {
+        return hist.slice(-84).map((d: { date: string; o: number; h: number; l: number; c: number; v: number }) => ({
+          time: new Date(d.date).getTime(),
+          open: d.o,
+          high: d.h,
+          low: d.l,
+          close: d.c,
+          volume: d.v,
+        }));
+      }
+      return [];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 export function useIol<T>(url: string, interval: number, enabled = true) {
   const [revision, update] = useState(0);
-  const [result, setResult] = useState<{url: string; data?: T; pending?: boolean; error?: string; reconnect?: boolean}>();
+  const [result, setResult] = useState<{
+    url: string;
+    data?: T;
+    pending?: boolean;
+    error?: string;
+    reconnect?: boolean;
+  }>();
+
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     async function load() {
       try {
-        const response = await fetch(url, {signal: controller.signal, cache: 'no-store'});
+        const base = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+        const response = await fetch(`${base}${url}`, { signal: controller.signal, cache: 'no-store' });
+        if (response.status === 404) {
+          const fallback = await fetchStaticFallback(url);
+          if (fallback && !controller.signal.aborted) {
+            setResult({ url, data: fallback as T });
+            if (interval) timer = setTimeout(load, interval);
+            return;
+          }
+        }
         const data = await response.json();
         if (controller.signal.aborted) return;
         if (response.status === 202) {
-          setResult(previous => ({
-            url, pending: true,
+          setResult((previous) => ({
+            url,
+            pending: true,
             data: Array.isArray(previous?.data) && previous.data.length > data.length ? previous.data : data,
           }));
           timer = setTimeout(load, 1000);
           return;
         }
-        if (response.ok) setResult({url, data});
-        else setResult(previous=>({url, data:url.endsWith("/monitor") ? previous?.data : undefined, error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.', reconnect: [401,502].includes(response.status)}));
+        if (response.ok) setResult({ url, data });
+        else
+          setResult((previous) => ({
+            url,
+            data: url.endsWith('/monitor') ? previous?.data : undefined,
+            error: typeof data.detail === 'string' ? data.detail : 'Consulta sin datos.',
+            reconnect: [401, 502].includes(response.status),
+          }));
       } catch {
-        if (!controller.signal.aborted) setResult(previous=>({url, data:url.endsWith('/monitor') ? previous?.data : undefined, error:'Sin conexión a IOL.'}));
+        const fallback = await fetchStaticFallback(url);
+        if (fallback && !controller.signal.aborted) {
+          setResult({ url, data: fallback as T });
+        } else if (!controller.signal.aborted) {
+          setResult((previous) => ({
+            url,
+            data: url.endsWith('/monitor') ? previous?.data : undefined,
+            error: 'Sin conexión a IOL.',
+          }));
+        }
       }
       if (!controller.signal.aborted && interval) timer = setTimeout(load, interval);
     }
     if (enabled) timer = setTimeout(load, 100);
-    return () => { controller.abort(); clearTimeout(timer); };
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
   }, [url, interval, enabled, revision]);
-  return {...(result?.url === url ? result : undefined), refresh: () => update(v => v+1)};
+  return { ...(result?.url === url ? result : undefined), refresh: () => update((v) => v + 1) };
 }
