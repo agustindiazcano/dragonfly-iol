@@ -9,6 +9,8 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 ## Última tarea
 Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/contracts.py`. El snapshot admite métricas nulas durante el calentamiento y distingue los timeframes. El siguiente paso es integrar los contratos con el stack y el motor quant.
 
+La tarea 7 incorporó EMA, MACD, DEA, histograma y bandas de Bollinger con BBW en `backend/app/quant/trend.py`. El módulo usa Python estándar, inicializa EMA mediante SMA, calcula Bollinger con desvío poblacional y reinicia el calentamiento ante datos faltantes o no finitos. Quedan pendientes el warm start de 180 días, RVOL, ADR%, ADX/+DI/-DI y Choppiness.
+
 ## Decisiones
 - Stack: Next.js + TS (front), FastAPI (back), PostgreSQL con persistencia OHLCV mediante psycopg 3, MCP de InvertirOnline.
 - Deploy en Google Cloud con Terraform y GitHub Actions.
