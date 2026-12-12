@@ -1,6 +1,8 @@
 'use client';
+import { Monitor } from './Monitor';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { Proposal } from './PaperPanel';
 import { Sparkles, X } from 'lucide-react';
 import { EvaButton, EvaStatusPlate } from '@/components/evangelion/EvaUI';
 import { ShimmerButton } from '@/components/terminal/MacButtons';
@@ -129,7 +131,7 @@ export function AgentDrawer() {
       </div>
 
       <label className="block text-[13px] text-[#9baac1] mt-3 mb-2">
-        Chat simulado · Respuestas locales
+        Consultas locales sobre datos de IOL
       </label>
 
       <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
@@ -145,6 +147,8 @@ export function AgentDrawer() {
             {msg.content}
           </p>
         ))}
+        <Monitor chat />
+        <Proposal />
         <div ref={bottomRef} />
       </div>
 

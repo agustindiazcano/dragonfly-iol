@@ -19,28 +19,12 @@ export interface Asset {
   currency: Currency;
   color: string;
   badge: string;
-  bid?: number;
-  ask?: number;
-  bidQty?: number;
-  askQty?: number;
-  volume?: number;
-  operations?: number;
-  source?: 'IOL' | 'Data912' | 'Yahoo' | 'Finnhub WS' | 'Referencia';
+  timestamp: string;
+  bids: Array<{price: number; size: number}>;
+  asks: Array<{price: number; size: number}>;
+  volume: number | null;
+  source: 'IOL';
   sparkline?: number[];
-}
-
-export type OrderSide = 'Compra' | 'Venta';
-export type OrderType = 'Mercado' | 'Límite' | 'Stop';
-
-export interface Order {
-  id: string;
-  assetSymbol: string;
-  side: OrderSide;
-  type: OrderType;
-  quantity: number;
-  price: number;
-  currency: Currency;
-  createdAt: string;
 }
 
 export interface Alert {
@@ -51,17 +35,6 @@ export interface Alert {
   createdAt: string;
 }
 
-export interface Position {
-  assetIndex: number;
-  symbol: string;
-  name: string;
-  currency: Currency;
-  quantity: number;
-  price: number;
-  change24h: number;
-  value: number;
-}
-
 export interface ChatMessage {
   id: string;
   role: 'assistant' | 'user';
@@ -69,6 +42,6 @@ export interface ChatMessage {
 }
 
 export type Timeframe = '5m' | '15m' | '1h' | '4h' | '1D';
-export type PortfolioTab = 0 | 1 | 2 | 3;
+export type PortfolioTab = 0 | 1 | 2 | 3 | 4;
 export type SortMode = 0 | 1 | 2;
-export type ModalType = 'compare' | 'fund' | 'alert' | 'simulate' | null;
+export type ModalType = 'compare' | 'alert' | 'simulate' | null;

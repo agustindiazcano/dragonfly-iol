@@ -8,13 +8,8 @@ import { fmt, fmtPct } from '@/lib/format';
 
 function MiniTrendChart({ isUp, sparkline }: { isUp: boolean; sparkline?: number[] }) {
   const color = isUp ? '#42dfb1' : '#ff768c';
-  const pts =
-    sparkline && sparkline.length > 2
-      ? sparkline.slice(-14)
-      : isUp
-      ? [10, 11, 10.5, 12, 13, 12.6, 14, 15.5]
-      : [15, 14, 14.4, 13, 12.2, 12.8, 11, 9.5];
-
+  if (!sparkline || sparkline.length < 2) return null;
+  const pts = sparkline.slice(-14);
   const min = Math.min(...pts);
   const max = Math.max(...pts);
   const range = max - min || 1;
@@ -88,7 +83,7 @@ export function TickerTape() {
 
   return (
     <nav
-      aria-label="Cotizaciones en vivo"
+      aria-label="Cotizaciones IOL"
       className="ticker-marquee-wrap overflow-hidden py-2.5 px-2 select-none"
     >
       <div className="ticker-marquee-track">

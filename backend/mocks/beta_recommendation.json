@@ -1,0 +1,9 @@
+{
+  "symbol": "DEMO",
+  "factor": "^TNX",
+  "beta": -0.7,
+  "correlation": -0.6,
+  "r2": 0.36,
+  "action": "Reducir el tamaño de la posición al 50 %",
+  "reason": "En este escenario ficticio, ^TNX sube y el activo tiene beta negativa y correlación de -0,60 con ese factor."
+}

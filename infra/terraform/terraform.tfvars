@@ -1,0 +1,11 @@
+project_id             = "nasa-tango-horizon"
+region                 = "us-central1"
+vertex_location        = "global"
+service_name           = "wiel"
+cloud_run_service_name = "wiel-api"
+llm_provider           = "vertex"
+db_tier                = "db-f1-micro"
+db_name                = "wiel"
+db_user                = "wiel_app"
+deploy_cloud_run       = false
+github_repository      = "agustindiazcano/dragonfly-iol"

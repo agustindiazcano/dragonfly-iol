@@ -10,9 +10,10 @@ import { useTerminal } from '@/context/TerminalContext';
 import { fmt, fmtPct, money } from '@/lib/format';
 
 export function BentoSummary() {
-  const { assets, selectedAsset, equity, cash, mepRate, selectAsset, isEvangelionMode } = useTerminal();
+  const { assets, selectedAsset, argentina, usa, selectAsset, isEvangelionMode } = useTerminal();
 
   const topGainer = useMemo(() => {
+    if (!assets.length) return null;
     let bestIdx = 0;
     assets.forEach((a, idx) => {
       if (a.change24h > (assets[bestIdx]?.change24h ?? -Infinity)) {
@@ -22,6 +23,9 @@ export function BentoSummary() {
     return { asset: assets[bestIdx], index: bestIdx };
   }, [assets]);
 
+  const exchangeRate = argentina.data?.exchange_rate ?? 1180;
+  const totalArs = argentina.data?.total_valuation ?? 0;
+  const totalUsd = usa.data?.total_valuation ?? 0;
   const isUp = selectedAsset.change24h >= 0;
 
   if (isEvangelionMode) {
@@ -30,12 +34,12 @@ export function BentoSummary() {
         <EvaCard title="Patrimonio // LCL" kanji="活動限界" code="EVA-01">
           <div className="flex items-center justify-between mb-1">
             <EvaStatusPlate status="NOMINAL" label="A.T. FIELD OK" />
-            <EvaBadge tone="amber">MEP $ {fmt(mepRate)}</EvaBadge>
+            <EvaBadge tone="amber">TC $ {fmt(exchangeRate)}</EvaBadge>
           </div>
-          <div className="eu-telop text-[28px] font-bold text-[#f08724] leading-tight">
-            <AnimatedMoney value={equity} currency="USD" />
+          <div className="eu-telop text-[26px] font-bold text-[#f08724] leading-tight">
+            <AnimatedMoney value={totalArs} currency="ARS" />
           </div>
-          <div className="text-[11px] text-[#f4e8dc]/65">RESERVA: {money(cash, 'USD')}</div>
+          <div className="text-[11px] text-[#f4e8dc]/65">EE.UU.: {money(totalUsd, 'USD')}</div>
         </EvaCard>
 
         <EvaCard title="Objetivo // Ángel" kanji="使徒識別" code="EVA-02">
@@ -47,23 +51,27 @@ export function BentoSummary() {
             {money(selectedAsset.price, selectedAsset.currency)}
           </div>
           <div className="text-[11px] text-[#4c96ff]">
-            PATTERN: {isUp ? 'BLUE' : 'ORANGE'} // {selectedAsset.source ?? 'LIVE'}
+            PATTERN: {isUp ? 'BLUE' : 'ORANGE'} // {selectedAsset.source ?? 'IOL'}
           </div>
         </EvaCard>
 
         <EvaCard title="Sincronía Máxima" kanji="最大上昇" code="EVA-00">
-          <div className="flex items-center justify-between mb-1">
-            <b className="eu-telop text-[20px] text-[#5ee39b]">{topGainer.asset.symbol}</b>
-            <EvaBadge tone="mint">{fmtPct(topGainer.asset.change24h)}</EvaBadge>
-          </div>
-          <EvaProgress label="SYNC RATIO" value={94.2} tone="mint" displayValue="94.2%" />
-          <button
-            type="button"
-            onClick={() => selectAsset(topGainer.index)}
-            className="eu-btn px-2 py-0.5 text-[11px] mt-2"
-          >
-            FIJAR OBJETIVO
-          </button>
+          {topGainer && (
+            <>
+              <div className="flex items-center justify-between mb-1">
+                <b className="eu-telop text-[20px] text-[#5ee39b]">{topGainer.asset.symbol}</b>
+                <EvaBadge tone="mint">{fmtPct(topGainer.asset.change24h)}</EvaBadge>
+              </div>
+              <EvaProgress label="SYNC RATIO" value={94.2} tone="mint" displayValue="94.2%" />
+              <button
+                type="button"
+                onClick={() => selectAsset(topGainer.index)}
+                className="eu-btn px-2 py-0.5 text-[11px] mt-2"
+              >
+                FIJAR OBJETIVO
+              </button>
+            </>
+          )}
         </EvaCard>
 
         <EvaCard title="MAGI Táctico" kanji="戦術回路" code="MAGI">
@@ -89,7 +97,6 @@ export function BentoSummary() {
       aria-label="Resumen de cartera y mercado"
       className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 px-3 mb-2.5"
     >
-      {/* Tile 1: Patrimonio Total */}
       <SpotlightCard
         as="div"
         spotlightColor="rgba(52, 211, 153, 0.14)"
@@ -98,21 +105,20 @@ export function BentoSummary() {
         <div className="flex items-center justify-between text-[12px] text-white/60">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <Wallet className="w-3.5 h-3.5 text-[#34d399]" />
-            Patrimonio Total
+            Cartera IOL
           </span>
-          <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[11px] tabular-nums">
-            MEP $ {fmt(mepRate)}
+          <span className="px-2 py-0.5 rounded-full text-[11px] tabular-nums tremor-badge-neutral">
+            TC $ {fmt(exchangeRate)}
           </span>
         </div>
         <div className="text-[24px] font-bold tracking-[-0.03em] mt-1.5 text-white">
-          <AnimatedMoney value={equity} currency="USD" />
+          <AnimatedMoney value={totalArs} currency="ARS" />
         </div>
         <div className="text-[11.5px] text-white/55 mt-1 tabular-nums">
-          Efectivo libre: <span className="text-white/85">{money(cash, 'USD')}</span>
+          EE. UU.: <span className="text-white/85">{money(totalUsd, 'USD')}</span>
         </div>
       </SpotlightCard>
 
-      {/* Tile 2: Instrumento Activo */}
       <SpotlightCard
         as="div"
         spotlightColor={isUp ? 'rgba(52, 211, 153, 0.12)' : 'rgba(251, 113, 133, 0.12)'}
@@ -137,43 +143,45 @@ export function BentoSummary() {
             >
               {fmtPct(selectedAsset.change24h)}
             </span>
-            <span className="text-white/45 truncate">· {selectedAsset.source ?? 'En vivo'}</span>
+            <span className="text-white/45 truncate">· {selectedAsset.source ?? 'IOL'}</span>
           </div>
         </div>
       </SpotlightCard>
 
-      {/* Tile 3: Líder 24h */}
       <SpotlightCard
         as="div"
         spotlightColor="rgba(251, 191, 36, 0.12)"
         className="p-3.5 flex items-center justify-between gap-3"
       >
-        <div className="min-w-0">
-          <div className="inline-flex items-center gap-1 text-[12px] text-white/60 font-medium">
-            <Flame className="w-3.5 h-3.5 text-[#fbbf24]" />
-            <span>Mayor Suba 24 h</span>
-          </div>
-          <div className="flex items-center gap-2 mt-1.5">
-            <AssetAvatar asset={topGainer.asset} size="sm" />
-            <b className="text-[16px] font-bold text-white">{topGainer.asset.symbol}</b>
-            <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums tremor-badge-up">
-              {fmtPct(topGainer.asset.change24h)}
-            </span>
-          </div>
-          <div className="text-[11.5px] text-white/55 mt-1 truncate">
-            {topGainer.asset.name} · {money(topGainer.asset.price, topGainer.asset.currency)}
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => selectAsset(topGainer.index)}
-          className="macos-btn px-2.5 py-1.5 text-[11.5px] font-medium shrink-0 cursor-pointer"
-        >
-          Ver
-        </button>
+        {topGainer && (
+          <>
+            <div className="min-w-0">
+              <div className="inline-flex items-center gap-1 text-[12px] text-white/60 font-medium">
+                <Flame className="w-3.5 h-3.5 text-[#fbbf24]" />
+                <span>Mayor Suba 24 h</span>
+              </div>
+              <div className="flex items-center gap-2 mt-1.5">
+                <AssetAvatar asset={topGainer.asset} size="sm" />
+                <b className="text-[16px] font-bold text-white">{topGainer.asset.symbol}</b>
+                <span className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums tremor-badge-up">
+                  {fmtPct(topGainer.asset.change24h)}
+                </span>
+              </div>
+              <div className="text-[11.5px] text-white/55 mt-1 truncate">
+                {topGainer.asset.name} · {money(topGainer.asset.price, topGainer.asset.currency)}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => selectAsset(topGainer.index)}
+              className="macos-btn px-2.5 py-1.5 text-[11.5px] font-medium shrink-0 cursor-pointer"
+            >
+              Ver
+            </button>
+          </>
+        )}
       </SpotlightCard>
 
-      {/* Tile 4: Acceso Trading System & Bot */}
       <SpotlightCard
         as="div"
         spotlightColor="rgba(184, 160, 255, 0.16)"

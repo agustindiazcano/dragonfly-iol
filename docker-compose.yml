@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-wiel}
+      POSTGRES_USER: ${DB_USER:-wiel_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-wiel_local_dev_password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - wiel_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-wiel_app} -d ${DB_NAME:-wiel}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-nasa-tango-horizon}
+      GCP_REGION: ${GCP_REGION:-us-central1}
+      VERTEX_LOCATION: ${VERTEX_LOCATION:-global}
+      VERTEX_ENABLED: ${VERTEX_ENABLED:-1}
+      LLM_PROVIDER: ${LLM_PROVIDER:-vertex}
+      VERTEX_MODEL_CARBON: ${VERTEX_MODEL_CARBON:-google/gemini-4-carbon}
+      VERTEX_MODEL_NEON: ${VERTEX_MODEL_NEON:-google/gemini-4-neon}
+      VERTEX_MODEL_HYDROGEN: ${VERTEX_MODEL_HYDROGEN:-google/gemini-4-hydrogen}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-wiel}
+      DB_USER: ${DB_USER:-wiel_app}
+      DB_PASSWORD: ${DB_PASSWORD:-wiel_local_dev_password}
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  wiel_pgdata:

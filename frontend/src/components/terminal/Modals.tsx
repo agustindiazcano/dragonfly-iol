@@ -11,8 +11,6 @@ export function Modals() {
     closeModal,
     assets,
     selectedAsset,
-    ticketQty,
-    addFunds,
     addAlert,
     isEvangelionMode,
   } = useTerminal();
@@ -21,9 +19,7 @@ export function Modals() {
   const [deltaPct, setDeltaPct] = useState<string>('5');
 
   useEffect(() => {
-    if (activeModal === 'fund') {
-      setAmountInput('1000');
-    } else if (activeModal === 'alert') {
+    if (activeModal === 'alert') {
       setAmountInput((selectedAsset.price * 1.05).toFixed(2));
     } else if (activeModal === 'simulate') {
       setDeltaPct('5');
@@ -43,9 +39,8 @@ export function Modals() {
   if (!activeModal) return null;
 
   const titles: Record<Exclude<typeof activeModal, null>, string> = {
-    compare: 'Comparar · últimas 24 h',
-    fund: 'Agregar fondos ficticios (USD)',
-    alert: `Alerta demo · ${selectedAsset.symbol}`,
+    compare: 'Comparar · variación diaria',
+    alert: `Alerta local · ${selectedAsset.symbol}`,
     simulate: `Simular rendimiento · ${selectedAsset.symbol}`,
   };
 
@@ -55,13 +50,11 @@ export function Modals() {
     if (!Number.isFinite(val) || val < 0.01) return;
     if (activeModal === 'alert') {
       addAlert(selectedAsset.symbol, val);
-    } else if (activeModal === 'fund') {
-      addFunds(val);
     }
     closeModal();
   };
 
-  const qtyNum = Number(ticketQty) || 0;
+  const qtyNum = 1;
   const deltaNum = Number(deltaPct) || 0;
   const simResult = (selectedAsset.price * qtyNum * deltaNum) / 100;
 
@@ -124,7 +117,7 @@ export function Modals() {
           </div>
         )}
 
-        {(activeModal === 'fund' || activeModal === 'alert') && (
+        {(activeModal === 'alert') && (
           <form onSubmit={handleSave}>
             <label className="block text-[13px] text-[#9baac1] mt-3 mb-1.5">
               {activeModal === 'alert' ? selectedAsset.currency : 'USD'}
@@ -162,7 +155,7 @@ export function Modals() {
               className="w-full min-w-0 macos-inset p-[11px] text-white/95 tabular-nums"
             />
             <p className="mt-3 leading-[1.55] bg-[#1c2940] p-[14px] rounded-[12px] tabular-nums">
-              Resultado sobre la cantidad de la orden:{' '}
+              Resultado hipotético por unidad:{' '}
               {money(simResult, selectedAsset.currency)}
             </p>
           </div>
