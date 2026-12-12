@@ -230,26 +230,40 @@ async def read_tool(session: ClientSession, tool: str, **params: Any) -> dict:
     return payload
 
 
-async def account_snapshot(user_id: str, country: str) -> dict[str, Any]:
-    """Cuenta real del usuario para el agente: cartera, saldo, stops y operaciones recientes."""
+async def read_account(session: ClientSession, country: str, section: str) -> dict[str, Any]:
+    """Una lectura por pedido. La cartera no depende del historial ni de las alertas."""
+    out: dict[str, Any] = {"status": "ok", "source": "iol_mcp", "is_simulated": False}
+    if section == "activity":
+        data = await read_tool(session, "get_activities")
+        out["activity"] = {k: (data.get(k) or [])[:15] for k in ("operations", "movements")}
+        return out
+    if section == "stops":
+        out["stops_and_take_profits"] = await read_tool(session, "get_stop_loss_and_take_profit")
+        return out
     currency = "ARS" if country == "argentina" else "USD_MEP"
-    async with iol_session(user_id) as session:
-        out: dict[str, Any] = {"status": "ok", "source": "iol_mcp", "is_simulated": False, "country": country}
-        try:
-            out["portfolio"] = await read_tool(session, "get_portfolio", country=country, currency=currency)
-        except ValueError:
-            return {"status": "unavailable", "is_simulated": False, "reason": "IOL no devolvió la cartera."}
-        for key, tool in (("access_mode", "get_access_mode"), ("stops_and_take_profits", "get_stop_loss_and_take_profit"),
-                          ("activity", "get_activities")):
-            try:
-                data = await read_tool(session, tool)
-            except ValueError:
-                continue
-            if key == "activity":
-                data = {"operations": (data.get("operations") or [])[:15], "movements": (data.get("movements") or [])[:15]}
-            out[key] = data
-    positions = (out["portfolio"] or {}).get("positions") or []
+    try:
+        account = await read_tool(session, "get_portfolio", country=country, currency=currency)
+    except ValueError:
+        return {**out, "status": "unavailable", "reason": "IOL no devolvió la cartera."}
+
+    positions = account.get("positions")
+    if not isinstance(positions, list):
+        return {**out, "status": "unavailable", "reason": "IOL no informó la lista de posiciones."}
+    # Totales primero para que voz y texto puedan responder sin procesar datos accesorios.
+    out["country"] = country
     out["open_positions"] = len(positions)
+    out["portfolio"] = {k: account[k] for k in (
+        "currency", "total_valuation", "portfolio_valuation", "portfolio_gain_amount",
+        "portfolio_gain_pct", "available_balance", "exchange_rate", "balances",
+    ) if k in account}
+    out["portfolio"]["positions"] = [
+        {k: row[k] for k in (
+            "asset", "quantity", "unit_price", "daily_change_pct", "valuation",
+            "valuation_status", "gain_amount", "gain_pct", "weight_pct", "quoted_at",
+            "average_entry_lot_price", "immediate_available", "committed",
+        ) if k in row}
+        for row in positions
+    ]
     if not positions:
         out["note"] = "La cuenta no tiene posiciones abiertas en este mercado."
     return out
