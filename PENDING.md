@@ -1,5 +1,10 @@
 # PENDING
 
+## Verificación de Gemini
+
+- [x] Verificar el chat SSE de Cloud Run y una respuesta de audio directa de Vertex AI en us-central1.
+- [ ] Probar el micrófono y la reproducción en un navegador desde Pages.
+
 ## Despliegue de la terminal
 
 - [x] Habilitar Pages y configurar las rutas de Next.js y el origen permitido en Cloud Run.

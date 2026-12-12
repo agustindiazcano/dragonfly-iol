@@ -1,5 +1,11 @@
 # Arquitectura de Voz e IA en Tiempo Real (Gemini Live API & Vertex AI)
 
+## Configuración verificada para este proyecto
+
+La configuración de voz vigente usa VERTEX_LIVE_LOCATION=us-central1 y VERTEX_LIVE_MODEL=gemini-3.8-live. El chat de texto sigue en global. Consultar /api/ai/status para comparar location y live_location. La prueba del WebSocket de Vertex en esta región devolvió audio y fin de turno. El proyecto rechazó el modelo de voz anterior con el código 1008. La auditoría histórica siguiente es anterior a esta verificación y sus recomendaciones de modelo y región quedaron reemplazadas.
+
+## Auditoría original
+
 > Auditoría técnica sobre el worktree `feat/gemini-ai-voice` (`nasa-tango-horizon`) — Diciembre 2026.
 
 ---

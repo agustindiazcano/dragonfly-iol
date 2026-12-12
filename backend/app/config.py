@@ -44,8 +44,8 @@ class Settings(BaseSettings):
     gemini_model_hydrogen: str = "gemini-4-hydrogen"
 
     # Gemini Live API (bidirectional voice)
-    vertex_live_location: str = "global"
-    vertex_live_model: str = "gemini-4-live"
+    vertex_live_location: str = "us-central1"
+    vertex_live_model: str = "gemini-3.8-live"
     gemini_live_model: str = "gemini-4-live"
 
     # AI Assistant Guardrails & Session Limits

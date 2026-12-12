@@ -240,11 +240,11 @@ resource "google_cloud_run_v2_service" "backend" {
       }
       env {
         name  = "VERTEX_LIVE_LOCATION"
-        value = var.vertex_location
+        value = "us-central1"
       }
       env {
         name  = "VERTEX_LIVE_MODEL"
-        value = "gemini-4-live"
+        value = "gemini-3.8-live"
       }
       env {
         name  = "GEMINI_LIVE_MODEL"

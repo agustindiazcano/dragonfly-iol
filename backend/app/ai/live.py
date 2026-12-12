@@ -42,7 +42,7 @@ DEV_ALLOWED_ORIGINS: frozenset[str] = frozenset(
     {"http://127.0.0.1:3000", "http://localhost:3000"}
 )
 
-DEFAULT_VERTEX_LIVE_MODEL = "gemini-4-live"
+DEFAULT_VERTEX_LIVE_MODEL = "gemini-3.8-live"
 DEFAULT_GEMINI_LIVE_MODEL = "gemini-4-live"
 DEFAULT_INPUT_MIME_TYPE = "audio/pcm;rate=16000"
 DEFAULT_OUTPUT_MIME_TYPE = "audio/pcm;rate=24000"
