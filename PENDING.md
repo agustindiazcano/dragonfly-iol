@@ -1,5 +1,8 @@
 # PENDING
 
+- [x] Renderizar Markdown seguro en los mensajes del agente (P9).
+- [ ] 🟢 Probar el Markdown con respuestas reales del modelo en tema NERV y en voz real.
+
 - [x] Separar cartera, actividad y stops en el agente y limpiar la transcripción provisional al terminar el turno.
 - [ ] Comprobar el rendimiento por voz con la cuenta vinculada del usuario en producción.
 
