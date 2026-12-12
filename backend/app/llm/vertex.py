@@ -109,6 +109,7 @@ def get_llm_config_summary() -> dict[str, Any]:
         "base_url": settings.vertex_openai_base_url,
         "models": {
             "carbon": settings.vertex_model_carbon,
+            "flash": settings.vertex_model_flash,
             "neon": settings.vertex_model_neon,
             "hydrogen": settings.vertex_model_hydrogen,
         },

@@ -24,7 +24,7 @@ function fill(book: Ledger, side: Side, price: number, time: number, reason: str
 
 function decision(book: Ledger, price: number, cfg: Config, signal: ReturnType<typeof evaluateStrategy>) {
   if (book.entry) {
-    if (price <= book.entry.price * (1 - cfg.sl / 100)) return {side: 'VENTA' as const, reason: 'Stop loss'};
+    if (cfg.sl > 0 && price <= book.entry.price * (1 - cfg.sl / 100)) return {side: 'VENTA' as const, reason: 'Stop loss'};
     if (price >= book.entry.price * (1 + cfg.tp / 100)) return {side: 'VENTA' as const, reason: 'Take profit'};
   }
   if (signal.action === 'NEUTRAL' || (signal.action === 'COMPRA') === !!book.entry) return;
@@ -51,18 +51,28 @@ function replay(bars: CandlePoint[], strategy: BotStrategyId, cfg: Config) {
     start: bars[35].time, end: bars[bars.length-1].time };
 }
 
-export function usePaper(asset: Asset | undefined, bars: CandlePoint[], timeframe: Timeframe, live: boolean) {
-  const [strategy,setStrategy] = useState<BotStrategyId>('confluence');
+function useAssetSetting<T>(key: string, initial: T) {
+  const [values, setValues] = useState<Record<string, T>>({});
+  const update = (value: T) => setValues(prev => ({...prev, [key]: value}));
+  return [values[key] ?? initial, update] as const;
+}
+
+export function usePaper(
+  asset: Asset | undefined, bars: CandlePoint[], timeframe: Timeframe, live: boolean,
+  onNotice?: (text: string) => void,
+) {
+  const key = JSON.stringify([asset?.symbol, asset?.category, asset?.currency]);
+  const [strategy,setStrategy] = useAssetSetting<BotStrategyId>(key, 'confluence');
+  const [noticesEnabled,setNoticesEnabled] = useAssetSetting(key, false);
   const [mode,setMode] = useState<Mode>('manual');
-  const [settings,setSettings] = useState({qty: '1', sl: '2.5', tp: '5', fee: '0', capital: '100000'});
+  const [settings,setSettings] = useAssetSetting(key, {qty: '1', sl: '2.5', tp: '5', fee: '0', capital: '100000'});
   const cfg = useMemo(() => ({qty:+settings.qty, sl:+settings.sl, tp:+settings.tp, fee:+settings.fee, capital:+settings.capital}),[settings]);
   const valid = Object.values(settings).every(v => v !== '' && Number.isFinite(+v)) &&
-    Number.isSafeInteger(cfg.qty) && cfg.qty > 0 && cfg.sl > 0 && cfg.sl < 100 &&
+    Number.isSafeInteger(cfg.qty) && cfg.qty > 0 && cfg.sl >= 0 && cfg.sl < 100 &&
     cfg.tp > 0 && cfg.fee >= 0 && cfg.fee < 100 && cfg.capital > 0;
   const [books,setBooks] = useState<Record<string, Ledger>>({});
   const [armed,setArmed] = useState('');
   const [report,setReport] = useState<ReturnType<typeof replay>>();
-  const key = asset?.symbol ?? '';
   const runKey = JSON.stringify([key,timeframe,strategy,settings,mode]);
   const running = live && armed === runKey && valid;
   const book = books[key] ?? {cash: cfg.capital, fills: []};
@@ -77,7 +87,11 @@ export function usePaper(asset: Asset | undefined, bars: CandlePoint[], timefram
   const execute = (side: Side, reason: string) => {
     if (!live || !asset || !(side === 'COMPRA' ? canBuy : canSell)) return;
     const next = fill(book,side,price,Date.now(),reason,cfg);
+    if (next === book) return;
     setBooks(prev => ({...prev,[key]:next}));
+    if (noticesEnabled) {
+      onNotice?.(`Simulación · ${side} de ${next.fills[0].qty} ${asset.symbol} a ${price} ${asset.currency} · ${reason}`);
+    }
     setLast(tick);
   };
   useEffect(() => {
@@ -89,7 +103,7 @@ export function usePaper(asset: Asset | undefined, bars: CandlePoint[], timefram
       execute(proposal.side, proposal.reason);
     }
   });
-  return { mode, setMode, strategy, setStrategy, cfg, settings, setSettings, book, valid,
+  return { mode, setMode, strategy, setStrategy, noticesEnabled, setNoticesEnabled, cfg, settings, setSettings, book, valid,
     live, running, toggle: () => setArmed(running ? '' : runKey), signal, proposal, ready,
     canBuy, canSell, execute, report, replay: () => {
       if (valid && bars.length > 35) setReport(replay(bars,strategy,cfg));

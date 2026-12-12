@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ModelTier = Literal["carbon", "neon", "hydrogen", "large", "medium", "fast"]
+ModelTier = Literal["flash", "carbon", "neon", "hydrogen", "large", "medium", "fast"]
 
 
 class Settings(BaseSettings):
@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     # Vertex AI Gemini 4 models (Carbon, Neon, Hydrogen)
     vertex_model_carbon: str = "google/gemini-4-carbon"
+    vertex_model_flash: str = "google/gemini-3.5-flash"
     vertex_model_neon: str = "google/gemini-4-neon"
     vertex_model_hydrogen: str = "google/gemini-4-hydrogen"
     vertex_model_large: str = "google/gemini-4-carbon"
@@ -40,6 +41,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     gemini_model_carbon: str = "gemini-4-carbon"
+    gemini_model_flash: str = "gemini-3.5-flash"
     gemini_model_neon: str = "gemini-4-neon"
     gemini_model_hydrogen: str = "gemini-4-hydrogen"
 
@@ -83,6 +85,7 @@ class Settings(BaseSettings):
     def vertex_models(self) -> dict[str, str]:
         return {
             "carbon": self.vertex_model_carbon,
+            "flash": self.vertex_model_flash,
             "neon": self.vertex_model_neon,
             "hydrogen": self.vertex_model_hydrogen,
             "large": self.vertex_model_large,
@@ -94,6 +97,7 @@ class Settings(BaseSettings):
     def gemini_models(self) -> dict[str, str]:
         return {
             "carbon": self.gemini_model_carbon,
+            "flash": self.gemini_model_flash,
             "neon": self.gemini_model_neon,
             "hydrogen": self.gemini_model_hydrogen,
             "large": self.gemini_model_carbon,

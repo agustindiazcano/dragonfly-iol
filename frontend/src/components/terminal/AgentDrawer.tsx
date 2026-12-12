@@ -18,7 +18,7 @@ export function AgentDrawer() {
     closeAgent,
     chatMessages,
     isChatStreaming,
-    sendChatMessage,
+    sendChatMessage, pendingAction, resolveAction,
     cancelChatMessage,
     clearChatSession,
     appendVoiceTranscript,
@@ -121,6 +121,8 @@ export function AgentDrawer() {
   if (!isAgentOpen) return null;
 
   const suggestions = [
+    { label: 'Cómo usar MCP', prompt: '¿Cómo uso el MCP de Wiel?' },
+    { label: 'Simulador', prompt: '¿Cómo uso el simulador desde el chat?' },
     { label: `Analizá ${selectedAsset.symbol}`, prompt: `Analizá ${selectedAsset.symbol} con indicadores técnicos y régimen` },
     { label: 'Top volumen', prompt: 'Mostrame el ranking Top 10 por volumen' },
     { label: 'Betas y régimen', prompt: `¿Cómo están los betas y el régimen de mercado de ${selectedAsset.symbol}?` },
@@ -181,7 +183,7 @@ export function AgentDrawer() {
       </div>
 
       <div className="flex items-center justify-between gap-2 mt-2 mb-2.5">
-        <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · Solo lectura</span>
+        <span className="text-[12px] text-[#9baac1] truncate">{modelLabel} · IOL solo lectura</span>
         {!process.env.NEXT_PUBLIC_BASE_PATH && <label
           className="inline-flex items-center gap-1.5 text-[11.5px] text-[#afbdd1] cursor-pointer select-none"
           title="Autoriza explícitamente consultas de solo lectura a tu cartera IOL en esta sesión local"
@@ -231,6 +233,10 @@ export function AgentDrawer() {
             isError={msg.isError}
           />
         ))}
+        {pendingAction && <div className="flex gap-2 p-2">
+          <button type="button" className="rounded bg-emerald-800 p-2" onClick={() => resolveAction(true)}>Confirmar simulación o ajuste</button>
+          <button type="button" className="rounded bg-slate-700 p-2" onClick={() => resolveAction(false)}>Cancelar</button>
+        </div>}
         <Monitor chat />
         <Proposal />
         <div ref={bottomRef} />

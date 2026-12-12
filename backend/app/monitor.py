@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+from math import isfinite
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -412,10 +413,23 @@ class Monitor:
         else:
             self.proposals[s]=item
 
-    def fill(self,item):
+    def close_all(self) -> int:
+        """Pausa el bot y liquida la cartera virtual al último precio guardado."""
+        positions = list(self.positions.items())
+        if any(not isfinite(pos["price"]) or pos["price"] <= 0 for _, pos in positions):
+            raise ValueError("Faltan precios válidos para cerrar todas las posiciones simuladas.")
+        self.running = False
+        self.proposals.clear()
+        for symbol, pos in positions:
+            self.fill(dict(symbol=symbol, side="VENTA", price=pos["price"], time=pos["time"],
+                           strategy=pos["strategy"], reason="Cierre total · último precio registrado"),
+                      close_all=True)
+        return len(positions)
+
+    def fill(self,item, *, close_all=False):
         s,price,side = item["symbol"],item["price"],item["side"]
         m,r = region(s),self.rules
-        if (now()-datetime.fromisoformat(item["time"])).total_seconds()>(120 if r.fast else 300):
+        if not (close_all and side=="VENTA") and (now()-datetime.fromisoformat(item["time"])).total_seconds()>(120 if r.fast else 300):
             return False
         if side=="COMPRA":
             if not r.entries:

@@ -10,7 +10,9 @@ import Link from 'next/link';
 
 import { instruments } from '@/data/assets';
 import { useIol, type Portfolio } from '@/lib/account';
-import { fmt, fmtQty, money } from '@/lib/format';
+import { accountReply } from '@/lib/chatAccount';
+import { proposeAction } from '@/lib/chatActions';
+import { isMonitorAction, monitorAction } from '@/lib/chatMonitor';
 import {
   clearAiSession,
   getOrCreateAiIdentity,
@@ -73,6 +75,8 @@ interface TerminalContextValue {
   setActivePortfolioTab: (tab: PortfolioTab) => void;
   openAgent: () => void;
   closeAgent: () => void;
+  pendingAction: boolean;
+  resolveAction: (accept: boolean) => void;
   sendChatMessage: (text: string) => void;
   cancelChatMessage: () => void;
   clearChatSession: () => void;
@@ -118,7 +122,19 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     60000, !!selectedAsset && isLiveEnabled
   );
   const candles = bars.data ?? [];
-  const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol));
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome',
+      role: 'assistant',
+      modality: 'text',
+      content:
+        'Soy el asistente financiero de Wiel (Gemini IA). Podés escribirme o hablarme por micrófono para consultar cotizaciones, indicadores técnicos, volumen, betas/régimen o tu cartera autorizada.',
+    },
+  ]);
+  const notify = (content: string) => setChatMessages(prev => [
+    ...prev, { id: makeId('ast'), role: 'assistant', content, modality: 'text' }
+  ]);
+  const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol), notify);
   const historySource = process.env.NEXT_PUBLIC_BASE_PATH
     ? (candles.length ? 'Data912 · Diario' : 'Histórico público diario de acciones argentinas')
     : candles.length ? 'IOL · MCP' : bars.error || bars.data ? 'Sin velas de IOL' : isLiveEnabled ? 'Consultando IOL…' : 'Pausado';
@@ -132,15 +148,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [isChatStreaming, setIsChatStreaming] = useState<boolean>(false);
   const [portfolioAuthorized, setPortfolioAuthorized] = useState<boolean>(false);
   const chatAbortRef = useRef<AbortController | null>(null);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      id: 'welcome',
-      role: 'assistant',
-      modality: 'text',
-      content:
-        'Soy el asistente financiero de Wiel (Gemini IA). Podés escribirme o hablarme por micrófono para consultar cotizaciones, indicadores técnicos, volumen, betas/régimen o tu cartera autorizada.',
-    },
-  ]);
+
 
   useEffect(() => {
     setAiIdentity(getOrCreateAiIdentity());
@@ -172,6 +180,34 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const openAgent = useCallback(() => setIsAgentOpen(true), []);
   const closeAgent = useCallback(() => setIsAgentOpen(false), []);
 
+  const [pending, setPending] = useState<{text: string; summary: string; expires: number} | null>(null);
+  const resolving = useRef(false);
+  const resolveAction = async (accept: boolean) => {
+    if (!pending || resolving.current) return;
+    setPending(null);
+    if (!accept) return notify('Propuesta cancelada.');
+    if (Date.now() > pending.expires) return notify('Propuesta vencida. Pedila de nuevo.');
+    if (isMonitorAction(pending.text)) {
+      resolving.current = true;
+      try {
+        const summary = await monitorAction(pending.text, false);
+        if (summary !== pending.summary) return notify('Cambió el monitor. Revisá y repetí la solicitud.');
+        notify(await monitorAction(pending.text, true));
+      } catch {
+        notify('No pude confirmar el estado del monitor. Revisalo antes de repetir la operación.');
+      } finally {
+        resolving.current = false;
+      }
+      return;
+    }
+    const fresh = selectedAsset && proposeAction(pending.text, selectedAsset, paper);
+    if (!fresh || !('summary' in fresh) || fresh.summary !== pending.summary) {
+      return notify('Cambió el activo, el precio o la simulación. Volvé a pedir la acción.');
+    }
+    fresh.apply();
+    notify('Aplicado en el simulador. ' + fresh.summary);
+  };
+
   const cancelChatMessage = useCallback(() => {
     if (chatAbortRef.current) {
       chatAbortRef.current.abort();
@@ -185,6 +221,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
   const clearChatSession = useCallback(() => {
     cancelChatMessage();
+    setPending(null);
     const prevSessionId = aiIdentity.sessionId;
     const prevUserId = aiIdentity.userId;
     if (prevSessionId && prevUserId) {
@@ -228,26 +265,13 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
 
       setIsAgentOpen(true);
 
-      const tokens = text.toUpperCase().split(/\W+/);
-      const matchedAsset = assets.find((a) => tokens.includes(a.symbol)) ?? selectedAsset;
-      const account = matchedAsset.currency === 'ARS' ? argentina.data : usa.data;
-      const position = account?.positions.find(p => p.asset.symbol === matchedAsset.symbol);
-      let reply = [matchedAsset.symbol, money(matchedAsset.price, matchedAsset.currency),
-        matchedAsset.source + ' · Variación diaria', fmt(matchedAsset.change24h) + '%',
-        account ? '· Tenencia ' + fmtQty(position?.quantity ?? 0) : '· Tenencia no disponible'].join(' ');
-      if (/saldo|cartera|efectivo|mep/i.test(text)) {
-        const ar = argentina.data;
-        const balance = (v: number | undefined, currency: 'ARS'|'USD') => v === undefined ? 'sin datos' : money(v, currency);
-        reply = 'Total Argentina ' + balance(ar?.total_valuation, 'ARS') +
-          ' · Disponible T0 ' + balance(ar?.balances.arg_ars?.available.t0,'ARS') + ' y ' +
-          balance(ar?.balances.arg_usd?.available.t0,'USD') + ' · Total EE. UU. ' +
-          balance(usa.data?.total_valuation,'USD') + ' · Cambio IOL ' + (ar?.exchange_rate ? fmt(ar.exchange_rate) : 'sin datos');
-      } else if (/orden/i.test(text)) {
-        reply = 'Consultá Operaciones y Movimientos en la cartera. La ejecución está deshabilitada.';
-      } else if (/compar|mejor/i.test(text)) {
-        const sorted = [...assets].sort((a,b) => b.change24h - a.change24h);
-        reply = sorted.map(a => a.symbol + ' ' + fmt(a.change24h) + '%').join(' · ');
-      }
+      if (resolving.current) return;
+      setPending(null);
+      const monitor = isMonitorAction(text);
+      const action = monitor ? null : proposeAction(text, selectedAsset, paper);
+      const account = accountReply(text, portfolioAuthorized,
+        argentina.error ? null : argentina.data, usa.error ? null : usa.data);
+      const localRequest = monitor || !!action || !!account;
 
       // Cancel any in-flight stream before starting a new turn
       if (chatAbortRef.current) cancelChatMessage();
@@ -301,7 +325,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
           message: text,
           sessionId: identity.sessionId,
           userId: identity.userId,
-          tier: 'neon',
+          localRequest,
           selectedSymbol: selectedAsset.symbol,
           portfolioAuthorized,
           frontendContext: process.env.NEXT_PUBLIC_BASE_PATH ? undefined : frontendContext,
@@ -325,7 +349,30 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
               })
             );
           },
-          onDone: (payload) => {
+          onDone: async (payload) => {
+            if (chatAbortRef.current !== controller) return;
+            let reply = account;
+            if (localRequest && payload.local_checked !== true) {
+              reply = 'No se pudo validar el pedido local.';
+            } else if (monitor || action) {
+              let summary = '';
+              if (monitor) {
+                try {
+                  if (process.env.NEXT_PUBLIC_BASE_PATH) reply = 'El monitor del bot solo está disponible en la terminal local.';
+                  else summary = await monitorAction(text, false);
+                } catch {
+                  reply = 'No se pudo consultar el monitor local.';
+                }
+              } else if (action) {
+                if ('error' in action) reply = action.error;
+                else summary = action.summary;
+              }
+              if (chatAbortRef.current !== controller) return;
+              if (summary) {
+                setPending({ text, summary, expires: Date.now() + 60000 });
+                reply = summary + ' Confirmá en 60 segundos o cancelá.';
+              }
+            }
             setChatMessages((prev) =>
               prev.map((m) => {
                 if (m.id !== assistantMsgId) return m;
@@ -336,7 +383,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
                 return {
                   ...m,
                   content:
-                    m.content.trim() ||
+                    reply || m.content.trim() ||
                     'No se recibió contenido de respuesta. Intentá reformular tu consulta.',
                   toolsUsed: tools,
                   isStreaming: false,
@@ -356,7 +403,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
                       ...m,
                       content: m.content
                         ? `${m.content}\n\n[Error: ${detail}]`
-                        : `${detail}\n\nResumen local · ${reply}`,
+                        : detail,
                       isStreaming: false,
                       isError: true,
                     }
@@ -376,8 +423,8 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       aiIdentity,
       cancelChatMessage,
       assets,
-      argentina.data,
-      usa.data,
+      argentina.data, argentina.error,
+      usa.data, usa.error, paper,
       portfolioAuthorized,
       selectedAsset,
     ]
@@ -426,7 +473,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     paper, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
     isAgentOpen, chatMessages, activeModal, candles, historySource, timeframe, setTimeframe,
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
-    sendChatMessage, openModal, closeModal, activeView, setActiveView, isLiveEnabled,
+    pendingAction: !!pending, resolveAction, sendChatMessage, openModal, closeModal, activeView, setActiveView, isLiveEnabled,
     setIsLiveEnabled, minimizedPanels, minimizePanel, restorePanel, isPanelMinimized,
     isEvangelionMode, toggleEvangelionMode,
   };
