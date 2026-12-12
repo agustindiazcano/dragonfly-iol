@@ -54,6 +54,11 @@ ENV_VARS+="@GEMINI_BASE_URL=${GEMINI_BASE_URL:-https://generativelanguage.google
 ENV_VARS+="@GEMINI_MODEL_CARBON=${GEMINI_MODEL_CARBON:-gemini-4-carbon}"
 ENV_VARS+="@GEMINI_MODEL_NEON=${GEMINI_MODEL_NEON:-gemini-4-neon}"
 ENV_VARS+="@GEMINI_MODEL_HYDROGEN=${GEMINI_MODEL_HYDROGEN:-gemini-4-hydrogen}"
+ENV_VARS+="@VERTEX_LIVE_LOCATION=${VERTEX_LIVE_LOCATION:-global}"
+ENV_VARS+="@VERTEX_LIVE_MODEL=${VERTEX_LIVE_MODEL:-gemini-4-live}"
+ENV_VARS+="@GEMINI_LIVE_MODEL=${GEMINI_LIVE_MODEL:-gemini-4-live}"
+ENV_VARS+="@AI_VOICE_MAX_DURATION_SEC=${AI_VOICE_MAX_DURATION_SEC:-600}"
+ENV_VARS+="@ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
 ENV_VARS+="@DB_HOST=/cloudsql/${CLOUD_SQL_CONNECTION}"
 ENV_VARS+="@DB_NAME=${DB_NAME}"
 ENV_VARS+="@DB_USER=${DB_USER}"
@@ -77,7 +82,8 @@ gcloud run deploy "$CLOUD_RUN_SERVICE" \
   --max-instances 2 \
   --cpu 1 \
   --memory 1Gi \
-  --timeout 300 \
+  --timeout 900 \
+  --session-affinity \
   --quiet \
   --set-secrets "$SECRETS_ARG" \
   --set-env-vars "$ENV_VARS"

@@ -89,16 +89,24 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18i | 🟡 | Validar entrega al celular tras vinculación personal, ampliar el universo cuando haya catálogo MCP y reproducir las cinco estrategias en el motor de backtest conjunto | 18h |
 | 18f | ⚪ | Fuera del alcance actual por decisión de Lucas. Mantener el registro local y no enviar órdenes al broker | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
-| 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
+| 19 | ✅ | FastMCP propio con las tools determinísticas (stdio local en `app/mcp_server/server.py` + Streamable HTTP remoto en `/mcp` en `app/mcp_server/http_server.py`, listo para 1 comando en Claude/ChatGPT/Gemini/Antigravity) | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
 | 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+| 22c | ✅ | Landing `/mcp` en el frontend para conectar Wiel MCP en 1 clic desde Claude Code, Gemini CLI, Antigravity, ChatGPT y Claude Desktop | 19 |
+| 22a | ✅ | Asistente financiero conversacional Gemini IA + Voz bidireccional (SSE `/api/ai/chat`, WebSocket Gemini Live `/api/ai/live`, 6 tools de solo lectura y UI de voz en `AgentDrawer`) | 2 |
+| 22b | 🟡 | Validar en vivo contra Vertex AI / Gemini Live con credenciales ADC autorizadas en GCP (`nasa-tango-horizon`) y confirmar cuotas de `gemini-4-live` / `google/gemini-4-neon` | 22a |
 
 ## Infra
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL 16, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
 | 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
+
+### Integración de Lucas
+
+- [x] Compatibilizar chat, voz y página MCP con monitor, simulación y rutas locales.
+- [ ] Ensayar texto y voz con un usuario autorizado y verificar las cuotas de Gemini (22b).
 
 ### Backtest intradiario · tarea 16
 
