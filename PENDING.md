@@ -46,14 +46,17 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL; resta exponer el régimen y la evaluación de costos en API/MCP)_ | 7 |
-| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas _(avance parcial: módulo puro `backend/app/quant/score.py` con 5 componentes normalizados en `[-1, 1]`, score ponderado y reglas simuladas LONG/cierre; falta integrar con `quant/macro.py`, API/MCP y backtest)_ | 7, 8, 10 |
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL y fachada unificada `backend/app/quant/analysis.py`; resta exponer en endpoints API/MCP)_ | 7 |
+| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas _(avance: `backend/app/quant/score.py` integrado con `quant/macro.py` y `quant/regime.py` en `backend/app/quant/analysis.py`; falta exponer en API/MCP y conectar con backtest)_ | 7, 8, 10 |
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión _(avance parcial: módulo puro `backend/app/quant/daytrading.py` implementado; falta integrar con score, backtest, `system_config` y MCP)_ | 11 |
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
-| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance parcial: módulo puro `backend/app/quant/macro.py` con matriz 10.C, filtro `\|correlation\| >= 0.35`, ventana causal `(0, 48h]` para FOMC/earnings, conversión explícita de `^TNX` desde `decimal_per_bp` de `betas.py` y helper `macro_beta`; pendiente integrar con `quant/score.py`, pipeline de indicadores y API/MCP)_ | 8 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL _(avance: evaluador puro y determinístico en `backend/app/execution/dsl.py` con despacho explícito de operadores, cruces, trazabilidad por condición y soporte `IndicatorSnapshot`/OHLCV; falta integrar con `strategies`, backtester y FastMCP)_ | 11 |
 | 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) _(avance parcial: módulo puro `backend/app/backtest/metrics.py` para `BacktestReport` — retorno neto, Sharpe con frecuencia explícita, max drawdown causal, win rate, profit factor y comisiones totales; faltan simulador completo y endpoint `POST /backtest/run`)_ | 13 |
 | 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
+
+### Avance Agente 4 · Integración quant/analysis.py
+- Implementado `backend/app/quant/analysis.py` integrando `quant/regime.py`, `quant/macro.py` y `quant/score.py` sin duplicar fórmulas, con unidades explícitas (`bbw_unit`, `rates_beta_unit="decimal_per_bp"`, correlación firmada desde `r2`/`beta`), causalidad estricta (`as_of`, `prev_snapshot`), propagación de vetos por eventos `(0, 48h]` y modelos Pydantic v2 (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`) listos para API y MCP.
 
 ## Fase 3 · Doble MCP y UI
 _Ver `PLANIFICACION.md`, secciones 9 y 14._

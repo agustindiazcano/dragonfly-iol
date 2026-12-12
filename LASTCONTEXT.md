@@ -3,6 +3,14 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
+
+### Avance Agente 4 · Integración quant/analysis.py
+Se creó `backend/app/quant/analysis.py` integrando sin duplicar fórmulas `app.quant.regime`, `app.quant.macro` y `app.quant.score` sobre `IndicatorSnapshot`, devolviendo los contratos existentes (`IndicatorSnapshot`, `ScoreResult`, `list[BetaRecommendation]`) y los modelos Pydantic v2 de composición para API y MCP (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`).
+- **Unidades explícitas**: conversión de `IndicatorSnapshot.bb_width` (puntos porcentuales -> fracción decimal vía `percent_to_fraction`) y de `bbw_history`/`bbw_p20_threshold`/`expected_range` según `bbw_unit: Literal["percent", "fraction"] = "percent"`; `rates_beta_unit: RatesBetaUnit = "decimal_per_bp"` explícito al delegar `beta_us_rates` en `quant/macro.py`; derivación explícita de correlación firmada `copysign(sqrt(r2), beta)` cuando `MacroAnalysisContext` no provee correlaciones explícitas.
+- **Causalidad y vetos**: validación estricta de `AwareDatetime` (`snapshot.timestamp <= as_of`, `prev_snapshot.timestamp < snapshot.timestamp`), delegación de ventana `(0, 48h]` de FOMC/*earnings* en `quant/macro.py` y propagación de veto (`regime="HIGH_RISK_EVENT"`, `event_veto_active=True`, bloqueo de entradas largas, sin doble penalización de `macro_beta`).
+- **Funciones públicas**: `detect_sideways_from_snapshot`, `build_macro_context_report`, `compute_weighted_score_from_snapshot`, `analyze_asset_snapshot` y `derive_signed_correlation`. Validado manualmente con escenarios `TRENDING`, `SIDEWAYS` bloqueado por comisiones (`NO_OPERAR`), `^TNX` (`decimal_per_bp`) + FOMC en 24 h, violaciones causales (`ValueError`) y serialización JSON.
+
+### Contexto de tarea anterior
 Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones de GGAL, velas, saldos, tenencias y actividad provienen de consultas de lectura. Se retiraron los datos ficticios, las fuentes alternativas de la terminal y la ejecución manual y automática. Los indicadores y las alertas son locales.
 
 Se verificaron en Chrome las dos carteras, las cotizaciones, el libro de GGAL, el histórico y los movimientos. El backend restringe las llamadas a una lista de consultas. Las rutas locales permanecen fuera de Cloud Run. Los permisos otorgados a IOL se muestran en la cartera y se administran en IOL.
