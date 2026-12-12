@@ -1,0 +1,208 @@
+@import "tailwindcss";
+
+@theme {
+  --color-wield-bg: #070b17;
+  --color-wield-panel: rgba(30, 34, 46, 0.72);
+  --color-wield-header: rgba(22, 24, 34, 0.62);
+  --color-wield-input: rgba(12, 16, 28, 0.65);
+  --color-wield-surface: rgba(255, 255, 255, 0.06);
+  --color-wield-line: rgba(255, 255, 255, 0.12);
+  --color-wield-border: rgba(255, 255, 255, 0.16);
+  --color-wield-text: rgba(255, 255, 255, 0.92);
+  --color-wield-dim: rgba(235, 235, 245, 0.62);
+  --color-wield-up: #42dfb1;
+  --color-wield-down: #ff768c;
+  --color-wield-blue: #0a84ff;
+  --color-wield-agent: #b8a0ff;
+  --color-wield-agent-text: #140d31;
+}
+
+:root {
+  color-scheme: dark;
+  --bg: #070b17;
+  --panel: rgba(30, 34, 46, 0.70);
+  --header: rgba(22, 24, 34, 0.58);
+  --line: rgba(255, 255, 255, 0.12);
+  --dim: rgba(235, 235, 245, 0.62);
+  --up: #42dfb1;
+  --down: #ff768c;
+  --blue: #0a84ff;
+  --agent: #b8a0ff;
+  --agent-text: #140d31;
+  --ease-macos: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* macOS Sequoia / Liquid Glass Surface Materials */
+.macos-glass {
+  background: rgba(28, 32, 44, 0.68);
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  box-shadow:
+    0 24px 52px -12px rgba(0, 0, 0, 0.45),
+    0 8px 20px -6px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: border-color 0.2s var(--ease-macos), box-shadow 0.2s var(--ease-macos);
+}
+
+.macos-glass-bar {
+  background: rgba(20, 22, 32, 0.58);
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.10);
+  box-shadow: inset 0 -0.5px 0 rgba(255, 255, 255, 0.06);
+}
+
+.macos-inset {
+  background: rgba(12, 15, 26, 0.52);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.macos-inset:focus {
+  outline: none;
+  border-color: #0a84ff;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
+}
+
+.macos-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: background 0.15s var(--ease-macos), transform 0.12s var(--ease-macos), border-color 0.15s;
+}
+
+.macos-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.macos-btn:active {
+  transform: scale(0.97);
+}
+
+.macos-segmented {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: rgba(12, 15, 26, 0.48);
+  border: 0.5px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+.macos-seg-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(235, 235, 245, 0.65);
+  transition: background 0.15s var(--ease-macos), color 0.15s;
+  cursor: pointer;
+}
+
+.macos-seg-btn:hover {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.macos-seg-btn.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Continuous Slow Marquee for Top Ticker Tape */
+@keyframes tickerMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.ticker-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: tickerMarquee 55s linear infinite;
+}
+
+.ticker-marquee-wrap:hover .ticker-marquee-track {
+  animation-play-state: paused;
+}
+
+/* Responsive 3-column terminal grid */
+.terminal-grid {
+  display: grid;
+  grid-template-columns: minmax(249px, 21%) minmax(0, 1fr) minmax(275px, 22%);
+  gap: 10px;
+  padding: 0 12px 16px;
+}
+
+.terminal-bottom {
+  grid-column: 1 / 3;
+}
+
+@media (max-width: 1050px) {
+  .terminal-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .terminal-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .terminal-bottom {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 620px) {
+  .terminal-grid {
+    display: flex;
+    flex-direction: column;
+    padding: 0 6px 16px;
+  }
+  .terminal-center {
+    order: -1;
+  }
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
