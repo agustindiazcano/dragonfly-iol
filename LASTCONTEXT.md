@@ -2,7 +2,7 @@
 
 ## Integración de la demo
 
-El [reparto de nueve tareas](docs/reparto-demo.md) está completo en los PR #45 a #53. El PR #55 integra el motor intradiario. El próximo paso es comprobar el despacho de las estrategias desde el simulador compartido y verificar la paridad del informe HTTP y MCP. La demo offline sigue disponible con python -m demo.run_demo desde backend.
+El [reparto de nueve tareas](docs/reparto-demo.md) está completo en los PR #45 a #53. El PR #55 integra el motor intradiario. Se verificó la paridad de los informes intradiarios HTTP y MCP con los cambios de #55 a #58 y datos sintéticos en PostgreSQL local. Falta ensayar con históricos de mercado y confirmar con Lucas y Balta el consumo desde la interfaz. La demo offline sigue disponible con python -m demo.run_demo desde backend.
 
 ## Aprendizaje de entradas
 

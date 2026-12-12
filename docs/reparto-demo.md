@@ -4,7 +4,13 @@
 
 Los nueve entregables del reparto original están en main. El PR #45 aporta la simulación auditada, #46 conecta FastMCP local y #47 integra las reglas DSL diarias. Los PR #48 a #53 aportan la demo offline, el cálculo de cantidades, los snapshots intradiarios, las señales, las sesiones y el ranking histórico.
 
-El PR #55 incorpora la simulación intradiaria. Queda integrar y ensayar el recorrido conjunto de la sección final. El siguiente reparto se conserva como referencia histórica. No volver a lanzar estas tareas.
+## Integración verificada en local
+
+Se combinaron los cambios de los PR #55 (motor intradiario), #56 (carga sintética), #57 (API local) y #58 (despacho y simulador diario) en un worktree temporal sobre 7cd3cc5. Integrar #55 antes de #58. Las instrucciones de uso están en backend/app/ingestion/intraday_demo.md y docs/integracion-demo.md de esas ramas.
+
+Con PostgreSQL 16.16 y SYN_INTRADAY, la consulta de ranking y los indicadores coincidieron entre FastAPI y FastMCP. Los timestamps de los indicadores representan el mismo instante en UTC y en UTC−3. Los informes completos de backtest fueron idénticos en ambos clientes. Se obtuvieron 69 puntos en 5m y 23 en 15m con cierre a las 16:45 de Buenos Aires. Una simulación PAPER y su reintento con la misma clave dejaron una sola fila. También se verificó el Top 10 dinámico con diez símbolos sintéticos.
+
+La pantalla y los históricos de mercado siguen pendientes de validación. No se usaron credenciales de IOL. El siguiente reparto se conserva como referencia histórica. No volver a lanzar estas tareas.
 
 ## Plan original sobre a28326a
 
