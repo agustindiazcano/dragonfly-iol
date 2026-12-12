@@ -10,7 +10,7 @@ Se implementaron los seis contratos Pydantic v2 de C1 en `backend/app/schemas/co
 - Deploy en Google Cloud con Terraform y GitHub Actions.
 - Trading autónomo en el backend; arrancar en simulación.
 - WebSocket de IOL sin documentación oficial: confirmar antes de usarlo.
-- PostgreSQL, yfinance y Binance como fallbacks, doble MCP (oficial de IOL + FastMCP propio).
+- PostgreSQL: esquema de las siete tablas en `backend/db/schema.sql` con defaults de daytrading y pesos del score. Las instantáneas conservan un registro por símbolo, temporalidad y fecha. Próximo paso: aplicar el esquema en el stack e iniciar la ingesta.
 - Paper trading y `dry_run` por defecto; live solo con toggle explícito.
 - Sin tests por falta de tiempo.
 - Commits atómicos por tarea, una rama por tarea y PR a `main`.
