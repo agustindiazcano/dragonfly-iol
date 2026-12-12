@@ -37,6 +37,38 @@ inclusivas en UTC, por lo que para materializar estos snapshots hay que usar
 }
 ```
 
+## Entrada por reglas personalizadas
+
+Para simular una regla, en la solicitud anterior reemplazá `mode` y agregá
+`custom_strategy` como en este fragmento.
+
+```json
+{
+  "mode": "CUSTOM_DSL",
+  "custom_strategy": {
+    "symbol": "GGAL",
+    "conditions": [
+      {"indicator": "close", "op": "crosses_above", "target": "bb_mid"},
+      {"indicator": "volume", "op": "gt", "target": 0}
+    ],
+    "trailing_stop_pct": 3
+  }
+}
+```
+
+La estrategia debe coincidir con el único símbolo solicitado. Se evalúan
+todas las condiciones con AND al cierre. Los cruces usan la sesión anterior
+dentro del rango. Si faltan datos se omite la señal. Si ninguna sesión previa
+al último día permite evaluar todas las condiciones, se devuelve 404.
+Una regla evaluable que nunca se cumple devuelve cero operaciones.
+
+Una señal válida sin posición abre en la próxima apertura, salvo que el
+snapshot de la señal indique `HIGH_RISK_EVENT`. No se exige régimen de tendencia
+ni se usan los pesos y umbrales del score. La regla solo define entradas.
+Una condición falsa posterior no cierra la posición. Las salidas se producen
+por riesgo o fin del período. Rige el trailing de `custom_strategy` (1,5 %
+por defecto) en lugar del general. Stop loss y take profit son los generales.
+
 ## Alcance y supuestos
 
 - Entre 1 y 20 símbolos distintos, en la misma moneda sin conversión, hasta
@@ -47,7 +79,7 @@ inclusivas en UTC, por lo que para materializar estos snapshots hay que usar
   de entrada. No hay transferencias entre símbolos ni apalancamiento.
 - La señal de cierre se ejecuta en la apertura de la próxima vela disponible.
   El score usa únicamente snapshots del período. El primer día no tiene
-  snapshot previo. Solo se abren posiciones en régimen TRENDING. El componente
+  snapshot previo. WEIGHTED_SCORE solo abre en régimen TRENDING. El componente
   macro es neutro (0, sin redistribuir su peso) hasta contar con eventos
   históricos y contexto causal. No se simulan recomendaciones macro.
 - El módulo de riesgo evalúa los stops y el take profit desde la vela de

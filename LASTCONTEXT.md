@@ -2,11 +2,32 @@
 
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
-## Última tarea
+## Última tarea · Snapshots intradiarios 5m/15m (tarea A del reparto)
+
+Se completó [`intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md): velas cerradas por `as_of`, RVOL por franja contra sesiones previas, calentamiento causal y upsert idempotente solo en `5m`/`15m` (nunca toca `1d`). Se ajustó la firma acordada `materialize_intraday_snapshots(conn, *, symbol, timeframe, start, end) -> int` (UTC `[start, end)`); el resumen completo queda en `materialize_intraday_snapshots_summary`. Validación manual en memoria y con conexión simulada: idempotencia, `1d` intacto, ventana igual al recorte causal. No se probó contra PostgreSQL real. Falta que `feat/backtest-integracion` lo invoque y cargar velas intradiarias.
+
+## Tarea previa · Backtest diario (16)
+
+Se separó el flujo diario de `run_backtest` y se integró [CUSTOM_DSL](backend/app/backtest/README.md) para un símbolo con FIXED. La regla dispara entradas en la próxima apertura con el trailing de la estrategia. La salida depende del riesgo o del fin del período. Se conserva el contrato público.
+
+En FastAPI con PostgreSQL 16 local y cinco velas sintéticas, el cruce del día 2 abrió el día 3 a 105 y cerró el día 5 a 108. Con 50 puntos básicos de comisión total el retorno neto fue 2,3441 %. Se verificaron trailing, veto por evento, datos insuficientes y símbolo incompatible. El informe de WEIGHTED_SCORE con dos operaciones coincidió con el de `a4462da`. Queda integrar intradía, universo histórico, estrategias quant y tamaños al recibir los módulos correspondientes. Falta acordar el mercado de TOP_10_VOLUME y el registro local con Lucas.
+
+## Señales de backtest (tarea D)
+
+Se completó [signals.py](backend/app/backtest/signals.py) en `feat/backtest-signals`: se agregó la fachada `evaluate_signal(*, mode, symbol, closes_by_symbol, universe, as_of, in_position, bars_held, time_stop_bars)` sobre los adaptadores existentes, que devuelve `SignalDecision` (HOLD, OPEN_LONG o CLOSE, plazo de salida en barras, `usable`). Usa `quant/strategies.py` solo con cierres `<= as_of`. Se verificó a mano el cuartil superior, la semivida y el time-stop, la ausencia de lookahead y la falta de historial (detalle en [signals.md](backend/app/backtest/signals.md)). No está conectado a `runner.py`: queda para el integrador, junto con el universo histórico.
+
+## Sesión intradiaria del backtest
+
+Se completó [session.py](backend/app/backtest/session.py) y se agregó `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`, que devuelve una decisión por vela con horarios UTC y costo ida y vuelta. Se corrigió que una vela fuera del horario regular figurara como ejecutable (nuevo campo `executable`). Con datos sintéticos de BCBA y NYSE (EST y EDT) se verificaron el bloqueo de 15 minutos, RVOL 1,29 y 1,30, ADR 1,99 y 2,00 con 50 bps, Top 20/21/sin ranking, cierre EOD y una serie que termina a las 16:30. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Falta integrarlo en `runner.py`; no se tocó.
+
+## Monitor local
 
 Se agregó al simulador de Wiel una sesión intradiaria de tres horas, prioridad por resultados recientes y árbol de decisión. La rotación opcional puede completar cupos bajo el umbral. El bot local recupera posiciones y stops, intenta renovar OAuth y guarda velas e indicadores para retomar después de un corte. El PnL total se conserva con la hora del último cálculo válido.
 
 Trading System expone modos de un clic, pausa de compras y pausa general, estrategia por símbolo, PnL por mercado y de cada posición, ejecuciones y resultados por estrategia. Se incorporó el logo de IOL desde su sitio oficial. Se comprobó en la simulación la recuperación del estado y se recalcularon indicadores de las posiciones abiertas. El próximo paso es contrastar el modo rápido en un backtest conjunto con costos.
+
+### Avance tarea B · universo histórico de backtest
+Se completó `backend/app/backtest/universe.py` con `resolve_universe(conn, *, market, session_date, window_days, top_n) -> list[VolumeRank]`, sobre `quant.readings.read_rankings` y solo con `ranking_date < session_date`. `resolve_session_universe` informa `MISSING`, `STALE` o `PARTIAL`. Se verificó manualmente que un ranking futuro no cambia el resultado. No se tocaron runner, MCP ni esquema. Falta probar con PostgreSQL real y que lo consuma el integrador. Ver [universe.md](backend/app/backtest/universe.md).
 
 ## Contexto previo
 
@@ -86,6 +107,13 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
 - **Validación**: se validaron en Python (`PYTHONPATH=backend`) los modelos/rechazo de secretos, la idempotencia/paginación en `InMemoryExecutionAuditRepository` y las consultas/transacciones de `PostgresExecutionAuditRepository` con conexión simulada; queda pendiente probar contra PostgreSQL en vivo al no haber instancia local en `127.0.0.1:5432`.
 
 ### Avance Agente 2 · Ejecución determinística paper
+
+#### Integración de simulación y auditoría en MCP local
+
+Se inyectó [PaperOrderAdapter](backend/app/mcp_server/paper_adapter.md) en FastMCP 4.0.10 para una validación manual sobre PostgreSQL 16.16 local con el esquema del repo. Para el símbolo sintético SYN, 2 unidades a 100 dieron SIMULATED y el reintento devolvió DUPLICATE con referencia al único registro. Con un límite de 1000, 11 unidades a 100 dieron REJECTED en otra fila. El bloqueo de dry_run=False, los campos ausentes y el símbolo inexistente dejaron intacta la auditoría. Falta activar el adaptador por defecto desde el PR del servidor stdio.
+
+#### Motor de simulación previo
+
 - Se implementó `backend/app/execution/paper.py` (rama `feat/execution-paper`) con `execute_deterministic_order` exclusivamente para simulación (`mode="PAPER"`, `dry_run=True`), sin llamadas a IOL ni secretos.
 - **Seguridad:** `LiveExecutionNotAllowedError(ValueError)` se lanza siempre que `dry_run is not True` (incluyendo `dry_run=False` por `kwargs` o `PaperOrderRequest`).
 - **Riesgo y costos:** reutiliza `TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost` y `estimate_net_expected_edge` de `backend/app/execution/risk.py`; valida `max_order_notional`, `daily_notional_used + notional <= max_daily_notional` y `net_expected_edge >= min_net_expected_edge`, devolviendo `status="REJECTED"` con `reasons` explicativas y auditando `action="REJECTED"` si hay repositorio.
@@ -103,16 +131,21 @@ Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/day
 - **Próximos pasos:** conectar `SettingsStore` desde el servidor FastMCP (Agente 1) y verificar `PostgresSettingsRepository` contra PostgreSQL real.
 
 ### Avance Agente 1 · FastMCP local
-- Se implementó el servidor FastMCP local (`stdio`, sin HTTP expuesto) en `backend/app/mcp_server/server.py`, junto a `backend/app/mcp_server/__init__.py`, `backend/app/mcp_server/README.md` y `backend/requirements-mcp.txt` separado de `backend/requirements.txt`.
-- Se definieron cuatro `Protocol` inyectables (`QuantDataProvider`, `BacktestRunner`, `SettingsProvider`, `PaperOrderExecutor`) y sus implementaciones por defecto (`PostgresQuantDataProvider`, `PendingBacktestRunner`, `PostgresSettingsProvider`, `PendingPaperOrderExecutor`), además de la fábrica `create_mcp_server(...) -> FastMCP`.
-- Se expusieron las 10 tools (`get_asset_indicators`, `get_macro_context`, `detect_sideways_and_suggest`, `compute_weighted_score`, `rank_assets_by_volume`, `run_configurable_backtest`, `configure_custom_strategy`, `set_daytrading_mode`, `get_daytrading_mode`, `execute_deterministic_order`), validando contratos Pydantic v2 y rechazando `dry_run=False` de forma incondicional.
-- Validación manual ejecutada con Python en el worktree usando adaptadores en memoria sobre `backend/mocks/*.json` y contratos válidos (sin conexión a PostgreSQL ni simulador completo de backtest, declarados como pendientes).
+- `create_mcp_server` conserva los cuatro adaptadores inyectables. Para `run_configurable_backtest` usa por defecto `PostgresBacktestRunner`, que delega en `app.backtest.runner.run_backtest` y evita exponer detalles de conexión. La herramienta conserva `status`, `validated_config` y `report`.
+- Validación manual con cliente FastMCP por stdio y PostgreSQL 16.16 aislado. Cinco sesiones sintéticas, dos operaciones y el mismo informe que el runner directo. Verificados el rechazo de 5m, daytrading e historial insuficiente y el mensaje del adaptador sin conexión.
+- Con el módulo del PR #45 el servidor cargó `PaperOrderAdapter()`, rechazó `dry_run=False` y devolvió `SIMULATED` y `DUPLICATE` al repetir la clave, con una sola fila en auditoría. Si falta el módulo, la ejecución simulada responde `pending_dependency`. Queda verificar C5 con datos de mercado e intradía. No se tocó IOL ni el servidor HTTP.
 
-### Avance Agente 6 · Demo local reproducible
-- Se implementó `backend/demo/` (`__init__.py`, `synthetic_data.py`, `run_demo.py`, `README.md`) como demo local reproducible 100 % offline con datos sintéticos determinísticos (`is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), sin IOL, red/nube ni PostgreSQL.
-- Validación manual ejecutada con `PYTHONPATH=backend python -m demo.run_demo` (texto y `--format json`, más `--scenario trend|sideways|fomc`) usando exclusivamente los módulos reales del backend:
-  - **Escenario 1 (`SYN_TREND`)**: `TRENDING`, `score=0.6710` -> `OPEN_LONG`, trade simulado con `risk.py` cerrado por `TRAILING_STOP` (`PnL neto=+$5,472.67`, retorno neto `+5.4727%`, Sharpe `6.5415`, MaxDD `2.5896%`, `BacktestReport` válido) + BONUS `CustomStrategyDSL` (`triggered=True`, 4/4).
-  - **Escenario 2 (`SYN_SIDEWAYS`)**: `ADX=2.00 < 20`, `CHOP=83.86 > 61.8`, `BBW=2.44% < p20 (5.01%)` y `< 3× costo (4.81%)` -> `SIDEWAYS`, `NOT_VIABLE`, `NO_OPERAR`, entrada vetada (`HOLD`, 0 trades).
-  - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_us_rates=-0.008034 dec/bp` convertido explícitamente a `-0.8034/pp` (`|r|=0.9799 >= 0.35`, `R²=0.9603`) + FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `HIGH_RISK_EVENT` y veto `HOLD` (0 trades).
-- Dependencias pendientes de integración: `quant/analysis.py`, `execution/paper.py`, `execution/audit.py`, `execution/settings.py`, `mcp_server/server.py` y el backtester completo (`POST /backtest/run`).
+### Avance Agente 6 / Agente F · Demo local reproducible offline (`analysis` + `paper` + `audit`)
+- Se actualizó `backend/demo/run_demo.py` y `backend/demo/README.md` (rama `feat/demo-offline`) manteniendo ejecución 100 % offline (`mode="PAPER"`, `dry_run=True`, `is_synthetic=True`, aviso `[DATOS SINTÉTICOS]`, tickers `SYN_TREND`, `SYN_SIDEWAYS`, `SYN_TECH_FOMC`), sin IOL, red/nube ni PostgreSQL.
+- **Integraciones realizadas**:
+  - `app.quant.analysis.analyze_asset_snapshot` + `MacroAnalysisContext` reemplazan las llamadas sueltas redundantes a `regime`/`macro`/`score`, declarando explícitamente `bbw_unit="percent"` y `rates_beta_unit="decimal_per_bp"` y evitando doble penalización en `macro_beta`.
+  - `app.execution.paper.execute_deterministic_order` (`dry_run=True`, `mode="PAPER"`) + `app.execution.audit.InMemoryExecutionAuditRepository` simulan y auditan en memoria la apertura en `SYN_TREND` (verificando idempotencia `SIMULATED` -> reenvío `DUPLICATE`) y registran los vetos `VETO_HOLD` (`qty=0.0`, 0 órdenes ejecutadas) en `SYN_SIDEWAYS` y `SYN_TECH_FOMC`.
+- **Validación manual** con `$env:PYTHONPATH="backend"` (`python -m demo.run_demo`, `--format json`, `--scenario trend|sideways|fomc`):
+  - **Escenario 1 (`SYN_TREND`)**: `TRENDING`, `score=0.671` -> `OPEN_LONG`, orden paper `SIMULATED` (`qty=638.0807`, `audit_id=1`, `paper:c43a61f9f25a3f7e24521a1d`), reenvío `DUPLICATE` (`duplicate_of_audit_id=1`), 1 registro en auditoría, trade simulado cerrado por `TRAILING_STOP` (`PnL neto=+$5,472.67`, retorno neto `+5.4727%`, Sharpe `6.5415`, MaxDD `2.5896%`) + BONUS `CustomStrategyDSL` (`triggered=True`, 4/4).
+  - **Escenario 2 (`SYN_SIDEWAYS`)**: `SIDEWAYS`, `NOT_VIABLE` (`BBW=2.4391% < 4.8108%`), `NO_OPERAR`, `HOLD`, `SKIPPED_BY_VETO` (0 órdenes ejecutadas) y veto `VETO_HOLD` auditado en memoria.
+  - **Escenario 3 (`SYN_TECH_FOMC`)**: `beta_raw=-0.008034 dec/bp` -> `-0.8034/pp` (`r=-0.9799`, `R²=0.9603`), FOMC en `24.0 h` -> `BetaRecommendation` para `^TNX`, `macro_beta=-0.65`, `score=-0.3948`, `HIGH_RISK_EVENT`, `HOLD`, `SKIPPED_BY_VETO` (0 órdenes ejecutadas) y veto `VETO_HOLD` auditado en memoria.
+- **Pendiente**: conectar C6 completo con `execution/settings.py`, `mcp_server/server.py` y `POST /backtest/run`.
 
+
+## Avance Agente E · sizing del backtest
+Se revisó y completó `backend/app/backtest/sizing.py` (módulo puro) y se agregó la fachada `position_size(...)` con la firma acordada y [sizing.md](backend/app/backtest/sizing.md). Validación manual: tamaño cero sin datos suficientes, sin ventaja o sin caja; costos respetados. Próximo paso: integrarlo en `runner.py` desde `feat/backtest-integracion`.

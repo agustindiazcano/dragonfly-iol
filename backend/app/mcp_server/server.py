@@ -23,8 +23,10 @@ import json
 import math
 from typing import Any, Protocol, runtime_checkable
 
+import psycopg
 from pydantic import ValidationError
 
+from app.backtest.runner import run_backtest
 from app.db import get_connection
 from app.ingestion.fallbacks.fomc import fomc_meetings
 from app.quant.macro import MacroEvaluation, RatesBetaUnit, evaluate_macro_rules
@@ -662,13 +664,24 @@ class PostgresSettingsProvider:
         return enabled
 
 
+class PostgresBacktestRunner:
+    """Comparte con FastAPI la simulación diaria de solo lectura."""
+
+    def run(self, config: BacktestConfig) -> BacktestReport:
+        try:
+            return run_backtest(config)
+        except psycopg.Error:
+            raise RuntimeError("Historial temporalmente no disponible.") from None
+        except (ValidationError, ArithmeticError):
+            raise ValueError("Datos históricos o parámetros fuera de rango.") from None
+
+
 class PendingBacktestRunner:
-    """Adaptador por defecto mientras el simulador completo de ``backend/app/backtest/`` no esté en ``main``."""
+    """Adaptador opcional para clientes que deshabilitan el simulador."""
 
     def run(self, config: BacktestConfig) -> BacktestReport:
         raise PendingDependencyError(
-            "Dependencia pendiente: el simulador completo de backtest "
-            "(backend/app/backtest/) todavía no está mergeado en main. "
+            "El simulador de backtest no está habilitado en esta instancia. "
             "BacktestConfig fue validado correctamente; no se devolvieron "
             "resultados simulados falsos."
         )
@@ -697,6 +710,17 @@ class PendingPaperOrderExecutor:
             "(Agente 2 / backend/app/execution/) todavía no está integrado. "
             "No se enviaron órdenes reales ni se simularon ejecuciones ficticias."
         )
+
+
+def _default_order_executor() -> PaperOrderExecutor:
+    """Permite integrar la simulación local en un PR independiente."""
+    try:
+        from app.mcp_server.paper_adapter import PaperOrderAdapter
+    except ModuleNotFoundError as exc:
+        if exc.name != "app.mcp_server.paper_adapter":
+            raise
+        return PendingPaperOrderExecutor()
+    return PaperOrderAdapter()
 
 
 def _serialize_regime_classification(
@@ -894,13 +918,13 @@ def create_mcp_server(
         quant_provider if quant_provider is not None else PostgresQuantDataProvider()
     )
     b_runner: BacktestRunner = (
-        backtest_runner if backtest_runner is not None else PendingBacktestRunner()
+        backtest_runner if backtest_runner is not None else PostgresBacktestRunner()
     )
     s_provider: SettingsProvider = (
         settings_provider if settings_provider is not None else PostgresSettingsProvider()
     )
     o_executor: PaperOrderExecutor = (
-        order_executor if order_executor is not None else PendingPaperOrderExecutor()
+        order_executor if order_executor is not None else _default_order_executor()
     )
 
     mcp = FastMCP(
@@ -1165,7 +1189,11 @@ def create_mcp_server(
 
     @mcp.tool()
     def run_configurable_backtest(config: dict[str, Any]) -> dict[str, Any]:
-        """Valida ``BacktestConfig`` y delega la simulación al ``BacktestRunner`` inyectado."""
+        """Simula símbolos explícitos con costos de ida y vuelta en puntos básicos.
+
+        Usá timeframe="1d", mode="WEIGHTED_SCORE", sizing_method="FIXED"
+        y daytrading_enabled=false. Requiere sesiones cerradas en PostgreSQL.
+        """
         try:
             validated = BacktestConfig.model_validate(config)
         except ValidationError as exc:
