@@ -6,12 +6,13 @@ from math import fsum
 
 from app.backtest.metrics import build_backtest_report
 from app.db import get_connection
-from app.execution import risk
+from app.execution import dsl, risk
 from app.quant.score import ScoreRuleConfig, evaluate_score_from_snapshot
 from app.schemas.contracts import (
     BacktestConfig,
     BacktestReport,
     BacktestTrade,
+    CustomStrategyDSL,
     EquityPoint,
     IndicatorSnapshot,
 )
@@ -26,21 +27,39 @@ class InsufficientHistory(ValueError):
 class Session:
     bar: risk.OHLCBar
     snapshot: IndicatorSnapshot
+    volume: float
 
-
-def _validate(config: BacktestConfig) -> list[str]:
-    if config.timeframe != "1d" or config.daytrading_enabled:
-        raise ValueError("Usá timeframe=1d y daytrading_enabled=false.")
-    if (
-        config.mode != "WEIGHTED_SCORE"
-        or config.sizing_method != "FIXED"
-        or config.custom_strategy
-    ):
-        raise ValueError(
-            "Se admite WEIGHTED_SCORE con FIXED y sin estrategia personalizada."
+    def as_dsl_bar(self) -> dsl.DSLBar:
+        return dsl.DSLBar(
+            snapshot=self.snapshot,
+            ohlcv={
+                "open": self.bar.open,
+                "high": self.bar.high,
+                "low": self.bar.low,
+                "close": self.bar.close,
+                "volume": self.volume,
+            },
         )
-    if config.exit_threshold >= config.entry_threshold:
-        raise ValueError("exit_threshold debe ser menor que entry_threshold.")
+
+
+def _validate_daily(config: BacktestConfig) -> list[str]:
+    if config.sizing_method != "FIXED":
+        raise ValueError("El backtest diario requiere FIXED.")
+    if config.mode == "CUSTOM_DSL":
+        if not config.custom_strategy or config.symbols != [
+            config.custom_strategy.symbol
+        ]:
+            raise ValueError(
+                "CUSTOM_DSL requiere únicamente el símbolo de la estrategia."
+            )
+        dsl.validate_strategy_dsl(config.custom_strategy)
+    elif config.mode == "WEIGHTED_SCORE" and config.custom_strategy is None:
+        if config.exit_threshold >= config.entry_threshold:
+            raise ValueError("exit_threshold debe ser menor que entry_threshold.")
+    else:
+        raise ValueError(
+            "Usá WEIGHTED_SCORE sin custom_strategy o CUSTOM_DSL con ella."
+        )
     symbols = config.symbols
     if (
         isinstance(symbols, str)
@@ -57,7 +76,9 @@ def _validate(config: BacktestConfig) -> list[str]:
     return symbols
 
 
-def _history(config: BacktestConfig, symbols: list[str]) -> dict[str, list[Session]]:
+def _daily_history(
+    config: BacktestConfig, symbols: list[str]
+) -> dict[str, list[Session]]:
     start = datetime.combine(config.start_date, time.min, UTC)
     end = datetime.combine(config.end_date + timedelta(days=1), time.min, UTC)
     history: dict[str, list[Session]] = {symbol: [] for symbol in symbols}
@@ -66,7 +87,7 @@ def _history(config: BacktestConfig, symbols: list[str]) -> dict[str, list[Sessi
         cursor.execute("SET LOCAL TIME ZONE 'UTC'")
         cursor.execute(
             """
-            SELECT c.symbol AS ticker, c.open, c.high, c.low, c.close, s.*
+            SELECT c.symbol AS ticker, c.open, c.high, c.low, c.close, c.volume, s.*
             FROM ohlcv_candles c
             LEFT JOIN indicators_snapshot s USING (symbol, timeframe, timestamp)
             WHERE c.symbol = ANY(%s) AND c.timeframe = '1d'
@@ -95,7 +116,7 @@ def _history(config: BacktestConfig, symbols: list[str]) -> dict[str, list[Sessi
                 close=float(row["close"]),
                 timestamp=snapshot.timestamp,
             )
-            series.append(Session(bar, snapshot))
+            series.append(Session(bar, snapshot, float(row["volume"])))
 
     calendar = [day.snapshot.timestamp.date() for day in history[symbols[0]]]
     for symbol, series in history.items():
@@ -110,13 +131,57 @@ def _history(config: BacktestConfig, symbols: list[str]) -> dict[str, list[Sessi
     return history
 
 
+def _daily_signal(
+    strategy: CustomStrategyDSL | ScoreRuleConfig,
+    day: Session,
+    previous: Session | None,
+    in_position: bool,
+) -> tuple[str, bool]:
+    """Devuelve la acción para la próxima apertura y si hubo datos utilizables."""
+    if isinstance(strategy, CustomStrategyDSL):
+        decision = dsl.evaluate_strategy(
+            strategy, day.as_dsl_bar(), previous.as_dsl_bar() if previous else None
+        )
+        usable = all(
+            condition.reason
+            in (dsl.ConditionReason.MATCHED, dsl.ConditionReason.NOT_MATCHED)
+            for condition in decision.conditions
+        )
+        if (
+            decision.triggered
+            and not in_position
+            and day.snapshot.regime != "HIGH_RISK_EVENT"
+        ):
+            return "OPEN_LONG", usable
+        return "HOLD", usable
+
+    signal = evaluate_score_from_snapshot(
+        day.snapshot,
+        close=day.bar.close,
+        macro_beta=0.0,
+        config=strategy,
+        prev_snapshot=previous.snapshot if previous else None,
+        in_position=in_position,
+    )
+    action = signal.action
+    if action == "OPEN_LONG" and day.snapshot.regime != "TRENDING":
+        action = "HOLD"
+    return action, signal.score is not None and day.snapshot.regime is not None
+
+
 def _simulate_symbol(
     config: BacktestConfig, series: list[Session], capital: float
 ) -> tuple[list[float], list[BacktestTrade]]:
     """Cada símbolo reinvierte su propio saldo, sin transferencias ni apalancamiento."""
     costs = risk.TradingCostModel.from_backtest_config(config)
-    limits = risk.RiskConfig.from_backtest_config(config)
-    rules = ScoreRuleConfig.from_backtest_config(config)
+    strategy = config.custom_strategy or ScoreRuleConfig.from_backtest_config(config)
+    limits = risk.RiskConfig.from_backtest_config(
+        config.model_copy(
+            update={"trailing_stop_pct": config.custom_strategy.trailing_stop_pct}
+        )
+        if config.custom_strategy
+        else config
+    )
     position: risk.PositionState | None = None
     equity: list[float] = []
     trades: list[BacktestTrade] = []
@@ -181,30 +246,21 @@ def _simulate_symbol(
             break
 
         # Se conoce el cierre recién después de evaluar el riesgo de la sesión.
-        signal = evaluate_score_from_snapshot(
-            snapshot,
-            close=bar.close,
-            macro_beta=0.0,
-            config=rules,
-            prev_snapshot=series[index - 1].snapshot if index else None,
-            in_position=position is not None,
+        pending, evaluated = _daily_signal(
+            strategy, day, series[index - 1] if index else None, position is not None
         )
-        usable |= signal.score is not None and snapshot.regime is not None
-        pending = signal.action
-        if pending == "OPEN_LONG" and snapshot.regime != "TRENDING":
-            pending = "HOLD"
+        usable |= evaluated
 
     if not usable:
         raise InsufficientHistory(
-            f"Faltan indicadores o régimen para {series[0].snapshot.symbol}."
+            f"Faltan datos para evaluar {config.mode} en {series[0].snapshot.symbol}."
         )
     return equity, trades
 
 
-def run_backtest(config: BacktestConfig) -> BacktestReport:
-    """Punto de entrada compartido por HTTP y futuros consumidores MCP."""
-    symbols = _validate(config)
-    history = _history(config, symbols)
+def _run_daily(config: BacktestConfig) -> BacktestReport:
+    symbols = _validate_daily(config)
+    history = _daily_history(config, symbols)
     allocation = config.initial_capital / len(symbols)
     results = [
         _simulate_symbol(config, series, allocation) for series in history.values()
@@ -224,3 +280,10 @@ def run_backtest(config: BacktestConfig) -> BacktestReport:
         initial_capital=config.initial_capital,
         periods_per_year=252,
     )
+
+
+def run_backtest(config: BacktestConfig) -> BacktestReport:
+    """Punto de entrada compartido por HTTP y MCP."""
+    if config.timeframe == "1d" and not config.daytrading_enabled:
+        return _run_daily(config)
+    raise ValueError("Usá timeframe=1d y daytrading_enabled=false.")

@@ -11,7 +11,7 @@ router = APIRouter(prefix="/backtest", tags=["backtest"])
 
 @router.post("/run")
 def simulate(config: BacktestConfig) -> BacktestReport:
-    """Simula sesiones cerradas de 1d con WEIGHTED_SCORE, FIXED y sin daytrading."""
+    """Simula WEIGHTED_SCORE o CUSTOM_DSL en 1d con FIXED y sin daytrading."""
     try:
         return run_backtest(config)
     except InsufficientHistory as exc:
