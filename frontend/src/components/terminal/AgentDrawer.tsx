@@ -123,6 +123,8 @@ export function AgentDrawer() {
   }, [isAgentOpen, showHistory, aiSessionId, stopVoice]);
 
   useEffect(() => {
+    // En un chat nuevo se deja la guía de uso visible desde arriba.
+    if (chatMessages.length <= 1 && !voice.liveInputTranscript && !voice.liveOutputTranscript) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [chatMessages, voice.liveInputTranscript, voice.liveOutputTranscript, isAgentOpen, showHistory]);
 
@@ -182,7 +184,7 @@ export function AgentDrawer() {
   return (
     <aside
       aria-label="Agente Wiel"
-      className="fixed right-4 bottom-4 w-[min(400px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] macos-glass border-[#b8a0ff]/35 p-[15px] flex flex-col z-30"
+      className="fixed! right-4 bottom-4 w-[min(400px,calc(100vw_-_2rem))] h-[min(680px,calc(100vh_-_2rem))] macos-glass bg-[#0b1020]/[0.97]! border-[#b8a0ff]/35 p-[15px] flex flex-col z-30 shadow-[0_24px_60px_-10px_rgba(0,0,0,0.8)]"
     >
       <div className="flex items-center gap-2">
         <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
