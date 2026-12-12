@@ -1,3 +1,4 @@
+import { BentoSummary } from '@/components/terminal/BentoSummary';
 import { ChartPanel } from '@/components/terminal/ChartPanel';
 import { OrderBook } from '@/components/terminal/OrderBook';
 import { OrderTicket } from '@/components/terminal/OrderTicket';
@@ -6,12 +7,15 @@ import { Watchlist } from '@/components/terminal/Watchlist';
 
 export default function HomePage() {
   return (
-    <main className="terminal-grid">
-      <Watchlist />
-      <ChartPanel />
-      <OrderTicket />
-      <PortfolioLedger />
-      <OrderBook />
-    </main>
+    <>
+      <BentoSummary />
+      <main className="terminal-grid">
+        <Watchlist />
+        <ChartPanel />
+        <OrderTicket />
+        <PortfolioLedger />
+        <OrderBook />
+      </main>
+    </>
   );
 }

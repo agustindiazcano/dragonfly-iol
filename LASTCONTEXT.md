@@ -3,16 +3,14 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Merge de `origin/main` (que sumó `PLANIFICACION.md` Parte II y III) con la implementación de la app **Wield** en `frontend/` (Next.js 16 + TypeScript + Tailwind CSS, estética macOS Sequoia / Liquid Glass, datos reales en vivo Merval / Bolsa USA / ETF / Opciones, `/trading-system` con RSI, MACD/DEA, Bollinger, VWAP, ATR, EMA 9/21 y Trading Bot, más minimización real al Dock).
+Implementación del **Modo Evangelion (`EVA-UI` de `ff.bio/ui/evangelion`)** en `frontend/`:
+- Botón **`Modo Evangelion`** en `Header.tsx` conectado a `isEvangelionMode` en `TerminalContext.tsx`.
+- Tokens exactos de `EVA-UI` en `globals.css` (`.eu-shell`, `#060405`, `#f08724` ámbar NERV, `#5ee39b` cel-mint, `#e31c18` vermilion, `.eu-crt-grid`, `.eu-scanlines`, `.eu-card` con `clip-path`, `.eu-hazard`, `.eu-btn`) + fuentes `Barlow Condensed` y `Share Tech Mono` en `layout.tsx`.
+- Biblioteca `frontend/src/components/evangelion/EvaUI.tsx` (`EvaCard`, `EvaButton`, `EvaBadge`, `EvaStatusPlate`, `EvaProgress`, `EvaSwitch`) reemplazando todos los componentes cuando el modo está activo (`Providers`, `Header`, `TickerTape`, `BentoSummary`, `Watchlist`, `ChartPanel`, `OrderTicket`, `OrderBook`, `PortfolioLedger`, `TradingSystemView`, `AgentDrawer` y `Modals`).
 
 ## Decisiones
-- Stack: Next.js + TS (front), FastAPI (back), MCP de InvertirOnline.
-- Deploy en Google Cloud con Terraform y GitHub Actions.
-- Trading autónomo en el backend; arrancar en simulación.
-- PostgreSQL, yfinance y Binance como fallbacks, doble MCP (oficial de IOL + FastMCP propio).
-- Paper trading y `dry_run` por defecto; live solo con toggle explícito.
-- Sin tests por falta de tiempo.
-- Commits atómicos por tarea, una rama por tarea y PR a `main`.
+- `npx tsc --noEmit` verificado con código de salida `0`.
+- `npm run dev` sigue corriendo en `http://localhost:3000`.
 
 ## Próximos pasos
-Ver `PENDING.md` (continuar con `backend/` FastAPI, esquema SQL y conector OAuth2 IOL).
+Ver `PENDING.md` y `FRONTEND_PLAN.md`.

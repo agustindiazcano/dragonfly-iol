@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, Search, X } from 'lucide-react';
+import { EvaBadge, EvaCard, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { CATEGORIES } from '@/data/assets';
 import { useTerminal } from '@/context/TerminalContext';
 import { AssetAvatar } from '@/components/terminal/AssetAvatar';
 import { MacToggle, PanelMinimizeToggle } from '@/components/terminal/MacToggle';
+import { SpotlightCard } from '@/components/terminal/SpotlightCard';
 import { fmt, fmtPct } from '@/lib/format';
 import type { AssetCategory, SortMode } from '@/types/market';
 
@@ -16,7 +18,15 @@ const SORT_LABELS: Record<SortMode, string> = {
 };
 
 export function Watchlist() {
-  const { assets, selectedAssetIndex, selectAsset, positionsBySymbol, minimizePanel, isPanelMinimized } = useTerminal();
+  const {
+    assets,
+    selectedAssetIndex,
+    selectAsset,
+    positionsBySymbol,
+    minimizePanel,
+    isPanelMinimized,
+    isEvangelionMode,
+  } = useTerminal();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<'Todos' | AssetCategory>('Todos');
   const [sortMode, setSortMode] = useState<SortMode>(0);
@@ -56,8 +66,85 @@ export function Watchlist() {
 
   if (isPanelMinimized('watchlist')) return null;
 
+  if (isEvangelionMode) {
+    return (
+      <EvaCard
+        id="watch"
+        title="Seguimiento"
+        kanji="監視対象"
+        code="W-01"
+        headerRight={
+          <button
+            type="button"
+            onClick={cycleSort}
+            className="eu-btn px-2 py-0.5 text-[10px]"
+          >
+            {SORT_LABELS[sortMode]}
+          </button>
+        }
+      >
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="FILTRAR OBJETIVO..."
+          className="w-full bg-[#060405] border border-[#f08724]/45 px-2.5 py-1.5 text-[12px] text-[#f4e8dc] placeholder:text-[#f4e8dc]/35 focus:outline-none focus:border-[#f08724]"
+        />
+        <div className="flex flex-wrap gap-1 my-2">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              data-variant={category === cat ? 'primary' : 'secondary'}
+              className="eu-btn flex-1 px-1.5 py-1 text-[10.5px]"
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center justify-between mb-2">
+          <EvaSwitch checked={onlyHoldings} onChange={setOnlyHoldings} label="EN CARTERA" />
+          <span className="text-[10.5px] text-[#f08724]">{filteredIndices.length} UNITS</span>
+        </div>
+        <div className="max-h-[480px] overflow-y-auto space-y-1">
+          {filteredIndices.map((idx) => {
+            const asset = assets[idx];
+            const isSelected = idx === selectedAssetIndex;
+            const isUp = asset.change24h >= 0;
+            return (
+              <button
+                key={asset.symbol}
+                type="button"
+                onClick={() => handleSelect(idx)}
+                className={`flex w-full items-center justify-between px-2 py-2 border text-left cursor-pointer ${
+                  isSelected
+                    ? 'border-[#f08724] bg-[#f08724]/15'
+                    : 'border-[#f08724]/20 bg-[#060405] hover:border-[#f08724]/60'
+                }`}
+              >
+                <div>
+                  <b className="text-[#f08724] text-[13px]">{asset.symbol}</b>
+                  <small className="block text-[10px] text-[#f4e8dc]/55">
+                    {asset.name} · {asset.currency}
+                  </small>
+                </div>
+                <div className="text-right">
+                  <div className="text-[12.5px] text-[#f4e8dc]">
+                    {asset.currency === 'ARS' ? `$ ${fmt(asset.price)}` : fmt(asset.price)}
+                  </div>
+                  <EvaBadge tone={isUp ? 'mint' : 'alert'}>{fmtPct(asset.change24h)}</EvaBadge>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </EvaCard>
+    );
+  }
+
   return (
-    <section id="watch" className="macos-glass p-[15px] min-w-0">
+    <SpotlightCard id="watch" className="p-[15px] min-w-0">
       <div className="flex items-center gap-2 mb-3.5">
         <h3 className="text-[16px] font-semibold tracking-[-0.015em] m-0">Seguimiento</h3>
         <div className="flex-1" />
@@ -76,13 +163,26 @@ export function Watchlist() {
         />
       </div>
 
-      <input
-        type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Buscar símbolo o nombre"
-        className="w-full min-w-0 macos-inset px-3 py-2 text-white/90 placeholder:text-white/40"
-      />
+      <div className="macos-inset flex items-center px-2.5 gap-2">
+        <Search className="w-3.5 h-3.5 text-white/40 shrink-0" />
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Buscar símbolo o nombre"
+          className="w-full min-w-0 bg-transparent py-2 text-white/90 placeholder:text-white/40 focus:outline-none"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Limpiar búsqueda"
+            className="p-0.5 rounded-full hover:bg-white/10 text-white/50 hover:text-white cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
 
       <div className="macos-segmented my-[11px] flex-wrap">
         {CATEGORIES.map((cat) => {
@@ -138,17 +238,23 @@ export function Watchlist() {
               )
               .join(' ');
 
+            const strokeCol = isUp ? '#34d399' : '#fb7185';
+            const areaPoints = `0,32 ${points} 62,32`;
+
             return (
               <button
                 key={asset.symbol}
                 type="button"
                 onClick={() => handleSelect(idx)}
-                className={`flex w-full items-center text-left gap-2.5 px-2 py-2.5 rounded-[10px] border transition cursor-pointer ${
+                className={`relative flex w-full items-center text-left gap-2.5 px-2.5 py-2.5 rounded-[10px] border transition cursor-pointer ${
                   isSelected
-                    ? 'bg-white/[0.14] border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.20)]'
-                    : 'bg-transparent border-transparent hover:bg-white/[0.06]'
+                    ? 'bg-white/[0.11] border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                    : 'bg-transparent border-transparent hover:bg-white/[0.05]'
                 }`}
               >
+                {isSelected && (
+                  <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#38bdf8] shadow-[0_0_8px_#38bdf8]" />
+                )}
                 <AssetAvatar asset={asset} size="md" />
                 <span className="min-w-0 flex-1">
                   <b className="block font-semibold text-white/95 leading-tight truncate">
@@ -159,10 +265,17 @@ export function Watchlist() {
                   </small>
                 </span>
                 <svg viewBox="0 0 64 32" className="w-[20%] shrink-0" aria-hidden="true">
+                  <defs>
+                    <linearGradient id={`sg-${asset.symbol}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={strokeCol} stopOpacity="0.32" />
+                      <stop offset="100%" stopColor={strokeCol} stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  <polygon fill={`url(#sg-${asset.symbol})`} points={areaPoints} />
                   <polyline
                     fill="none"
-                    stroke={isUp ? '#42dfb1' : '#ff768c'}
-                    strokeWidth="2"
+                    stroke={strokeCol}
+                    strokeWidth="1.8"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     points={points}
@@ -173,8 +286,8 @@ export function Watchlist() {
                     {asset.currency === 'ARS' ? `$ ${fmt(asset.price)}` : fmt(asset.price)}
                   </span>
                   <small
-                    className={`block text-[11.5px] font-medium ${
-                      isUp ? 'text-[#42dfb1]' : 'text-[#ff768c]'
+                    className={`inline-block mt-0.5 px-1.5 py-0.2 rounded text-[11px] font-semibold ${
+                      isUp ? 'tremor-badge-up' : 'tremor-badge-down'
                     }`}
                   >
                     {fmtPct(asset.change24h)}
@@ -185,6 +298,6 @@ export function Watchlist() {
           })
         )}
       </div>
-    </section>
+    </SpotlightCard>
   );
 }

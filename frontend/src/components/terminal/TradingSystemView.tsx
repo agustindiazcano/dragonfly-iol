@@ -18,8 +18,11 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { EvaBadge, EvaButton, EvaCard, EvaMagiTriad, EvaProgress, EvaSeeleMonoliths, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { AssetAvatar } from '@/components/terminal/AssetAvatar';
+import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle, PanelMinimizeToggle } from '@/components/terminal/MacToggle';
+import { SpotlightCard } from '@/components/terminal/SpotlightCard';
 import { buildFallbackCandles, TIMEFRAMES } from '@/data/assets';
 import { useTerminal } from '@/context/TerminalContext';
 import { fmt, fmtPct, money } from '@/lib/format';
@@ -73,6 +76,7 @@ export function TradingSystemView() {
     executeTrade,
     minimizePanel,
     isPanelMinimized,
+    isEvangelionMode,
   } = useTerminal();
 
   // Overlays on main chart (Binance / thinkorswim style)
@@ -741,7 +745,11 @@ export function TradingSystemView() {
   return (
     <div className="px-3 pb-16 space-y-3">
       {/* Top Instrument, Zoom & Navigation Bar */}
-      <section className="macos-glass p-3.5 flex flex-wrap items-center gap-3">
+      <section
+        className={`p-3.5 flex flex-wrap items-center gap-3 ${
+          isEvangelionMode ? 'eu-card' : 'macos-glass'
+        }`}
+      >
         <Link
           href="/"
           className="inline-flex items-center gap-1.5 bg-[#192335] border border-[#2c3950] px-3 py-1.5 rounded-[7px] text-[13px] hover:bg-[#263960] hover:text-[#b9cdff]"
@@ -831,10 +839,14 @@ export function TradingSystemView() {
       </section>
 
       {/* Indicator Toggle Bar (Activar / Desactivar) */}
-      <section className="macos-glass px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <section
+        className={`px-3.5 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 ${
+          isEvangelionMode ? 'eu-card' : 'macos-glass'
+        }`}
+      >
         <span className="inline-flex items-center gap-1.5 text-[12px] text-white/60 mr-1">
           <SlidersHorizontal className="w-3.5 h-3.5" />
-          <span>Indicadores:</span>
+          <span>{isEvangelionMode ? 'CIRCUITOS:' : 'Indicadores:'}</span>
         </span>
 
         {[
@@ -846,20 +858,113 @@ export function TradingSystemView() {
           { label: 'RSI (14)', active: showRsiChart, toggle: setShowRsiChart, color: '#b8a0ff' },
           { label: 'MACD / DEA', active: showMacdChart, toggle: setShowMacdChart, color: '#91acff' },
           { label: 'ATR (14)', active: showAtrChart, toggle: setShowAtrChart, color: '#38bdf8' },
-        ].map((item) => (
-          <MacToggle
-            key={item.label}
-            checked={item.active}
-            onChange={item.toggle}
-            label={item.label}
-            accentColor={item.color}
-          />
-        ))}
+        ].map((item) =>
+          isEvangelionMode ? (
+            <EvaSwitch key={item.label} checked={item.active} onChange={item.toggle} label={item.label} />
+          ) : (
+            <MacToggle
+              key={item.label}
+              checked={item.active}
+              onChange={item.toggle}
+              label={item.label}
+              accentColor={item.color}
+            />
+          )
+        )}
       </section>
 
       {/* 4 Cuadros de Indicadores */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
-        <div className="macos-glass p-3.5 tabular-nums">
+      {isEvangelionMode ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+          <EvaCard title="RSI (14)" kanji="相対力" code="I-01">
+            <EvaProgress
+              label="NIVEL RSI"
+              value={signal.latestRsi ?? 50}
+              max={100}
+              tone={
+                signal.latestRsi !== null && signal.latestRsi <= 32
+                  ? 'mint'
+                  : signal.latestRsi !== null && signal.latestRsi >= 68
+                  ? 'red'
+                  : 'amber'
+              }
+              displayValue={signal.latestRsi !== null ? fmt(signal.latestRsi) : '—'}
+            />
+          </EvaCard>
+          <EvaCard title="MACD / DEA" kanji="収束拡散" code="I-02">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="text-[#f08724]">MACD: {signal.latestMacd !== null ? fmt(signal.latestMacd) : '—'}</span>
+              <span className="text-[#5ee39b]">DEA: {signal.latestDea !== null ? fmt(signal.latestDea) : '—'}</span>
+            </div>
+            <div className="mt-1.5">
+              <EvaBadge
+                tone={
+                  signal.latestMacd !== null &&
+                  signal.latestDea !== null &&
+                  signal.latestMacd >= signal.latestDea
+                    ? 'mint'
+                    : 'alert'
+                }
+              >
+                {signal.latestMacd !== null && signal.latestDea !== null
+                  ? signal.latestMacd >= signal.latestDea
+                    ? 'CRUCE ALCISTA'
+                    : 'CRUCE BAJISTA'
+                  : 'SIN DATOS'}
+              </EvaBadge>
+            </div>
+          </EvaCard>
+          <EvaCard title="Bollinger (20,2)" kanji="帯域" code="I-03">
+            <EvaProgress
+              label="%B POSICIÓN"
+              value={signal.percentB ?? 50}
+              max={100}
+              tone="amber"
+              displayValue={signal.percentB !== null ? `${fmt(signal.percentB)}%` : '—'}
+            />
+          </EvaCard>
+          <EvaCard title="Veredicto MAGI" kanji="判定" code="MAGI">
+            <div className="flex items-center justify-between mb-1.5">
+              <EvaStatusPlate
+                status={
+                  signal.action === 'COMPRA'
+                    ? 'NOMINAL'
+                    : signal.action === 'VENTA'
+                    ? 'EMERGENCY'
+                    : 'STANDBY'
+                }
+                label={signal.action}
+              />
+              <span className="text-[#f08724] font-bold">SCORE {signal.score}</span>
+            </div>
+            <EvaMagiTriad
+              melchior={
+                signal.latestRsi !== null && signal.latestRsi <= 32
+                  ? 'APPROVE'
+                  : signal.latestRsi !== null && signal.latestRsi >= 68
+                  ? 'REJECT'
+                  : 'STANDBY'
+              }
+              balthasar={
+                signal.latestMacd !== null && signal.latestDea !== null
+                  ? signal.latestMacd >= signal.latestDea
+                    ? 'APPROVE'
+                    : 'REJECT'
+                  : 'STANDBY'
+              }
+              casper={
+                signal.percentB !== null && signal.percentB <= 25
+                  ? 'APPROVE'
+                  : signal.percentB !== null && signal.percentB >= 75
+                  ? 'REJECT'
+                  : 'STANDBY'
+              }
+            />
+          </EvaCard>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        <SpotlightCard as="div" spotlightColor="rgba(184, 160, 255, 0.12)" className="p-3.5 tabular-nums">
           <div className="flex items-center justify-between text-[12px] text-[#9baac1]">
             <span>RSI (14)</span>
             <span
@@ -883,10 +988,20 @@ export function TradingSystemView() {
           <div className="text-2xl font-bold mt-1 text-[#b8a0ff]">
             {signal.latestRsi !== null ? fmt(signal.latestRsi) : '—'}
           </div>
-          <small className="text-[11px] text-[#9baac1]">Umbrales: 30 / 70</small>
-        </div>
+          <div className="relative h-1.5 rounded-full bg-white/[0.08] overflow-hidden mt-2 mb-1">
+            <div className="absolute inset-y-0 left-0 w-[30%] bg-emerald-400/25" />
+            <div className="absolute inset-y-0 right-0 w-[30%] bg-rose-400/25" />
+            {signal.latestRsi !== null && (
+              <div
+                style={{ left: `${Math.max(2, Math.min(98, signal.latestRsi))}%` }}
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-[#b8a0ff] shadow-[0_0_8px_#b8a0ff]"
+              />
+            )}
+          </div>
+          <small className="text-[11px] text-white/50">Umbrales: 30 / 70</small>
+        </SpotlightCard>
 
-        <div className="macos-glass p-3.5 tabular-nums">
+        <SpotlightCard as="div" spotlightColor="rgba(145, 172, 255, 0.12)" className="p-3.5 tabular-nums">
           <div className="flex items-center justify-between text-[12px] text-[#9baac1]">
             <span>MACD / DEA (12, 26, 9)</span>
             <span
@@ -916,9 +1031,9 @@ export function TradingSystemView() {
           <small className="text-[11px] text-[#9baac1]">
             Hist: {signal.latestHist !== null ? fmt(signal.latestHist) : '—'}
           </small>
-        </div>
+        </SpotlightCard>
 
-        <div className="macos-glass p-3.5 tabular-nums">
+        <SpotlightCard as="div" spotlightColor="rgba(56, 189, 248, 0.12)" className="p-3.5 tabular-nums">
           <div className="flex items-center justify-between text-[12px] text-[#9baac1]">
             <span>Bollinger (20, 2)</span>
             <span className="text-[#91acff] font-medium">
@@ -939,9 +1054,27 @@ export function TradingSystemView() {
               <b>{signal.latestBbLower !== null ? fmt(signal.latestBbLower) : '—'}</b>
             </div>
           </div>
-        </div>
+          <div className="relative h-1.5 rounded-full bg-white/[0.08] overflow-hidden mt-2">
+            {signal.percentB !== null && (
+              <div
+                style={{ width: `${Math.max(4, Math.min(100, signal.percentB))}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-[#38bdf8] to-[#91acff]"
+              />
+            )}
+          </div>
+        </SpotlightCard>
 
-        <div className="macos-glass p-3.5 tabular-nums">
+        <SpotlightCard
+          as="div"
+          spotlightColor={
+            signal.action === 'COMPRA'
+              ? 'rgba(52, 211, 153, 0.16)'
+              : signal.action === 'VENTA'
+              ? 'rgba(251, 113, 133, 0.16)'
+              : 'rgba(145, 172, 255, 0.12)'
+          }
+          className="p-3.5 tabular-nums"
+        >
           <div className="flex items-center justify-between text-[12px] text-[#9baac1]">
             <span>Señal del Sistema</span>
             <span className="inline-flex items-center gap-1">
@@ -969,11 +1102,24 @@ export function TradingSystemView() {
               {signal.action}
             </b>
           </div>
+          <div className="relative h-1.5 rounded-full bg-white/[0.08] overflow-hidden mt-2 mb-1">
+            <div
+              style={{ width: `${Math.max(4, Math.min(100, (signal.score + 100) / 2))}%` }}
+              className={`h-full rounded-full transition-all duration-300 ${
+                signal.action === 'COMPRA'
+                  ? 'bg-[#34d399]'
+                  : signal.action === 'VENTA'
+                  ? 'bg-[#fb7185]'
+                  : 'bg-[#91acff]'
+              }`}
+            />
+          </div>
           <small className="text-[11px] text-[#9baac1] block truncate">
             {signal.reasons[0] ?? 'Analizando mercado...'}
           </small>
+        </SpotlightCard>
         </div>
-      </div>
+      )}
 
       {/* Main Layout: Multi-Pane Charts (left) + Trading Bot Panel (right) */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-2.5">
@@ -1152,20 +1298,34 @@ export function TradingSystemView() {
 
         {/* Right: Trading Bot & Strategy Logic Panel */}
         {!isPanelMinimized('ts-bot') && (
-          <aside className="macos-glass p-4 flex flex-col gap-3.5 h-fit">
+          <aside
+            className={`p-4 flex flex-col gap-3.5 h-fit ${
+              isEvangelionMode ? 'eu-card' : 'macos-glass'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Bot className="w-5 h-5 text-[#42dfb1]" />
-                <h3 className="text-[16px] font-semibold m-0">Trading Bot</h3>
+                <h3 className="text-[16px] font-semibold m-0">
+                  {isEvangelionMode ? 'MAGI BOT // 戦術' : 'Trading Bot'}
+                </h3>
               </div>
               <div className="flex items-center gap-2">
-                <MacToggle
-                  checked={botRunning}
-                  onChange={setBotRunning}
-                  label={botRunning ? 'Activo' : 'Pausado'}
-                  accentColor="#42dfb1"
-                  size="md"
-                />
+                {isEvangelionMode ? (
+                  <EvaSwitch
+                    checked={botRunning}
+                    onChange={setBotRunning}
+                    label={botRunning ? 'SYNC' : 'HALT'}
+                  />
+                ) : (
+                  <MacToggle
+                    checked={botRunning}
+                    onChange={setBotRunning}
+                    label={botRunning ? 'Activo' : 'Pausado'}
+                    accentColor="#42dfb1"
+                    size="md"
+                  />
+                )}
                 <PanelMinimizeToggle
                   minimized={false}
                   onToggle={() => minimizePanel('ts-bot', 'Trading Bot')}
@@ -1239,24 +1399,21 @@ export function TradingSystemView() {
           </div>
 
           <div className="flex gap-2">
-            <button
+            <ShimmerButton
               type="button"
+              variant={botRunning ? 'sell' : 'buy'}
               onClick={() => setBotRunning((v) => !v)}
-              className={`flex-1 inline-flex items-center justify-center gap-1.5 font-bold py-2.5 px-3 rounded-[7px] cursor-pointer transition ${
-                botRunning
-                  ? 'bg-[#ff768c] text-[#081822]'
-                  : 'bg-[#42dfb1] text-[#081822]'
-              }`}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-3"
             >
               {botRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
               <span>{botRunning ? 'Pausar Bot' : 'Activar Bot'}</span>
-            </button>
+            </ShimmerButton>
 
             <button
               type="button"
               disabled={signal.action === 'NEUTRAL'}
               onClick={executeBotOrder}
-              className="bg-[#192335] border border-[#2c3950] px-3 py-2.5 rounded-[7px] text-[13px] font-medium hover:bg-[#263960] disabled:opacity-45 cursor-pointer"
+              className="macos-btn px-3 py-2.5 text-[13px] font-medium disabled:opacity-40 cursor-pointer"
             >
               Ejecutar
             </button>
@@ -1302,6 +1459,11 @@ export function TradingSystemView() {
               ))}
             </div>
           </div>
+          {isEvangelionMode && (
+            <div className="pt-1">
+              <EvaSeeleMonoliths active={botRunning} />
+            </div>
+          )}
           </aside>
         )}
       </div>

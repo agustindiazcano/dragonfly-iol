@@ -13,8 +13,11 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
+import { EvaBadge, EvaButton, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { AssetAvatar } from '@/components/terminal/AssetAvatar';
+import { MagnetToolButton } from '@/components/terminal/MacButtons';
 import { MacToggle, PanelMinimizeToggle } from '@/components/terminal/MacToggle';
+import { SpotlightCard } from '@/components/terminal/SpotlightCard';
 import { buildFallbackCandles, TIMEFRAMES } from '@/data/assets';
 import { useTerminal } from '@/context/TerminalContext';
 import { fmt, fmtPct, money } from '@/lib/format';
@@ -31,6 +34,7 @@ export function ChartPanel() {
     setActivePortfolioTab,
     minimizePanel,
     isPanelMinimized,
+    isEvangelionMode,
   } = useTerminal();
 
   const [isLine, setIsLine] = useState<boolean>(false);
@@ -101,15 +105,17 @@ export function ChartPanel() {
             [0, ty],
             [w, ty],
           ],
-          '#243044'
+          isEvangelionMode ? 'rgba(240, 135, 36, 0.16)' : '#243044'
         );
-        ctx.fillStyle = '#9baac1';
+        ctx.fillStyle = isEvangelionMode ? '#f08724' : '#9baac1';
         ctx.fillText(fmt(hi - (range * j) / 5), w + 5, ty + 4);
       }
 
       // Real OHLCV candles & volume histogram
       rawSeries.forEach((c, j) => {
-        const col = c.close >= c.open ? '#42dfb1' : '#ff768c';
+        const upCol = isEvangelionMode ? '#5ee39b' : '#42dfb1';
+        const downCol = isEvangelionMode ? '#e31c18' : '#ff768c';
+        const col = c.close >= c.open ? upCol : downCol;
         const u = x(j);
 
         if (!isLine) {
@@ -197,7 +203,7 @@ export function ChartPanel() {
         )}  ·  C ${fmt(activeCandle.close)}  ·  ${historySource}`
       );
     },
-    [candles, historySource, isLine, selectedAsset, showMa, showVol, timeframe]
+    [candles, historySource, isEvangelionMode, isLine, selectedAsset, showMa, showVol, timeframe]
   );
 
   useEffect(() => {
@@ -230,24 +236,101 @@ export function ChartPanel() {
   };
 
   const tools = [
-    { label: 'Comparar', icon: BarChart2, action: () => openModal('compare') },
-    { label: 'Alerta', icon: Bell, action: () => openModal('alert') },
-    { label: 'Calcular', icon: Calculator, action: () => openModal('simulate') },
-    { label: 'Agente', icon: Sparkles, action: openAgent },
-    { label: 'Órdenes', icon: ListOrdered, action: () => goTab(1) },
-    { label: 'Historial', icon: History, action: () => goTab(3) },
-    { label: 'Cartera', icon: Briefcase, action: () => goTab(0) },
-    { label: 'Fondos', icon: Plus, action: () => openModal('fund') },
+    { label: 'Comparar', icon: BarChart2, action: () => openModal('compare'), tint: 'bg-sky-400/12 text-sky-400' },
+    { label: 'Alerta', icon: Bell, action: () => openModal('alert'), tint: 'bg-amber-400/12 text-amber-400' },
+    { label: 'Calcular', icon: Calculator, action: () => openModal('simulate'), tint: 'bg-indigo-400/12 text-indigo-400' },
+    { label: 'Agente', icon: Sparkles, action: openAgent, tint: 'bg-violet-400/15 text-violet-300' },
+    { label: 'Órdenes', icon: ListOrdered, action: () => goTab(1), tint: 'bg-cyan-400/12 text-cyan-400' },
+    { label: 'Historial', icon: History, action: () => goTab(3), tint: 'bg-slate-400/12 text-slate-300' },
+    { label: 'Cartera', icon: Briefcase, action: () => goTab(0), tint: 'bg-emerald-400/12 text-emerald-400' },
+    { label: 'Fondos', icon: Plus, action: () => openModal('fund'), tint: 'bg-emerald-400/15 text-emerald-300' },
   ];
 
   const isUp = selectedAsset.change24h >= 0;
 
   if (isPanelMinimized('chart')) return null;
 
+  if (isEvangelionMode) {
+    return (
+      <section
+        id="center"
+        className={`terminal-center eu-card flex flex-col min-w-0 ${
+          isWide ? 'fixed inset-[10px] z-20 overflow-auto' : ''
+        }`}
+      >
+        <div className="eu-card-head px-3 py-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] px-1.5 py-0.5 bg-[#f08724] text-[#060405] font-bold">S-02</span>
+            <h3 className="eu-telop text-[15px] font-bold text-[#f08724] m-0">
+              {selectedAsset.symbol} / {selectedAsset.currency} · 基準波形
+            </h3>
+            <EvaBadge tone={isUp ? 'mint' : 'alert'}>{fmtPct(selectedAsset.change24h)}</EvaBadge>
+          </div>
+          <div className="flex items-center gap-2">
+            <b className="eu-telop text-[18px] text-[#f08724]">
+              {money(selectedAsset.price, selectedAsset.currency)}
+            </b>
+            <PanelMinimizeToggle
+              minimized={false}
+              onToggle={() => minimizePanel('chart', `Scope ${selectedAsset.symbol}`)}
+            />
+          </div>
+        </div>
+        <div className="p-3">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <div className="flex gap-1">
+              {TIMEFRAMES.map((tf) => (
+                <EvaButton
+                  key={tf}
+                  variant={timeframe === tf ? 'primary' : 'secondary'}
+                  onClick={() => setTimeframe(tf)}
+                >
+                  {tf}
+                </EvaButton>
+              ))}
+            </div>
+            <div className="flex-1" />
+            <EvaSwitch checked={isLine} onChange={setIsLine} label="LÍNEA" />
+            <EvaSwitch checked={showMa} onChange={setShowMa} label="MA12" />
+            <EvaSwitch checked={showVol} onChange={setShowVol} label="VOL" />
+            <EvaButton onClick={() => setIsWide((p) => !p)}>{isWide ? 'REDUCIR' : 'AMPLIAR'}</EvaButton>
+          </div>
+          <small className="block h-[20px] text-[11px] text-[#f08724] tabular-nums whitespace-pre overflow-hidden text-ellipsis">
+            {hintText}
+          </small>
+          <canvas
+            ref={canvasRef}
+            onPointerMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const x = e.clientX - rect.left;
+              cursorXRef.current = x;
+              drawChart(x);
+            }}
+            onPointerLeave={() => {
+              cursorXRef.current = null;
+              drawChart(null);
+            }}
+            className={`w-full block cursor-crosshair ${
+              isWide ? 'h-[65vh]' : 'h-[clamp(285px,38vh,540px)]'
+            }`}
+          />
+          <div className="grid grid-cols-4 gap-1.5 mt-2">
+            {tools.map(({ label, action }) => (
+              <EvaButton key={label} onClick={action} className="py-1.5 text-center">
+                {label}
+              </EvaButton>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section
+    <SpotlightCard
       id="center"
-      className={`terminal-center macos-glass p-[15px] min-w-0 ${
+      spotlightColor={isUp ? 'rgba(52, 211, 153, 0.08)' : 'rgba(251, 113, 133, 0.08)'}
+      className={`terminal-center p-[15px] min-w-0 !rounded-[20px] !border-white/20 ${
         isWide ? 'fixed inset-[10px] z-20 overflow-auto' : ''
       }`}
     >
@@ -277,7 +360,7 @@ export function ChartPanel() {
         />
       </div>
 
-      <hr className="border-0 border-t border-white/10 my-[14px]" />
+      <hr className="macos-divider my-[14px]" />
 
       {/* Chart controls */}
       <div className="flex flex-wrap items-center gap-[9px]">
@@ -354,20 +437,18 @@ export function ChartPanel() {
         }`}
       />
 
-      {/* 8 Quick Tools */}
-      <div className="grid grid-cols-4 gap-1.5 mt-1">
-        {tools.map(({ label, icon: Icon, action }) => (
-          <button
+      {/* 8 Quick Tools (Magnet Buttons) */}
+      <div className="grid grid-cols-4 gap-1.5 mt-1.5">
+        {tools.map(({ label, icon, action, tint }) => (
+          <MagnetToolButton
             key={label}
-            type="button"
+            icon={icon}
+            label={label}
             onClick={action}
-            className="macos-btn flex flex-col items-center justify-center gap-1 py-2 px-1 text-[12px] sm:text-[12.5px] cursor-pointer"
-          >
-            <Icon className="w-[17px] h-[17px] text-[#5AC8FA]" />
-            <span>{label}</span>
-          </button>
+            tintClass={tint}
+          />
         ))}
       </div>
-    </section>
+    </SpotlightCard>
   );
 }

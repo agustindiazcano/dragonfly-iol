@@ -14,6 +14,7 @@ export function Modals() {
     ticketQty,
     addFunds,
     addAlert,
+    isEvangelionMode,
   } = useTerminal();
 
   const [amountInput, setAmountInput] = useState<string>('1000');
@@ -74,7 +75,11 @@ export function Modals() {
       }}
       className="fixed inset-0 z-40 grid place-items-center bg-[#030811bb] p-4"
     >
-      <div className="w-[min(440px,94vw)] macos-glass p-[15px] text-white">
+      <div
+        className={`w-[min(440px,94vw)] p-[15px] text-white ${
+          isEvangelionMode ? 'eu-card' : 'macos-glass'
+        }`}
+      >
         <div className="flex items-center gap-2 mb-2">
           <h3 id="modal-title" className="text-[16px] font-semibold m-0">
             {titles[activeModal]}

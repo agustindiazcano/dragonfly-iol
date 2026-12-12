@@ -69,17 +69,27 @@ export function PanelMinimizeToggle({
       type="button"
       onClick={onToggle}
       aria-expanded={!minimized}
-      title={title ?? (minimized ? 'Expandir pestaña' : 'Minimizar pestaña')}
-      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/[0.06] border border-white/12 hover:bg-white/[0.14] text-[11px] text-white/75 hover:text-white transition cursor-pointer shrink-0"
+      title={title ?? (minimized ? 'Expandir al escritorio' : 'Minimizar al Dock')}
+      aria-label={title ?? (minimized ? 'Expandir' : 'Minimizar')}
+      className="group/min w-6 h-6 rounded-full grid place-items-center bg-white/[0.05] border border-white/12 hover:bg-white/[0.14] transition cursor-pointer shrink-0"
     >
       <span
-        className={`w-2.5 h-2.5 rounded-full border transition-colors ${
+        className={`w-2.5 h-2.5 rounded-full border grid place-items-center transition-colors ${
           minimized
             ? 'bg-[#28C840] border-[#1AAB29]'
             : 'bg-[#FEBC2E] border-[#DEA123]'
         }`}
-      />
-      <span>{minimized ? 'Expandir' : 'Minimizar'}</span>
+      >
+        <svg
+          viewBox="0 0 8 8"
+          className="w-2 h-2 opacity-0 group-hover/min:opacity-100 transition-opacity"
+          stroke="rgba(0,0,0,0.65)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        >
+          {minimized ? <path d="M4 1.5v5M1.5 4h5" /> : <path d="M1.5 4h5" />}
+        </svg>
+      </span>
     </button>
   );
 }

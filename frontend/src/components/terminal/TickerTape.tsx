@@ -38,11 +38,29 @@ function MiniTrendChart({ isUp, sparkline }: { isUp: boolean; sparkline?: number
 }
 
 export function TickerTape() {
-  const { assets, selectAsset } = useTerminal();
+  const { assets, selectAsset, isEvangelionMode } = useTerminal();
 
   const renderTrack = (prefix: string) =>
     assets.map((asset, idx) => {
       const isUp = asset.change24h >= 0;
+      if (isEvangelionMode) {
+        return (
+          <button
+            key={`${prefix}-${asset.symbol}`}
+            type="button"
+            onClick={() => selectAsset(idx)}
+            className="inline-flex items-center gap-2 px-3 py-1 border border-[#f08724]/40 bg-[#0b0607] hover:border-[#f08724] cursor-pointer shrink-0 mr-2 text-[12px]"
+          >
+            <span className="font-bold text-[#f08724]">{asset.symbol}</span>
+            <span className="text-[#f4e8dc]">
+              {asset.currency === 'ARS' ? `$ ${fmt(asset.price)}` : `US$ ${fmt(asset.price)}`}
+            </span>
+            <span className={isUp ? 'text-[#5ee39b]' : 'text-[#e31c18] font-bold'}>
+              {fmtPct(asset.change24h)}
+            </span>
+          </button>
+        );
+      }
       return (
         <button
           key={`${prefix}-${asset.symbol}`}

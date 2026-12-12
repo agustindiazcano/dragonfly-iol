@@ -1,0 +1,31 @@
+RESUMEN DE MEJORAS VISUALES UI/UX - WIELD FRONTEND
+===================================================
+Documento completo: frontend/mejoras.md
+Estado: Pendiente de confirmacion (sin cambios aplicados en codigo).
+
+1. SITIOS REALES INVESTIGADOS
+- Figma Community: Apple macOS 27 UI Kit (1651309434229735362) + FrontDEX Trading Kit (1081520624421222872)
+- React Bits (reactbits.dev): SpotlightCard, StarBorder, GlareHover, Magnet, Dock, CountUp, ShinyText
+- Magic UI (magicui.design): ShimmerButton, BorderBeam, NumberTicker, BentoGrid, Marquee, DotPattern, AnimatedList
+- Aceternity UI (ui.aceternity.com): HoverBorderGradient, MovingBorder, FloatingDock, GlowingEffect
+- Uiverse (uiverse.io): Shimmer Glassmorphism Glow Button, Dark Pill CTA, Segmented Toggle, Micro-Badges
+- Tremor (tremor.so) & shadcn/ui (ui.shadcn.com): Badges con ring semantico, SparkAreaChart, KPI cards y Data Tables
+
+2. REDISENO DE BOTONES (6 FAMILIAS)
+- Primarios (Comprar / Vender / Activar Bot): Shimmer diagonal al hover + bisel especular + glow controlado.
+- Navegacion y CTAs secundarios (Trading System / Agente): Capsula dark glass con HoverBorderGradient.
+- Barra de herramientas (8 botones del grafico): MagnetButton con icono en recuadro tintado 28x28.
+- Selectores y filtros: Segmented Control empotrado con pastilla activa elevada.
+- Minimizar / Acciones de panel: Iconos compactos estilo macOS (sin texto largo repetitivo).
+- Chat Agente IA flotante: Pildora con BorderBeam rotatorio + pulso vivo.
+
+3. MEJORAS VISUALES POR SECTOR
+- Fondo y Marquee: DotPattern SVG sutil con mascara radial + fade suave en bordes izquierdo/derecho del TickerTape.
+- Bento Hero Strip: Sparklines con area degradada y badges semanticos estilo Tremor (ring-emerald / ring-rose).
+- Watchlist: Indicador lateral activo de 3px + sparklines con relleno degradado estilo Apple Stocks.
+- OrderTicket y OrderBook: Tinte Buy/Sell en tabs, quick-fill 25%-100% minimalista y fila central de Spread en el libro.
+- Trading System: Barras visuales dentro de las tarjetas de RSI (0-100), Bollinger (%B) y Score (-100 a +100) + logs animados.
+- Tablas y Modales: Tablas sin ruido visual (tabular-nums, sticky header, hover sutil) y botones ghost destructive.
+
+4. RENDIMIENTO
+- Todo implementado en CSS + React/Tailwind puro (cero WebGL/Three.js, facil de correr con npm run dev).

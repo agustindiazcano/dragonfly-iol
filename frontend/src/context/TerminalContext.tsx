@@ -67,6 +67,8 @@ interface TerminalContextValue {
   minimizePanel: (id: string, label: string) => void;
   restorePanel: (id: string) => void;
   isPanelMinimized: (id: string) => boolean;
+  isEvangelionMode: boolean;
+  toggleEvangelionMode: () => void;
   candles: CandlePoint[];
   historySource: string;
   timeframe: Timeframe;
@@ -134,6 +136,11 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   const [activeView, setActiveView] = useState<TerminalView>('terminal');
   const [isLiveEnabled, setIsLiveEnabled] = useState<boolean>(true);
   const [minimizedPanels, setMinimizedPanels] = useState<MinimizedPanel[]>([]);
+  const [isEvangelionMode, setIsEvangelionMode] = useState<boolean>(false);
+
+  const toggleEvangelionMode = useCallback(() => {
+    setIsEvangelionMode((prev) => !prev);
+  }, []);
 
   const selectedAsset = assets[selectedAssetIndex] ?? assets[0];
   const selectedSymbolRef = useRef<string>(selectedAsset.symbol);
@@ -535,15 +542,19 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
       minimizePanel,
       restorePanel,
       isPanelMinimized,
+      isEvangelionMode,
+      toggleEvangelionMode,
     }),
     [
       activeModal,
       activeView,
+      isEvangelionMode,
       isLiveEnabled,
       isPanelMinimized,
       minimizePanel,
       minimizedPanels,
       restorePanel,
+      toggleEvangelionMode,
       activePortfolioTab,
       activeSources,
       addAlert,
