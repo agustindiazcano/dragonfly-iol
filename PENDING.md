@@ -49,7 +49,8 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 18 | 🟢 | Cliente del MCP oficial de IOL (cartera y saldos) | 4 |
+| 18 | ✅ | Cliente de solo lectura del MCP oficial de IOL y pestaña de cartera y saldos | — |
+| 18a | 🟡 | Validar la actualización desde el navegador con consentimiento de la cuenta demo | 18 |
 | 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
 | 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |

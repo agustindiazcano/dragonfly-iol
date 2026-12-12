@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { IolAccount } from '@/components/terminal/IolAccount';
 import { PanelMinimizeToggle } from '@/components/terminal/MacToggle';
 import { useTerminal } from '@/context/TerminalContext';
 import { fmtPct, fmtQty, money } from '@/lib/format';
@@ -23,10 +24,11 @@ export function PortfolioLedger() {
   if (isPanelMinimized('portfolio')) return null;
 
   const tabs: Array<{ id: PortfolioTab; label: string }> = [
-    { id: 0, label: 'Posiciones' },
+    { id: 0, label: 'Posiciones demo' },
     { id: 1, label: `Órdenes (${orders.length})` },
     { id: 2, label: `Alertas (${alerts.length})` },
     { id: 3, label: 'Historial' },
+    { id: 4, label: 'Cuenta IOL' },
   ];
 
   return (
@@ -56,7 +58,7 @@ export function PortfolioLedger() {
         />
       </div>
 
-      <table className="w-full border-collapse whitespace-nowrap tabular-nums">
+      {activePortfolioTab === 4 ? <IolAccount /> : <table className="w-full border-collapse whitespace-nowrap tabular-nums">
         <thead>
           {activePortfolioTab === 0 && (
             <tr className="border-b border-white/10 text-[#9baac1] text-[13px]">
@@ -184,7 +186,7 @@ export function PortfolioLedger() {
               ))
             ))}
         </tbody>
-      </table>
+      </table>}
     </section>
   );
 }
