@@ -1,5 +1,7 @@
 # PENDING
 
+- [x] Retirar el banner de historial simulado de ambos temas de la terminal.
+
 - [x] Panel del agente a pantalla completa en altura, barra de voz compacta y transcripción dentro del chat.
 
 ## Monitor y cartera IOL
