@@ -58,6 +58,7 @@ La terminal local usa exclusivamente el MCP de IOL para los datos financieros. E
 
 El directorio de OAuth se puede indicar mediante `WIEL_AUTH_DIR` para reutilizar una autorización local entre worktrees del mismo usuario. Usar un único proceso de FastAPI por directorio.
 
+
 ## Bot multiactivo de Wiel
 
 En `/trading-system#monitor` se consulta el seguimiento y se inicia o pausa la simulación. El bot es local, para un usuario y un proceso. Funciona mientras el backend permanezca encendido y tenga autorización. Tras reiniciar FastAPI se recuperan la configuración, las tenencias y las últimas 200 ejecuciones virtuales, y se reanuda el estado guardado, incluida una sesión automática activa. Ninguna acción envía órdenes a IOL. Si cambiás el puerto de FastAPI, indicá el mismo en `frontend/.env.local` mediante `NEXT_PUBLIC_WIEL_PORT`.
@@ -83,6 +84,34 @@ En **Alertas** se puede configurar caída diaria (2 % por defecto), silencio por
 
 - **Telegram.** Creá un bot dedicado con `/newbot` en [BotFather](https://t.me/BotFather). Pegá el token en el formulario local, generá el código y enviá el comando mostrado al bot en privado. Vinculá, guardá y probá el envío. Requiere un bot sin webhook activo. Los avisos envían símbolo y motivo a Telegram. El token y el identificador del chat se guardan en texto local en `backend/.iol/telegram.json`, excluido de Git. Usar solo en un equipo de confianza.
 - **ChatGPT Dots.** Guardá la opción y copiá la instrucción generada a tu dot. Configurá el acceso al equipo y la revisión programada desde ChatGPT, y habilitá notificaciones móviles. Esta integración exporta únicamente avisos a `backend/.iol/dot-alerts.json`. No hay una llamada saliente ni una tarea creada automáticamente. Al desactivar la opción se vacía el archivo. Detené también la tarea en ChatGPT si la creaste.
+
+## Conectar el MCP de Wiel en 1 comando (Claude, ChatGPT, Gemini, Antigravity)
+
+Wiel expone su propio servidor **FastMCP (Streamable HTTP)** en `/mcp` (en Cloud Run: `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`, o en local: `http://127.0.0.1:8000/mcp`).
+
+- **Claude Code:**
+  ```bash
+  claude mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Gemini CLI:**
+  ```bash
+  gemini mcp add --transport http wiel https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp
+  ```
+- **Antigravity (`~/.gemini/config/mcp_config.json`):**
+  ```json
+  {
+    "mcpServers": {
+      "wiel": {
+        "url": "https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp"
+      }
+    }
+  }
+  ```
+- **Claude Desktop / ChatGPT (Custom Connector / MCP remoto):** pegar la URL `https://wiel-api-yuhr7hkc7q-uc.a.run.app/mcp`.
+
+Herramientas disponibles (determinísticas, solo lectura o simulación `dry_run=True`):
+`analyze_asset`, `get_macro_betas`, `get_top_volume`, `run_configurable_backtest`, `evaluate_strategy_dsl`, `simulate_deterministic_order`, `get_system_capabilities`.
+
 
 ## Tests
 No hay tests por el momento.
