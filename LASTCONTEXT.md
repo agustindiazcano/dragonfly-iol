@@ -3,13 +3,15 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Avance parcial de la **Tarea 15** en `backend/app/execution/dsl.py` (rama `feat/execution-dsl`): se implementó el evaluador puro y determinístico de estrategias `CustomStrategyDSL` sin ejecución dinámica de código, despachado exclusivamente mediante tabla inmutable de los 8 operadores (`gt`, `gte`, `lt`, `lte`, `eq`, `ne`, `crosses_above`, `crosses_below`) y el conjunto exacto de los 24 indicadores de `DSLIndicator` definidos en `backend/app/schemas/contracts.py`.
+Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de la tarea 14, matriz de la Sección 10.C de `PLANIFICACION.md`) para generar recomendaciones `list[BetaRecommendation]`, evaluar causalmente la ventana de 48 horas de FOMC y *earnings*, y calcular la contribución `macro_beta` en `[-1, 1]` para la futura integración con `quant/score.py`.
 
-### Qué se implementó en `backend/app/execution/dsl.py`
-- **Evaluación individual, de estrategia (AND) y serie causal**: `evaluate_condition`, `evaluate_strategy` y `evaluate_strategy_series`, además de `validate_strategy_dsl`, `get_required_indicators` y `strategy_requires_previous_bar`.
-- **Trazabilidad auditable**: `ConditionEvaluation` (`ConditionReason`: `MATCHED`, `NOT_MATCHED`, `MISSING_PREVIOUS_BAR`, `MISSING_VALUE`, `INVALID_VALUE`) y `StrategyEvaluation` con evaluación completa de todas las condiciones sin cortocircuitar.
-- **Entradas compatibles**: soporta `IndicatorSnapshot` (con precios/volumen OHLCV opcionales mediante `current_ohlcv`/`previous_ohlcv`, `ohlcv_bars` o `DSLBar`), `Mapping[str, float | None]` y objetos de barra (p. ej. `Candle`).
-- **Seguridad y validación**: rechazo de `bool`, `None`, claves ausentes, `NaN`, `inf`, `-inf` y valores no numéricos sin emitir señal (`triggered=False`); verificación opcional de consistencia de símbolo (`check_symbol=True` por defecto) frente a `CustomStrategyDSL.symbol`.
+### Alcance implementado (`backend/app/quant/macro.py`)
+- **Matriz 10.C para `^TNX`, `^GSPC` y `BTCUSDT`** con filtro de correlación `|correlation| >= 0.35` (configurable), validación de `None`/`NaN`/no finitos y cotas `correlation in [-1, 1]`, `r2 in [0, 1]`:
+  - `^TNX`: `beta_rates < -0.5` con FOMC en `(0, 48h]` o `^TNX` al alza (`tnx_change_bps > 0`) → reducir tamaño al 50 %, ajustar trailing stop o esperar el dato; `beta_rates > +0.5` con `^TNX` al alza → priorizar en ranking y bonus de score `+0.15`.
+  - `^GSPC`: `beta_spx > 1.3` con S&P bajista (`spx_adx > 25` y `spx_minus_di > spx_plus_di`) → bloquear longs y Volatility Targeting estricto; `|beta_spx| < 0.3` → diversificador (priorizado cuando `portfolio_beta > 1.2`, con `require_correlation_for_diversifier=True` por defecto y opción explícita para activos ortogonales con `|corr| < 0.35`).
+  - `BTCUSDT`: `beta_btc > 0.6` y caída intradiaria de BTC `> 3 %` (`btc_intraday_return_pct < -3.0`) → alerta de contagio, estrechar trailing stop y prohibir nuevos longs hasta estabilización.
+- **Puente explícito de unidades con `quant/betas.py`**: `betas.py` produce `beta_us_rates` en `decimal_per_bp` (retornos decimales del activo por variación en bps de `^TNX`), escala 100 veces menor que `per_pct_point` (`±0.5` del plan). Se exige declarar `rates_beta_unit` (`"decimal_per_bp"`, `"per_pct_point"`, `"percent_per_bp"` o `"bps_per_bp"`) en `evaluate_macro_rules`/`evaluate_macro_recommendations`/`compute_macro_beta_score`, y `evaluate_macro_from_betas_snapshot` fija `"decimal_per_bp"` explícitamente como adaptador de `MacroBetasSnapshot`.
+- **Causalidad temporal**: `evaluate_event_window` exige `as_of` y eventos con zona horaria (`AwareDatetime`), normaliza a UTC y solo considera inminentes eventos futuros en `(0, 48h]`.
 
 ### Contexto de integraciones previas
 - **Cloud Run / Cloud SQL / Vertex AI**: `wiel-api` desplegado en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`, proyecto `nasa-tango-horizon`, `us-central1`) vía Terraform y WIF, con cliente keyless de Vertex AI (`google/gemini-4-carbon`, `google/gemini-4-neon`, `google/gemini-4-hydrogen`).
@@ -23,13 +25,13 @@ Avance parcial de la **Tarea 15** en `backend/app/execution/dsl.py` (rama `feat/
 - Los seis contratos Pydantic v2 de C1 viven en `backend/app/schemas/contracts.py` y sus mocks en `backend/mocks/`.
 - El CLI local `backend/app/ingestion/snapshots.py` integra indicadores diarios de las tareas 7 y 8 y persiste también el régimen (tarea 10) con velas cerradas de PostgreSQL. El snapshot conserva BBW y ADR% en puntos porcentuales. Quedan pendientes el consumo en API/MCP y la exposición de la evaluación de comisiones.
 - **Tarea 11 (avance parcial)**: se implementó el módulo puro `backend/app/quant/score.py` (usando solo biblioteca estándar + `app.schemas.contracts`), con los cinco componentes normalizados a `[-1, +1]` (`macd`, `adx`, `bollinger`, `rvol`, `macro_beta`), score ponderado (`ScoreWeights`, `ScoreComponents`, `ScoreResult`), diferenciación de estrategia (`TREND` / `MEAN_REVERSION` / `None`), reglas simuladas de apertura `LONG` (`score >= 0.60`, `adx >= 22`, sin veto `HIGH_RISK_EVENT`/FOMC/earnings `< 48 h`, sin `SIDEWAYS` no viable) y cierre (`score <= 0.10`, stop/trailing/take-profit/EOD), umbrales configurables compatibles con `BacktestConfig`, y manejo explícito de `None`/`NaN`/no finitos y causalidad temporal. Resta integrar con `quant/macro.py`, backtest y API/MCP.
+- La tarea 15 (parcial) incorporó el evaluador puro y determinístico `backend/app/execution/dsl.py` para `CustomStrategyDSL` sin ejecución dinámica de código.
 - La tarea 16 (parcial) incorporó el módulo puro `backend/app/backtest/metrics.py` para construir `BacktestReport`: `net_return_pct` y `max_drawdown_pct` en puntos porcentuales, `sharpe` anualizado con frecuencia explícita (sin asumir `252` para intradiario, `None` con < 2 retornos, equity previo `<= 0` o varianza cero), `win_rate` en `[0, 1]`, `profit_factor` (`None` sin pérdidas para cumplir `FiniteFloat >= 0`) y `total_commissions`. Faltan el simulador completo y el endpoint `POST /backtest/run`.
 
 ## Decisiones
-- `eq` y `ne` usan `math.isclose(..., rel_tol=0.0, abs_tol=abs_tol)` con `DEFAULT_EQ_ABS_TOL = 1e-9` configurable (pasar `abs_tol=0.0` exige igualdad flotante exacta).
-- `crosses_above` exige `prev_left <= prev_right` y `curr_left > curr_right`; `crosses_below` exige `prev_left >= prev_right` y `curr_left < curr_right`; ambos funcionan tanto contra otro `DSLIndicator` como contra umbral constante `FiniteFloat`.
-- Ante inconsistencia de `symbol` con `check_symbol=True`, la evaluación se rechaza explícitamente con `ValueError` (configurable con `check_symbol=False`).
-- No se creó `backend/app/execution/__init__.py` para evitar colisiones con módulos hermanos de `backend/app/execution/` desarrollados en paralelo.
+- No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio cuando se pasan valores numéricos finitos en las funciones generales de `macro.py`, evitando confundir `-0.005` (`decimal_per_bp` de `betas.py`) con `-0.5` (`per_pct_point` de la matriz 10.C).
+- El filtro `|correlation| >= 0.35` rige por defecto sobre los tres factores, incluyendo la regla 4 de diversificación (aplicable a activos defensivos de baja beta relativa), con `require_correlation_for_diversifier=False` disponible para admitir activos ortogonales (`|corr| < 0.35`).
+- FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local (`K_SERVICE` en Cloud Run). Conexión Cloud Run → Cloud SQL vía Unix socket y deploy con WIF sin tests según `AGENTS.md`.
 
 ## Próximos pasos
-Ver `PENDING.md`: integrar `backend/app/execution/dsl.py` y `backend/app/quant/daytrading.py` con el backtester (`CUSTOM_DSL`), el servidor FastMCP (`configure_custom_strategy`), `system_config` y la tabla `strategies`, junto con el resto de integraciones de Sync Point 1 y 2.
+Ver `PENDING.md`: integrar `backend/app/quant/macro.py`, `quant/score.py`, `quant/daytrading.py`, `execution/dsl.py` y `backtest/metrics.py` con el backtester, la API/FastMCP y la base de datos, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
