@@ -63,6 +63,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18a | ✅ | Validar en Chrome la cartera autorizada de ambos países | 18 |
 | 18b | ✅ | Terminal local con cotizaciones, puntas, opciones, velas y actividad del MCP. Ejecución deshabilitada | 18 |
 | 18d | ✅ | Mostrar cotizaciones a medida que llegan y compartir la consulta entre pestañas | 18b |
+| 18e | ✅ | Simulación por activo con modos manual, propuesta confirmada en el agente y automático. Backtest local sobre velas de IOL | 18b |
+| 18f | 🟡 | Operativa en IOL fuera del simulador, altas y bajas de stops y cancelaciones. Requiere permisos de la conexión y controles de riesgo | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
 | 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |

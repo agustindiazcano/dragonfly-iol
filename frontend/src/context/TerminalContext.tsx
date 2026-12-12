@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { usePaper } from '@/lib/paper';
 import { instruments } from '@/data/assets';
 import { useIol, type Portfolio } from '@/lib/account';
 import { fmt, fmtQty, money } from '@/lib/format';
@@ -24,6 +25,7 @@ export interface MinimizedPanel {
 }
 
 interface TerminalContextValue {
+  paper: ReturnType<typeof usePaper>;
   assets: Asset[];
   selectedAssetIndex: number;
   selectedAsset: Asset;
@@ -91,6 +93,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
     60000, !!selectedAsset && isLiveEnabled
   );
   const candles = bars.data ?? [];
+  const paper = usePaper(selectedAsset, candles, timeframe, isLiveEnabled && !quotes.error && !!quotes.data?.some(q => q.symbol === selectedAsset?.symbol));
   const historySource = candles.length ? 'IOL · MCP' : bars.error || bars.data ? 'Sin velas de IOL' : isLiveEnabled ? 'Consultando IOL…' : 'Pausado';
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [activePortfolioTab, setActivePortfolioTab] = useState<PortfolioTab>(0);
@@ -197,7 +200,7 @@ export function TerminalProvider({ children }: { children: React.ReactNode }) {
   }
 
   const value: TerminalContextValue = {
-    assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
+    paper, assets, selectedAssetIndex, selectedAsset, argentina, usa, alerts, activePortfolioTab,
     isAgentOpen, chatMessages, activeModal, candles, historySource, timeframe, setTimeframe,
     selectAsset, addAlert, removeAlert, setActivePortfolioTab, openAgent, closeAgent,
     sendChatMessage, openModal, closeModal, activeView, setActiveView, isLiveEnabled,

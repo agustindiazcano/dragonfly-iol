@@ -4,6 +4,8 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
+Se implementó el simulador por activo con tres modos y backtest en el navegador. Se verificaron ejecuciones virtuales, la propuesta en el chat y la reproducción de 163 velas de GGAL. Las órdenes del simulador nunca se envían a IOL.
+
 La terminal muestra las primeras cotizaciones disponibles mientras se completa la consulta. Las pestañas comparten el lote y conservan el último precio si falla la actualización.
 
 Se conectó la terminal local al MCP de IOL. Cotizaciones T+1, puntas, opciones de GGAL, velas, saldos, tenencias y actividad provienen de consultas de lectura. Se retiraron los datos ficticios, las fuentes alternativas de la terminal y la ejecución manual y automática. Los indicadores y las alertas son locales.

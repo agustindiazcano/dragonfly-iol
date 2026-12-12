@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import { Proposal } from './PaperPanel';
 import { Sparkles, X } from 'lucide-react';
 import { useTerminal } from '@/context/TerminalContext';
 
@@ -84,6 +85,7 @@ export function AgentDrawer() {
             {msg.content}
           </p>
         ))}
+        <Proposal />
         <div ref={bottomRef} />
       </div>
 

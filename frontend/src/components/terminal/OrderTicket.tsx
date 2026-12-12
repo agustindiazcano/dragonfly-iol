@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useTerminal } from '@/context/TerminalContext';
 import { fmt, money } from '@/lib/format';
 import { PanelMinimizeToggle } from './MacToggle';
@@ -32,6 +33,7 @@ export function OrderTicket() {
       </dl>
       {error && <p>{error}</p>}
       <p className="mt-5 text-xs text-teal-300">{local ? 'Argentina' : 'Estados Unidos'} · Solo lectura</p>
+      <Link href="/trading-system#bot" className="block mt-4 p-3 rounded-lg text-center bg-teal-300 text-slate-950 font-semibold">Simular operaciones y backtest</Link>
     </section>
   );
 }
