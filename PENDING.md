@@ -32,7 +32,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
 | 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
-| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV implementada | 3, 4, 6 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness. Parcial: persistencia OHLCV implementada; ADX (+DI/-DI) y Choppiness Index en `backend/app/quant/direction.py` | 3, 4, 6 |
 | 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC | 7 |
 | 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
 
