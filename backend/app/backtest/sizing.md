@@ -47,5 +47,5 @@ Devuelve la **cantidad fraccionaria** (`float >= 0`). Garantiza `qty * price * (
 | Kelly con 5 trades / sin pérdidas | 0.0 |
 | Caja 0 | 0.0 |
 
-## Pendiente de integración
-`runner.py` no se modificó. El integrador (`feat/backtest-integracion`) debe llamar a `position_size` en cada entrada y alimentar `closed_trades` con los trades cerrados hasta ese momento. Esto no completa la integración del backtest.
+## Integración
+El [simulador diario](README.md) llama a `position_size` al abrir. Para Kelly normaliza los resultados por el capital de cada operación y usa exclusivamente los retornos porcentuales netos ya cerrados, incluidas las referencias sin capital asignado.

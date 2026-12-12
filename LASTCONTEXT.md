@@ -10,6 +10,12 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 Se completó [`intraday_snapshots.py`](backend/app/ingestion/intraday_snapshots.md): velas cerradas por `as_of`, RVOL por franja contra sesiones previas, calentamiento causal y upsert idempotente solo en `5m`/`15m` (nunca toca `1d`). Se ajustó la firma acordada `materialize_intraday_snapshots(conn, *, symbol, timeframe, start, end) -> int` (UTC `[start, end)`); el resumen completo queda en `materialize_intraday_snapshots_summary`. Validación manual en memoria y con conexión simulada: idempotencia, `1d` intacto, ventana igual al recorte causal. No se probó contra PostgreSQL real. Falta que `feat/backtest-integracion` lo invoque y cargar velas intradiarias.
 
+## Integración del backtest diario (16 y 17)
+
+Se conectaron las [señales y tamaños diarios](backend/app/backtest/README.md) al simulador. TOP_10_VOLUME requiere market y un ranking completo estrictamente anterior a cada sesión. Momentum reparte caja entre las entradas del cuartil superior. Reversión conserva la semivida de entrada. Volatilidad objetivo usa cierres previos y Quarter-Kelly aprende de resultados cerrados por símbolo, con referencias sin efecto patrimonial cuando la cantidad es cero.
+
+Con PostgreSQL 16 local, 2.400 velas sintéticas y 12 símbolos se verificaron los cuatro modos, tres tamaños, rotación del Top 10 y exclusión de rankings del mismo día. El resultado de cada corrida cuadró con el PnL neto. Con los módulos de #55 y #56, el router devolvió 200 para 5m y 15m (69 y 23 puntos, una operación cada uno). Quedan históricos de mercado, macro y 1h.
+
 ## Tarea previa · Backtest diario (16)
 
 Se separó el flujo diario de `run_backtest` y se integró [CUSTOM_DSL](backend/app/backtest/README.md) para un símbolo con FIXED. La regla dispara entradas en la próxima apertura con el trailing de la estrategia. La salida depende del riesgo o del fin del período. Se conserva el contrato público.

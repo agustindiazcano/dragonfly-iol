@@ -171,9 +171,9 @@ assert universe_range.for_date(date(2026, 3, 3)).is_complete
 3. También se rechazan filas con `market` o `window_days` distintos a los solicitados, múltiples `ranking_date` mezcladas, `rank < 1` o símbolos/ranks duplicados.
 4. En consecuencia, insertar o modificar cualquier ranking con fecha `>= session_date` jamás modifica el universo resuelto para `session_date`.
 
-## Uso desde `runner.py` (`feat/backtest-integracion`)
+## Uso desde `runner.py`
 
-`BacktestConfig.symbols` admite `"TOP_10_VOLUME"`, pero no incluye `market` ni `window_days`. Al integrar en `runner.py`:
+`BacktestConfig.symbols` admite `"TOP_10_VOLUME"` con `market` obligatorio y `ranking_window_days` (30 por defecto). El [simulador diario](README.md) usa diez activos y exige todas las sesiones completas. Para otros consumidores del módulo conviene seguir estas pautas.
 
 - Recibir `market` y `window_days` explícitamente (parámetro de configuración o contexto de la corrida) y traducir el alias con `resolve_top_n_from_symbols_spec("TOP_10_VOLUME") -> 10` (o usar `top_n=20` para estrategias como Cross-Sectional Momentum).
 - Pasar la conexión de solo lectura de PostgreSQL (`conn=conn`) a `resolve_universe_for_sessions` (sobre el calendario efectivo de sesiones) o `resolve_universe_range`.
@@ -193,4 +193,4 @@ Ejecutada con `PYTHONPATH=backend` y un lector en memoria, más una conexión si
 | `top_n=20` con 10 filas | `PARTIAL`, `shortfall=10`, motivo `INSUFFICIENT_SYMBOLS` |
 | Ranking de 18 días con `max_staleness_days=5` | `STALE` |
 
-Pendiente: probar contra PostgreSQL local real y que el integrador (`feat/backtest-integracion`) consuma `resolve_universe`.
+Se verificó la integración diaria en PostgreSQL 16 con rankings sintéticos. Falta ensayar con históricos de mercado.

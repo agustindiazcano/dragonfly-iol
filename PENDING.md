@@ -57,11 +57,9 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) _(avance: `backend/app/quant/macro.py` integrado con `quant/score.py` y `quant/regime.py` vía `backend/app/quant/analysis.py`; pendiente conectar con pipeline de indicadores y API/MCP)_ | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL en `backend/app/execution/dsl.py` integrado al backtest diario con cruces y condiciones sobre indicadores y OHLCV. Falta validar el recorrido con estrategias persistidas y FastMCP. | 11 |
-| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) con PostgreSQL, WEIGHTED_SCORE o CUSTOM_DSL, riesgo y métricas en router independiente `POST /backtest/run`. Acordar registro y contrato con Lucas. Faltan intradía, 1h, mercado para Top 10 histórico, macro, estrategias quant y tamaños alternativos, UI y validación por MCP. | 13 |
-| 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
-| 17a | 🟡 | [Señales causales de backtest](backend/app/backtest/signals.md) `evaluate_signal` (QUANT_MOMENTUM y MEAN_REVERSION) entregadas como módulo en `feat/backtest-signals`. Falta que el integrador de `runner.py` las conecte, pase `universe` desde `universe.py` y persista `time_stop_bars` por posición. | 17 |
-
-**Tarea 17 (avance parcial)**. Estrategias quant implementadas en [strategies.py](backend/app/quant/strategies.py). Falta conectar momentum, reversión, volatilidad objetivo y Quarter-Kelly al simulador según la [guía de integración](backend/app/quant/strategies.md).
+| 16 | 🟡 | [Backtest diario](backend/app/backtest/README.md) integrado con Top 10 histórico por mercado, cuatro modos y tres tamaños. Se delegan 5m/15m con daytrading al motor de #55. Pendientes 1h, macro histórica, validación con datos de mercado y terminal. | 13 |
+| 17 | ✅ | Momentum, reversión a la media, volatilidad objetivo y Quarter-Kelly integrados al simulador diario. | 16 |
+| 17a | ✅ | [Señales causales](backend/app/backtest/signals.md) con universo por sesión, cuartil superior y plazo de reversión congelado al abrir. | 17 |
 
 ### Avance Agente 4 · Integración quant/analysis.py
 - Implementado `backend/app/quant/analysis.py` integrando `quant/regime.py`, `quant/macro.py` y `quant/score.py` sin duplicar fórmulas, con unidades explícitas (`bbw_unit`, `rates_beta_unit="decimal_per_bp"`, correlación firmada desde `r2`/`beta`), causalidad estricta (`as_of`, `prev_snapshot`), propagación de vetos por eventos `(0, 48h]` y modelos Pydantic v2 (`MacroAnalysisContext`, `SidewaysAssessment`, `MacroContextReport`, `AssetAnalysisReport`) listos para API y MCP.
@@ -132,11 +130,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | B1 | ✅ | [`app/backtest/universe.py`](backend/app/backtest/universe.md): `resolve_universe(conn, *, market, session_date, window_days, top_n)` con `ranking_date < session_date`, faltantes informados y validación manual | 9 |
-| B2 | 🟡 | Probar `resolve_universe` contra PostgreSQL local con rankings reales y conectarlo desde el integrador (`feat/backtest-integracion`) | B1 |
+| B2 | 🟡 | Universo integrado al simulador diario y validado en PostgreSQL 16 con datos sintéticos. Falta contrastar los rankings con históricos de mercado. | B1 |
 
 
 ### Avance · Sesión intradiaria del backtest (feat/backtest-session)
 - **Hecho:** [`backend/app/backtest/session.py`](backend/app/backtest/session.py) con `evaluate_session(*, bars, snapshots, session_open, session_close, rank, commission_bps)`: horarios locales, bloqueo de 15 minutos, RVOL, ADR contra costo ida y vuelta, cierre EOD y última vela ausente. Firma, unidades y ejemplo en [session.md](backend/app/backtest/session.md). Validado manualmente, sin suites.
 - 🟡 Integrar en `runner.py` (responsable: feat/backtest-integracion) con snapshots intradiarios de la tarea A y ranking previo de la tarea B. Acordar si el timestamp de la vela es apertura o cierre para evitar sesgo de futuro.
-
-**Tarea 17 / 16 (avance Agente E):** `backend/app/backtest/sizing.py` ([guía](backend/app/backtest/sizing.md)) implementa FIXED, Volatility Targeting y Quarter-Kelly causales con `position_size(...)`. Falta que `feat/backtest-integracion` lo conecte a `runner.py`.
