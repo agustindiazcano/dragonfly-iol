@@ -39,9 +39,9 @@ repite. La consulta incluye el inicio y excluye el fin, con resultados
 ordenados por fecha. Usá fechas con zona horaria y valores `Decimal` para
 mantener la precisión de PostgreSQL.
 
-Para convertir una vela Pydantic de un adaptador, convert? sus valores
-`float` a `Decimal` mediante `Decimal(str(valor))`. La conversi?n conserva
-la representaci?n decimal del valor recibido.
+Para convertir una vela Pydantic de un adaptador, convertí sus valores
+`float` a `Decimal` mediante `Decimal(str(valor))`. La conversión conserva
+la representación decimal del valor recibido.
 
 ```python
 fields = provider_candle.model_dump()
