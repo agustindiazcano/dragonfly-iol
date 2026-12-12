@@ -36,3 +36,12 @@ Next.js, React y TypeScript para la interfaz. Python, FastAPI, PostgreSQL y Fast
 ├── infra/terraform/    Infraestructura en Google Cloud
 └── .github/workflows/  Despliegues automáticos
 ```
+
+
+### Riesgo opcional en Trading System
+
+En **Riesgo simulado**, los dos controles comienzan apagados. Solo afectan al libro virtual de Wiel y no envían órdenes al broker. El margen aislado 2× financia la mitad del nominal de nuevas compras de acciones y mantiene el tope por operación. No cobra intereses. Si la posición agota su margen, se liquida en el modelo sin afectar al resto del efectivo.
+
+La compra de opciones es manual en cualquier modo. Se muestran calls y puts de GGAL en pesos de la cadena de IOL. Un lote de acciones representa 100 unidades según [BYMA](https://www.byma.com.ar/productos/productos-financieros/opciones). Se paga la oferta más la comisión y se valúa a la demanda. No se financian primas, no se venden opciones en descubierto y no se modela profundidad. Al vencimiento se simula una liquidación en efectivo por valor intrínseco con el último precio de GGAL de los cinco minutos previos. Si falta ese dato se espera una nueva consulta. Desactivar un control conserva las posiciones abiertas y su seguimiento.
+
+Margen y primas comparten un máximo del 10% del capital inicial de cada moneda, ARS 1.000.000 y USD 1.000. Las pérdidas cerradas consumen presupuesto sin compensarse con ganancias y el costo de posiciones abiertas ocupa reserva. Si las pérdidas de prueba cerradas más las abiertas alcanzan ese 10%, o el PnL total de una moneda cae un 10% del capital inicial, se bloquean las compras del monitor en ambos mercados, incluidas las manuales y confirmadas. Las salidas siguen disponibles. El bloqueo se guarda en simulation.json y no se reinicia al reconfigurar el bot. Los límites se evalúan con precios observados y no garantizan el resultado de otras posiciones abiertas.
