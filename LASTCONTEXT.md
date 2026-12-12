@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Lectura de inversiones por voz y texto
+
+El agente usa get_portfolio directamente para cartera y rendimiento. Las operaciones y stops se consultan por separado. Se conserva la separación entre la sesión IOL del usuario y el acceso local autorizado. La interfaz borra ambas transcripciones provisionales en turn_complete. Prueba en memoria con 25 posiciones y acceso sin vínculo denegado. La consulta directa a IOL respondió por la conexión del asistente. No se verificó el token de la cuenta del navegador.
+
 ## Inicio de voz
 
 Se reprodujo upstream_unavailable en el WebSocket público con Aoede. Gemini Live ahora recibe un tipo único y nullable para take_profit_pct. Se omiten mapas libres opcionales y parámetros vacíos solo en voz. El contrato de texto y el plan del bot siguen intactos.

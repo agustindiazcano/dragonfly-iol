@@ -1,5 +1,8 @@
 # PENDING
 
+- [x] Separar cartera, actividad y stops en el agente y limpiar la transcripción provisional al terminar el turno.
+- [ ] Comprobar el rendimiento por voz con la cuenta vinculada del usuario en producción.
+
 - [x] Adaptar las herramientas del plan del bot al formato de parámetros de Gemini Live para recuperar el botón Hablar.
 
 - [x] Unificar la marca Wiel en la terminal, el recorrido, la página MCP y la documentación.
