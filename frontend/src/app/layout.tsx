@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Barlow_Condensed, Share_Tech_Mono } from 'next/font/google';
 import { Providers } from '@/components/terminal/Providers';
+import { TourProvider } from '@/components/tour/TourProvider';
 import './globals.css';
 
 const barlowCondensed = Barlow_Condensed({
@@ -28,7 +29,9 @@ export default function RootLayout({
   return (
     <html lang="es" className={`dark ${barlowCondensed.variable} ${shareTechMono.variable}`}>
       <body className="min-h-screen bg-[#070b14] text-[#eef3fc] antialiased tabular-nums">
-        <Providers>{children}</Providers>
+        <TourProvider>
+          <Providers>{children}</Providers>
+        </TourProvider>
       </body>
     </html>
   );
