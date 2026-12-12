@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     # Server
     service_name: str = "wiel-api"
     port: int = 8080
-    allowed_origins: str = "http://localhost:3000,http://localhost:8080"
+    allowed_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8080"
 
     # Google Cloud & Vertex AI
     gcp_project_id: str = "nasa-tango-horizon"
@@ -56,6 +56,10 @@ class Settings(BaseSettings):
     ai_session_ttl_seconds: int = 1800
     ai_rate_limit_per_minute: int = 20
     ai_voice_max_duration_sec: int = 600
+
+    # Autenticación de usuarios (JWT HS256)
+    jwt_secret: str = ""
+    jwt_ttl_days: int = 30
 
     # PostgreSQL (supports TCP locally or Cloud SQL Unix socket /cloudsql/...)
     database_url: str | None = None

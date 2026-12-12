@@ -7,6 +7,7 @@ import { Bot, Plug, Sparkles, Zap } from 'lucide-react';
 import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
+import { useAuth } from '@/context/AuthContext';
 import { WieldLogo } from '@/components/terminal/WieldLogo';
 import { useTerminal } from '@/context/TerminalContext';
 import { assetPath, fmt } from '@/lib/format';
@@ -24,7 +25,17 @@ export function Header() {
     restorePanel,
     isEvangelionMode,
     toggleEvangelionMode,
+    cloud,
   } = useTerminal();
+  const { user, signOut } = useAuth();
+  const account = (
+    <span className="inline-flex items-center gap-2 text-[12px] text-slate-300">
+      <span title={cloud.error || 'Datos guardados en tu cuenta'} className={cloud.error ? 'text-amber-300' : ''}>
+        {user?.email}{cloud.error ? ' ⚠' : ''}
+      </span>
+      <button type="button" onClick={signOut} className="underline hover:text-white cursor-pointer">Salir</button>
+    </span>
+  );
 
   const pathname = usePathname();
   const router = useRouter();
@@ -169,6 +180,7 @@ export function Header() {
               <Zap className="w-3.5 h-3.5" />
               <span>Modo Evangelion: ON</span>
             </EvaButton>
+            {account}
             <EvaButton type="button" variant="primary" onClick={openAgent}>
               MAGI IA
             </EvaButton>
@@ -280,6 +292,7 @@ export function Header() {
           <Zap className="w-3.5 h-3.5" />
           <span>Modo Evangelion</span>
         </button>
+        {account}
       </div>
     </header>
   );

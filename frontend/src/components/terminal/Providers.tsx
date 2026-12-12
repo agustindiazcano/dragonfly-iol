@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { Maximize2, MessageSquareCode } from 'lucide-react';
 import { EvaButton } from '@/components/evangelion/EvaUI';
 import { TerminalProvider, useTerminal } from '@/context/TerminalContext';
+import { AuthProvider, useAuth } from '@/context/AuthContext';
+import { AuthGate } from '@/components/auth/AuthGate';
 import { AgentDrawer } from '@/components/terminal/AgentDrawer';
 import { Header } from '@/components/terminal/Header';
 import { Modals } from '@/components/terminal/Modals';
@@ -190,7 +192,19 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <TerminalProvider>
+    <AuthProvider>
+      <AuthGate>
+        <AuthedTerminal>{children}</AuthedTerminal>
+      </AuthGate>
+    </AuthProvider>
+  );
+}
+
+function AuthedTerminal({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  // Al cambiar de cuenta se reinicia todo el estado de la terminal.
+  return (
+    <TerminalProvider key={user?.id}>
       <ShellFrame>{children}</ShellFrame>
     </TerminalProvider>
   );
