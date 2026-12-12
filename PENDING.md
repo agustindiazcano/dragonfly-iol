@@ -90,3 +90,10 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
   - Validar `PostgresExecutionAuditRepository` contra una instancia PostgreSQL 16 en vivo (no había instancia local disponible en `127.0.0.1:5432`; se validó el SQL y flujo transaccional con conexión simulada).
   - Integrar el repositorio en el ejecutor simulado (`execute_deterministic_order`, tarea #20) y en los endpoints/dashboard de auditoría (tarea #21).
   - Evaluar en una migración futura de `backend/db/schema.sql` agregar un índice único parcial `UNIQUE (mode, iol_order_id) WHERE iol_order_id IS NOT NULL` como segunda línea de defensa adicional al `pg_advisory_xact_lock`.
+
+### Avance Agente 2 · Ejecución determinística paper
+- **Tarea 20 (avance parcial — solo simulación paper):** implementado `backend/app/execution/paper.py` con `execute_deterministic_order`, `PaperOrderRequest`, `PaperExecutionResult`, `PaperAuditPayload`, `LiveExecutionNotAllowedError`, `AuditRepositoryProtocol` y `build_paper_idempotency_key`.
+- Bloqueo duro: cualquier ejecución con `dry_run is not True` lanza `LiveExecutionNotAllowedError`; no hay llamadas a IOL ni órdenes reales.
+- Reutiliza `backend/app/execution/risk.py` (`TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost`, `estimate_net_expected_edge`) para costos ida y vuelta, slippage y `net_expected_edge`, además de validar `max_order_notional`, `max_daily_notional` y `min_net_expected_edge`.
+- Contrato de idempotencia acordado con `execution/audit.py` (Agente 3): prefijo obligatorio `paper:` (`paper:<sha256[:24]>` o `paper:<sanitized>`), deduplicación en memoria (`idempotency_store`) y por protocolo estructural (`AuditRepositoryProtocol`: `find_by_idempotency_key` + `record_execution`).
+- Pendiente: conectar `execute_deterministic_order` al repositorio real de `execution/audit.py`, FastAPI y FastMCP (Tarea 19/20).
