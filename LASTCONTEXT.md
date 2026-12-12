@@ -12,24 +12,21 @@ Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de l
   - `BTCUSDT`: `beta_btc > 0.6` y caída intradiaria de BTC `> 3 %` (`btc_intraday_return_pct < -3.0`) → alerta de contagio, estrechar trailing stop y prohibir nuevos longs hasta estabilización.
 - **Puente explícito de unidades con `quant/betas.py`**: `betas.py` produce `beta_us_rates` en `decimal_per_bp` (retornos decimales del activo por variación en bps de `^TNX`), escala 100 veces menor que `per_pct_point` (`±0.5` del plan). Se exige declarar `rates_beta_unit` (`"decimal_per_bp"`, `"per_pct_point"`, `"percent_per_bp"` o `"bps_per_bp"`) en `evaluate_macro_rules`/`evaluate_macro_recommendations`/`compute_macro_beta_score`, y `evaluate_macro_from_betas_snapshot` fija `"decimal_per_bp"` explícitamente como adaptador de `MacroBetasSnapshot`.
 - **Causalidad temporal**: `evaluate_event_window` exige `as_of` y eventos con zona horaria (`AwareDatetime`), normaliza a UTC y solo considera inminentes eventos futuros en `(0, 48h]`.
-- **Validación manual sin archivos de test**: `doctest` (13/13) y validaciones manuales con `python -B -c "..."` sobre las 5 reglas, filtro `|correlation| < 0.35`, integración con `quant/betas.py`, causalidad `(0, 48h]` multi-zona y datos faltantes/`NaN`.
-
-### Recursos provisionados y desplegados
-- **Cloud Run**: `wiel-api` — `https://wiel-api-yuhr7hkc7q-uc.a.run.app` (`GET /health` y `GET /api/health` verificados con `200 OK` contra PostgreSQL 16.16 vía `cloudsql_socket`).
-- **Cloud SQL PostgreSQL 16**: `wiel-pg` (`nasa-tango-horizon:us-central1:wiel-pg`), base `wiel`, usuario `wiel_app`, password en Secret Manager (`wiel-db-password`).
-- **Artifact Registry**: `us-central1-docker.pkg.dev/nasa-tango-horizon/wiel`.
-- **Service Accounts**: `wiel-sa@nasa-tango-horizon.iam.gserviceaccount.com` y `wiel-cd@nasa-tango-horizon.iam.gserviceaccount.com`.
-- **Vertex AI (keyless ADC)**: `https://aiplatform.googleapis.com/v1beta1/projects/nasa-tango-horizon/locations/global/endpoints/openapi` con `google/gemini-4-carbon`, `google/gemini-4-neon` y `google/gemini-4-hydrogen`.
 
 ### Contexto de integraciones previas
-- Cuenta IOL en la terminal de Balta consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
-- PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start carga velas diarias de 180 d?as e intradiarias por rango expl?cito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
+- **Cloud Run / Cloud SQL / Vertex AI**: `wiel-api` desplegado en Cloud Run conectado a Cloud SQL PostgreSQL 16 (`wiel-pg`, proyecto `nasa-tango-horizon`, `us-central1`) vía Terraform y WIF, con cliente keyless de Vertex AI (`google/gemini-4-carbon`, `google/gemini-4-neon`, `google/gemini-4-hydrogen`).
+- Cuenta IOL consulta posiciones, efectivo T0 y valuación mediante el MCP oficial de IOL con OAuth de solo lectura. El conector IOL API v2 usa sandbox por defecto y renovación anticipada.
+- PostgreSQL persiste OHLCV mediante psycopg 3. La CLI local de warm start (`backend/app/ingestion/warm_start.py`) carga velas diarias de 180 días e intradiarias por rango explícito desde Yahoo Finance y Binance Spot, incluidos los benchmarks `^TNX`, `^GSPC` y `BTCUSDT`.
+- La tarea 12 (parcial) incorporó el módulo puro `backend/app/quant/daytrading.py` con filtros de sesión timezone-aware, blackout inicial, EOD Flat con prioridad de cierre, Top 10/20 y actividad vía `quant/activity.py`.
 - La tarea 7 incorporó EMA, MACD, DEA, histograma, bandas de Bollinger con BBW (`backend/app/quant/trend.py`), ADX/+DI/-DI/Choppiness (`backend/app/quant/direction.py`) y RVOL/ADR% (`backend/app/quant/activity.py`).
 - La tarea 8 incorporó beta, correlación y R² móviles en `backend/app/quant/betas.py` para tasas de EE. UU., S&P 500 y BTC.
 - La tarea 9 persiste el Top 10/20 por mercado y activa el seguimiento en la misma transacción PostgreSQL desde `backend/app/ingestion/rankings.py`. Validado localmente con PostgreSQL 16.
 - La tarea 10 incorporó la clasificación de mercado lateral y evaluación de costos en `backend/app/quant/regime.py` (dividir por 100 `trend.bb_width`, incluido el historial y los umbrales BBW, y `activity.adr_pct` antes de pasarlos a `regime`, que usa fracciones decimales. Mapear `INDETERMINATE` a `null` en el snapshot).
 - Los seis contratos Pydantic v2 de C1 viven en `backend/app/schemas/contracts.py` y sus mocks en `backend/mocks/`.
 - El CLI local `backend/app/ingestion/snapshots.py` integra indicadores diarios de las tareas 7 y 8 y persiste también el régimen (tarea 10) con velas cerradas de PostgreSQL. El snapshot conserva BBW y ADR% en puntos porcentuales. Quedan pendientes el consumo en API/MCP y la exposición de la evaluación de comisiones.
+- **Tarea 11 (avance parcial)**: se implementó el módulo puro `backend/app/quant/score.py` (usando solo biblioteca estándar + `app.schemas.contracts`), con los cinco componentes normalizados a `[-1, +1]` (`macd`, `adx`, `bollinger`, `rvol`, `macro_beta`), score ponderado (`ScoreWeights`, `ScoreComponents`, `ScoreResult`), diferenciación de estrategia (`TREND` / `MEAN_REVERSION` / `None`), reglas simuladas de apertura `LONG` (`score >= 0.60`, `adx >= 22`, sin veto `HIGH_RISK_EVENT`/FOMC/earnings `< 48 h`, sin `SIDEWAYS` no viable) y cierre (`score <= 0.10`, stop/trailing/take-profit/EOD), umbrales configurables compatibles con `BacktestConfig`, y manejo explícito de `None`/`NaN`/no finitos y causalidad temporal. Resta integrar con `quant/macro.py`, backtest y API/MCP.
+- La tarea 15 (parcial) incorporó el evaluador puro y determinístico `backend/app/execution/dsl.py` para `CustomStrategyDSL` sin ejecución dinámica de código.
+- La tarea 16 (parcial) incorporó el módulo puro `backend/app/backtest/metrics.py` para construir `BacktestReport`: `net_return_pct` y `max_drawdown_pct` en puntos porcentuales, `sharpe` anualizado con frecuencia explícita (sin asumir `252` para intradiario, `None` con < 2 retornos, equity previo `<= 0` o varianza cero), `win_rate` en `[0, 1]`, `profit_factor` (`None` sin pérdidas para cumplir `FiniteFloat >= 0`) y `total_commissions`. Faltan el simulador completo y el endpoint `POST /backtest/run`.
 
 ## Decisiones
 - No asumir silenciosamente la escala de `beta_us_rates`: `rates_beta_unit` es obligatorio cuando se pasan valores numéricos finitos en las funciones generales de `macro.py`, evitando confundir `-0.005` (`decimal_per_bp` de `betas.py`) con `-0.5` (`per_pct_point` de la matriz 10.C).
@@ -37,4 +34,4 @@ Se implementó el módulo puro `backend/app/quant/macro.py` (avance parcial de l
 - FastAPI registra `/iol/connect` y `/portfolio` solo en el entorno local (`K_SERVICE` en Cloud Run). Conexión Cloud Run → Cloud SQL vía Unix socket y deploy con WIF sin tests según `AGENTS.md`.
 
 ## Próximos pasos
-Ver `PENDING.md`: integrar `backend/app/quant/macro.py` con `quant/score.py` (tarea 11), el pipeline de indicadores/warm start y la tool MCP `get_macro_context` (completando la tarea 14), además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
+Ver `PENDING.md`: integrar `backend/app/quant/macro.py`, `quant/score.py`, `quant/daytrading.py`, `execution/dsl.py` y `backtest/metrics.py` con el backtester, la API/FastMCP y la base de datos, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
