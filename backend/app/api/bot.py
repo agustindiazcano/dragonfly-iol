@@ -66,14 +66,19 @@ async def start(user: CurrentUser, body: StartBody | None = None):
         raise HTTPException(409, "Hay posiciones de cortos abiertas: cerralas antes de prender el bot.")
     if m.locked:
         raise HTTPException(409, "El monitor está bloqueado por un límite de riesgo.")
+    prices = bot_plan.market_prices(m.rows, m.positions)
+    if not any(a.symbol in prices for a in plan.assets):
+        m.watch()
+        raise HTTPException(503, "Todavía no hay precios de los activos del plan. Esperá unos segundos a que el monitor cotice y reintentá.")
     try:
-        allocation = bot_plan.build_allocation(plan, m.cash, m.rules.fee)
+        allocation, alloc_warnings = bot_plan.build_allocation(plan, m.cash, m.rules.fee, prices)
     except RuntimeError as exc:
         raise HTTPException(503, str(exc)) from exc
     except (ValueError, TypeError) as exc:
         return _reject(409, f"No se pudo repartir el portfolio: {exc}", result)
+    result["warnings"] = [*result["warnings"], *alloc_warnings]
     if not allocation:
-        return _reject(409, "El reparto no asignó capital a ningún activo.", result)
+        return _reject(409, "El reparto no asignó capital a ningún activo (revisá precios y topes).", result)
     try:
         rules = bot_plan.rules_for(plan, m.rules, allocation, len(m.positions))
     except ValidationError as exc:

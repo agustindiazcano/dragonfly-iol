@@ -93,6 +93,8 @@ def analyze(plan: Plan) -> dict:
             missing.append(f"assets[{i}] ({a.symbol} no está en el universo del monitor para {a.market})")
     if plan.allocation_method is None:
         missing.append("allocation_method")
+    elif plan.allocation_method in ("SCORE", "VOL_PARITY"):
+        missing.append(f"allocation_method {plan.allocation_method} aún sin fuente de datos (score/vol por activo); usá EQUAL o MANUAL")
     elif plan.allocation_method == "MANUAL" and plan.assets:
         weights = [a.weight for a in plan.assets]
         if any(w is None for w in weights):
@@ -172,27 +174,46 @@ def budgets(plan: Plan, cash: dict) -> dict:
     return out
 
 
-def build_allocation(plan: Plan, cash: dict, fee_pct: float) -> dict[str, float]:
-    """{símbolo: monto} usando app.execution.allocation (lo implementa P2, feat/bot-allocation)."""
+def market_prices(rows: list[dict], positions: dict) -> dict[str, float]:
+    """Último precio conocido por símbolo (filas del monitor y posiciones abiertas). No inventa precios."""
+    prices = {s: p["price"] for s, p in positions.items() if p.get("price")}
+    prices.update({r["symbol"]: r["price"] for r in rows if r.get("price")})
+    return {s: float(v) for s, v in prices.items() if isinstance(v, (int, float)) and v > 0}
+
+
+def build_allocation(plan: Plan, cash: dict, fee_pct: float, prices: dict[str, float]) -> tuple[dict[str, float], list[str]]:
+    """({símbolo: monto neto}, avisos) con app.execution.allocation (P2).
+
+    Unidades de P2: max_position_pct en puntos porcentuales y one_way_total_rate decimal
+    (fee del monitor está en %, de ahí fee_pct / 100). Los activos sin precio quedan fuera.
+    """
     try:
         from .execution.allocation import allocate_portfolio
     except ImportError as exc:
-        raise RuntimeError(
-            "Falta app.execution.allocation.allocate_portfolio (PR feat/bot-allocation). "
-            "El bot no puede repartir el portfolio hasta que esté en main."
-        ) from exc
-    result = {}
+        raise RuntimeError("Falta app.execution.allocation.allocate_portfolio; el bot no puede repartir.") from exc
+    result, warnings = {}, []
     for market, budget in budgets(plan, cash).items():
-        group = [a.model_dump() for a in plan.assets if MARKET_OF_EXCHANGE.get(a.market) == market]
+        group = [a for a in plan.assets if MARKET_OF_EXCHANGE.get(a.market) == market]
         if not group or budget <= 0:
             continue
-        for item in allocate_portfolio(
-            method=plan.allocation_method, cash=budget, assets=group,
+        priced = [a for a in group if a.symbol in prices]
+        warnings += [f"{a.symbol}: sin precio disponible, queda fuera del reparto." for a in group if a.symbol not in prices]
+        if not priced:
+            continue
+        total = sum(a.weight or 0 for a in priced)
+        assets = [{"symbol": a.symbol, "price": prices[a.symbol],
+                   # MANUAL: los pesos se renormalizan dentro de cada mercado (cada uno tiene su propia caja)
+                   "weight": (a.weight or 0) / total if plan.allocation_method == "MANUAL" and total > 0 else a.weight,
+                   "score": None, "vol": None} for a in priced]
+        allocation = allocate_portfolio(
+            method=plan.allocation_method, cash=budget, assets=assets,
             max_position_pct=plan.risk.max_position_pct, one_way_total_rate=fee_pct / 100,
-        ):
+        )
+        warnings += list(allocation.summary.warnings)
+        for item in allocation:
             if item.amount > 0:
                 result[item.symbol] = float(item.amount)
-    return result
+    return result, warnings
 
 
 def rules_for(plan: Plan, current_rules, allocation: dict[str, float], positions: int):
