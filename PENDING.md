@@ -11,6 +11,13 @@ Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
+## Integración local de la demo
+
+- [x] Las [nueve tareas del reparto](docs/reparto-demo.md) entraron en main en los PR #45 a #53.
+- [x] Verificar juntos #55 a #58 con FastAPI, FastMCP y PostgreSQL local sobre datos sintéticos.
+- [ ] Ensayar C5 con históricos de mercado y la consulta autorizada de cartera.
+- [ ] Confirmar con Lucas y Balta el consumo desde la terminal y la equivalencia de costos, estrategias y asignación por activo.
+
 ## Coordinación (Persona A: Data/Quant · Persona B: API/MCP/UI)
 _Ver `PLANIFICACION.md`, secciones 15 a 18._
 | # | Prioridad | Tarea | Responsable |

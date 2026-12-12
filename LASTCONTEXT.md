@@ -1,5 +1,9 @@
 # LASTCONTEXT
 
+## Integración de la demo
+
+El [reparto de nueve tareas](docs/reparto-demo.md) está completo en los PR #45 a #53. El PR #55 integra el motor intradiario. Se verificó la paridad de los informes intradiarios HTTP y MCP con los cambios de #55 a #58 y datos sintéticos en PostgreSQL local. Falta ensayar con históricos de mercado y confirmar con Lucas y Balta el consumo desde la interfaz. La demo offline sigue disponible con python -m demo.run_demo desde backend.
+
 ## Aprendizaje de entradas
 
 El monitor suma al árbol de mercado y al ajuste por estrategia dos señales del historial local realizado. El activo aporta hasta ±8 puntos y su combinación con la estrategia hasta ±6. Se muestra el desglose en Trading System y se guarda la explicación en cada entrada automática. No se mezclan los eventos de Wiel con ejecuciones de IOL. Se verificó la compilación de Next y el recálculo de prioridades sobre 200 eventos. Falta habilitar la ejecución externa exclusivamente en paper y conciliar cierres.
