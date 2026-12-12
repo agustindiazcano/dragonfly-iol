@@ -4,6 +4,12 @@ Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
 
+El bot multiactivo registra operaciones virtuales en Wiel. La integración con IOL permanece limitada a consultas. El monitor en FastAPI usa 61 históricos del MCP para dos rankings de 10, cinco estrategias y gestión de salidas. Se verificó en Chrome el panel y en el backend el límite de diez posiciones por mercado, el ajuste de pisos y el cierre por retroceso. La configuración y el historial virtual se guardan fuera de Git. El README explica los tres modos, los límites y la diferencia con el laboratorio individual.
+
+Los avisos de Telegram y Dots son opcionales. Falta verificar la entrega externa con la vinculación del usuario. La prioridad es mantener simulación local, ampliar cobertura y coordinar el backtest conjunto.
+
+## Trabajo anterior
+
 Se implementó el simulador por activo con tres modos y backtest en el navegador. Se verificaron ejecuciones virtuales, la propuesta en el chat y la reproducción de 163 velas de GGAL. Las órdenes del simulador nunca se envían a IOL.
 
 La terminal muestra las primeras cotizaciones disponibles mientras se completa la consulta. Las pestañas comparten el lote y conservan el último precio si falla la actualización.

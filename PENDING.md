@@ -64,7 +64,10 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 18b | ✅ | Terminal local con cotizaciones, puntas, opciones, velas y actividad del MCP. Ejecución deshabilitada | 18 |
 | 18d | ✅ | Mostrar cotizaciones a medida que llegan y compartir la consulta entre pestañas | 18b |
 | 18e | ✅ | Simulación por activo con modos manual, propuesta confirmada en el agente y automático. Backtest local sobre velas de IOL | 18b |
-| 18f | 🟡 | Operativa en IOL fuera del simulador, altas y bajas de stops y cancelaciones. Requiere permisos de la conexión y controles de riesgo | 13, 20 |
+| 18g | ✅ | Bot virtual multiactivo en Wiel, cinco estrategias, dos rankings, controles, cierres y registro local | 18e |
+| 18h | ✅ | Panel de stops y estados de IOL, alertas configurables, vinculación opcional de Telegram y exportación local para Dots | 18g |
+| 18i | 🟡 | Validar entrega al celular tras vinculación personal, ampliar el universo cuando haya catálogo MCP y reproducir las cinco estrategias en el motor de backtest conjunto | 18h |
+| 18f | ⚪ | Fuera del alcance actual por decisión de Lucas. Mantener el registro local y no enviar órdenes al broker | 13, 20 |
 | 18c | 🟡 | Definir autenticación por usuario y aislamiento de credenciales antes de habilitar las consultas de IOL en la nube | 18b |
 | 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
 | 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |

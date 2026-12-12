@@ -1,4 +1,5 @@
 'use client';
+import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -636,6 +637,7 @@ export function TradingSystemView() {
 
   return (
     <div className="px-3 pb-16 space-y-3">
+      <Monitor />
       {/* Top Instrument, Zoom & Navigation Bar */}
       <section className="macos-glass p-3.5 flex flex-wrap items-center gap-3">
         <Link
@@ -1052,7 +1054,7 @@ export function TradingSystemView() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Bot className="w-5 h-5 text-[#42dfb1]" />
-                <h3 className="text-[16px] font-semibold m-0">Trading Bot</h3>
+                <h3 className="text-[16px] font-semibold m-0">Laboratorio por activo</h3>
               </div>
               <div className="flex items-center gap-2">
                 <PanelMinimizeToggle

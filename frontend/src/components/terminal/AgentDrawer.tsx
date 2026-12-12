@@ -1,4 +1,5 @@
 'use client';
+import { Monitor } from './Monitor';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Proposal } from './PaperPanel';
@@ -85,6 +86,7 @@ export function AgentDrawer() {
             {msg.content}
           </p>
         ))}
+        <Monitor chat />
         <Proposal />
         <div ref={bottomRef} />
       </div>

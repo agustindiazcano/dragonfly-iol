@@ -33,7 +33,7 @@ export function OrderTicket() {
       </dl>
       {error && <p>{error}</p>}
       <p className="mt-5 text-xs text-teal-300">{local ? 'Argentina' : 'Estados Unidos'} · Solo lectura</p>
-      <Link href="/trading-system#bot" className="block mt-4 p-3 rounded-lg text-center bg-teal-300 text-slate-950 font-semibold">Simular operaciones y backtest</Link>
+      <Link href="/trading-system#monitor" className="block mt-4 p-3 rounded-lg text-center bg-teal-300 text-slate-950 font-semibold">Bot, alertas y backtest</Link>
     </section>
   );
 }

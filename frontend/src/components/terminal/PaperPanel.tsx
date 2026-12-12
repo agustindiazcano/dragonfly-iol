@@ -34,7 +34,7 @@ export function PaperPanel() {
     </div>)}
   </div>;
   return <div className="space-y-3 text-[13px] tabular-nums">
-    <p className="rounded-lg bg-amber-300/10 p-2 text-amber-200">Simulación · {a.symbol} · {timeframe} · Sin envío a IOL</p>
+    <p className="rounded-lg bg-amber-300/10 p-2 text-amber-200">Laboratorio independiente · {a.symbol} · {timeframe} · No modifica el bot multiactivo</p>
     <label className="block">Modo
       <select aria-label="Modo de operación" value={p.mode} onChange={e=>p.setMode(e.target.value as typeof p.mode)}
         className="mt-1 w-full rounded-lg bg-slate-800 p-2">
