@@ -1,5 +1,7 @@
 # PENDING
 
+- [x] Publicar en el README la demo, el acceso a IOL, las funciones, los MCP y el árbol de carpetas.
+
 ## Chat y simulación
 - [x] Texto en Flash con filtro independiente, biblioteca de IOL y MCP, cartera autorizada local, controles simulados con confirmación y pausa del monitor.
 - [ ] Probar con la cuenta del titular, Telegram y Dots en entorno local. Para ofrecer cuentas en Pages falta autenticación individual y aislamiento por usuario.

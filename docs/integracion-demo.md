@@ -2,7 +2,7 @@
 
 ## Consumo desde la terminal
 
-Seguí el [arranque local](../README.md#ver-la-cuenta-iol-desde-la-terminal-local) desde `backend/`. Usá un solo proceso de Uvicorn. `app.local:app` reutiliza la aplicación, el inicio del monitor y los controles de origen de `app.main`. Con `K_SERVICE` definido quedan fuera las tres rutas históricas. El contenedor sigue iniciando `app.main:app`.
+Seguí el [arranque local](terminal-local.md) desde `backend/`. Usá un solo proceso de Uvicorn. `app.local:app` reutiliza la aplicación, el inicio del monitor y los controles de origen de `app.main`. Con `K_SERVICE` definido quedan fuera las tres rutas históricas. El contenedor sigue iniciando `app.main:app`.
 
 Configurá PostgreSQL local mediante `DATABASE_URL` o las variables `DB_*` de [Settings](../backend/app/config.py). Verificá `GET /health`, el [esquema](../backend/db/schema.sql) y la carga previa de [velas](../backend/app/ingestion/warm_start.md), [snapshots](../backend/app/ingestion/snapshots.md) y [rankings](../backend/app/ingestion/rankings.md). Consultá el esquema efectivo en [OpenAPI](http://127.0.0.1:8000/openapi.json).
 
