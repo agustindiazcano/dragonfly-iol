@@ -33,3 +33,10 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 
 ## Próximos pasos
 Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/daytrading.py`, `quant/macro.py`, `execution/risk.py`, `execution/dsl.py` y `backtest/metrics.py`) en el backtester completo (`POST /backtest/run`), el ejecutor simulado (`execute_deterministic_order`) y FastMCP, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
+
+### Avance Agente 2 · Ejecución determinística paper
+- Se implementó `backend/app/execution/paper.py` (rama `feat/execution-paper`) con `execute_deterministic_order` exclusivamente para simulación (`mode="PAPER"`, `dry_run=True`), sin llamadas a IOL ni secretos.
+- **Seguridad:** `LiveExecutionNotAllowedError(ValueError)` se lanza siempre que `dry_run is not True` (incluyendo `dry_run=False` por `kwargs` o `PaperOrderRequest`).
+- **Riesgo y costos:** reutiliza `TradingCostModel.from_bps`, `compute_leg_cost`, `compute_round_trip_cost` y `estimate_net_expected_edge` de `backend/app/execution/risk.py`; valida `max_order_notional`, `daily_notional_used + notional <= max_daily_notional` y `net_expected_edge >= min_net_expected_edge`, devolviendo `status="REJECTED"` con `reasons` explicativas y auditando `action="REJECTED"` si hay repositorio.
+- **Idempotencia y coordinación con Agente 3 (`execution/audit.py`):** se definió `AuditRepositoryProtocol` (duck-typed, sin importar `app.execution.audit`) y `build_paper_idempotency_key` (siempre con prefijo `paper:`), enviando payloads validados por `PaperAuditPayload` con `mode="PAPER"` y `iol_order_id=idempotency_key`. No se creó `backend/app/execution/__init__.py`.
+- **Validación manual:** verificados en Python los escenarios de orden simulada válida, rechazo duro de `dry_run=False`/`dry_run=1`, rechazo por límite por orden y diario, rechazo por `net_expected_edge` insuficiente y deduplicación (`DUPLICATE`) tanto en `idempotency_store` como con un fake `AuditRepositoryProtocol`.
