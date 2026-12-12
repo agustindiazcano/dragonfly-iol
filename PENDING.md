@@ -223,3 +223,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - [x] Herramientas `get_bot_plan`, `set_bot_plan`, `start_bot`, `stop_bot` y `get_bot_status`; `control_paper_monitor` queda solo con `close_all`.
 - [ ] 🟡 Probar el MCP contra el backend real de `feat/bot-plan-api` (contrato y 409) y con las ventanas nativas de Windows.
 - [ ] 🟡 Actualizar el prompt del agente del sitio (`backend/app/ai/`) para que use el plan y no opere a mano.
+
+## Agente y control del bot (P4)
+- [x] Herramientas `get_bot_plan`, `set_bot_plan`, `start_bot`, `stop_bot`, `get_bot_status` en el agente y reglas de prompt (el agente no opera a mano, pregunta lo que falta, confirma antes de prender, solo PAPER).
+- [ ] 🔴 Probar de punta a punta con el chat y Gemini cuando se mergee `feat/bot-plan-api` (endpoints `/api/bot/*`); hasta entonces las herramientas devuelven `unavailable`.
+- [ ] 🟡 Reconciliar la regla 6/9 del prompt con el PR #75 (compras desde el chat local) para que no se contradigan.
+
