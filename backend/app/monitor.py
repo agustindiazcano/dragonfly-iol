@@ -110,6 +110,7 @@ class Monitor:
         self.last_history = None
         self.auth_required = False
         self.account_status = "Sin consultar"
+        self.plan, self.plan_owner, self.plan_alloc = None, None, {}
         path = LOCAL / "simulation.json"
         if path.exists():
             data = json.loads(path.read_text(encoding="utf8"))
@@ -126,6 +127,8 @@ class Monitor:
             self.confirmed = data.get("confirmed")
             self.trial_losses = data.get("trial_losses", self.trial_losses)
             self.locked = data.get("locked", False)
+            self.plan, self.plan_owner = data.get("plan"), data.get("plan_owner")
+            self.plan_alloc = data.get("plan_alloc", {})
             self.rows = data.get("rows", [])
             cache = LOCAL / "indicators.json"
             if cache.exists():
@@ -157,7 +160,8 @@ class Monitor:
         for m, risk in self.risk().items():
             session_base = self.session_balance.get(m) if self.rules.short else None
             session_loss = (session_base and CAPITAL[m]+totals[m]["total"] <= session_base*.9)
-            if (session_loss or risk["loss"] >= risk["limit"] - 1e-8 or
+            drawdown = bool(self.plan and self.running and totals[m]["percent"] <= -self.plan["risk"]["max_drawdown_pct"])
+            if (drawdown or session_loss or risk["loss"] >= risk["limit"] - 1e-8 or
                     totals[m]["total"] <= -risk["limit"]):
                 self.locked = True
         if self.locked:
@@ -167,6 +171,7 @@ class Monitor:
     def save(self):
         self.check_limit()
         store("simulation.json", dict(session_balance=self.session_balance, short_history=self.short_history, regimes=self.regimes, locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
+              plan=self.plan, plan_owner=self.plan_owner, plan_alloc=self.plan_alloc,
               cash=self.cash, positions=self.positions, events=self.events, notices=self.notices))
         store("dot-alerts.json", self.notices if self.alerts.dots else [])
 
@@ -601,7 +606,13 @@ class Monitor:
                                f" · mercado {learning['branch']:+d}")
                     self.propose(s,"COMPRA",row["price"],row["strategy"],reason,row["time"])
 
+    def planned(self, s):
+        """Con un plan activo el bot solo entra en los activos del plan."""
+        return not (self.plan and self.running) or s in self.plan_alloc
+
     def propose(self,s,side,price,strategy,reason,time):
+        if side == "COMPRA" and not self.planned(s):
+            return
         if side == "COMPRA" and not self.rules.short:
             if self.locked or (self.rules.leverage and self.risk()[region(s)]["available"] < price / 2):
                 return
@@ -657,7 +668,11 @@ class Monitor:
                 return False
             if s in self.positions or len(self.positions)>=r.slots or sum(self.market(x)==m for x in self.positions)>=10:
                 return False
+            if not self.planned(s):
+                return False
             cap = r.ars if m=="AR" else r.usd
+            if self.plan and self.running:
+                cap = min(cap, self.plan_alloc[s])
             if r.short:
                 if m not in self.session_balance or len(self.positions) >= r.slots:
                     return False

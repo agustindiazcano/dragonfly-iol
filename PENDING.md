@@ -240,3 +240,9 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 - [ ] 🔴 Probar de punta a punta con el chat y Gemini cuando se mergee `feat/bot-plan-api` (endpoints `/api/bot/*`); hasta entonces las herramientas devuelven `unavailable`.
 - [ ] 🟡 Reconciliar la regla 6/9 del prompt con el PR #75 (compras desde el chat local) para que no se contradigan.
 
+## Plan de inversión y control del bot (feat/bot-plan-api)
+- [x] `/api/bot` (plan, start, stop, status) con validación, `missing_fields`, confirmación de ALL_IN y límites del plan en el monitor. Ver `backend/app/api/bot.md`.
+- [ ] 🟡 Fuente de score y volatilidad por activo para que el bot admita reparto `SCORE` y `VOL_PARITY` (hoy el plan es inválido con esos métodos).
+- [ ] 🟡 El agente de chat debe usar estas rutas (pedir activos, estrategia, reparto y riesgo antes de prender) y no abrir/cerrar a mano.
+- [ ] 🟢 El monitor no ejecuta `CUSTOM_DSL`, `FIXED`, `sizing` ni cripto todavía.
+
