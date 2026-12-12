@@ -1,5 +1,7 @@
 # PENDING
 
+- [x] Adaptar las herramientas del plan del bot al formato de parámetros de Gemini Live para recuperar el botón Hablar.
+
 - [x] Unificar la marca Wiel en la terminal, el recorrido, la página MCP y la documentación.
 
 - [x] Consultar primero el MCP IOL del usuario para cotizaciones por voz y texto.
