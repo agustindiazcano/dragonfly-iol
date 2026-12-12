@@ -9,6 +9,12 @@
 
 - [x] Panel del agente a pantalla completa en altura, barra de voz compacta y transcripción dentro del chat.
 
+## Panel del bot (frontend)
+- [x] Panel «Bot · plan de inversión» en Trading System: formulario del plan, validación en vivo, encender/apagar con confirmación (ALL_IN exige tilde) y estado. Solo PAPER.
+- [ ] 🟡 Probar contra el backend real cuando se mergee `feat/bot-plan-api` (P1): formato de `missing_fields`, 409 de `/api/bot/start` y estado.
+- [ ] 🟢 Editor de `strategy.params` por estrategia (hoy se envía `{}`).
+- [ ] 🟢 Corregir en main: cargar `/trading-system` directo sin cotizaciones en caché renderiza `Monitor` fuera de `TerminalProvider` y falla.
+
 ## Monitor y cartera IOL
 
 - [x] Subir el motor de cortos locales, el ranking intradiario y la separación entre el historial de Wiel y la cartera de IOL.

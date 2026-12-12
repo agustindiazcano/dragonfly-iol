@@ -1,5 +1,6 @@
 'use client';
 import { Monitor } from './Monitor';
+import { BotPlanPanel } from '@/components/bot/BotPlanPanel';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -638,6 +639,7 @@ export function TradingSystemView() {
   return (
     <div className="px-3 pb-16 space-y-3">
       <Monitor rate={argentina.data?.exchange_rate} />
+      <BotPlanPanel />
       {/* Top Instrument, Zoom & Navigation Bar */}
       <section className="macos-glass p-3.5 flex flex-wrap items-center gap-3">
         <Link

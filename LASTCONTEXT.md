@@ -12,6 +12,11 @@ La herramienta get_quotes de Gemini Live y chat consulta get_asset_quote T+1 del
 
 Se quitó el banner en los dos temas y su consulta al monitor cada diez segundos. El historial del simulador sigue disponible en Trading System.
 
+## Panel del bot en el frontend
+Nuevo panel plegable «Bot · plan de inversión» (`frontend/src/components/bot/BotPlanPanel.tsx`, cliente en `src/lib/botPlan.ts`) bajo el monitor de Trading System; se abre solo con `#bot-plan`. Siempre muestra el badge PAPER y no tiene compra/venta manual. Formulario: capital (ALL_IN/fracción/monto, moneda), activos con peso opcional, reparto, estrategia, sizing, riesgo y daytrading. Autoguarda con PUT parcial (700 ms), resalta en rojo los campos de `missing_fields` (locales + los del backend) y muestra `warnings`. «Encender» abre un diálogo con el resumen del plan; con ALL_IN exige tildar «Entiendo que se invierte todo el capital simulado» y envía `confirm_all_in`. Un 409 de start vuelve a marcar los campos faltantes. Estado (corriendo/pausado, posiciones, PnL) por `/api/bot/status`, refrescado cada 10 s si corre. Si el endpoint da 404/405/501 muestra «Backend sin soporte de plan del bot».
+
+Validación manual en Chrome local contra un mock fuera del repo (el backend lo implementa P1 en `feat/bot-plan-api`): plan vacío marca capital, activos y riesgo; ALL_IN sin tilde deja deshabilitado «Confirmar»; encendido y apagado; error de backend sin soporte. Dependencia: el formato exacto de `missing_fields` del backend (se tolera prefijo por punto). Observación previa en main: abrir `/trading-system` directo sin caché de cotizaciones falla porque `Monitor` se renderiza fuera de `TerminalProvider`.
+
 ## Recorrido guiado
 Nueva página `/recorrido` (botón «Recorrido» en el menú) con 3 recorridos: la app, el agente y el bot. Wieli, un robot volador, vuela a cada botón de una pantalla de ejemplo y lo aprieta; hay pausa, anterior, siguiente y lista de pasos, y se respeta `prefers-reduced-motion`. Incluye funcionalidades y límites. Documento de presentación en `docs/PRESENTACION.md`. Código en `frontend/src/components/tour/`.
 
