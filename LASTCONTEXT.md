@@ -33,3 +33,13 @@ Además se integraron los seis módulos puros del motor determinístico, riesgo,
 
 ## Próximos pasos
 Ver `PENDING.md`: integrar los seis módulos puros (`quant/score.py`, `quant/daytrading.py`, `quant/macro.py`, `execution/risk.py`, `execution/dsl.py` y `backtest/metrics.py`) en el backtester completo (`POST /backtest/run`), el ejecutor simulado (`execute_deterministic_order`) y FastMCP, además de aplicar `backend/db/schema.sql` sobre Cloud SQL `wiel-pg`.
+
+### Avance Agente 5 · Persistencia DSL y toggle daytrading
+- **Qué se hizo:** se creó `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` sobre `strategies` y del toggle `daytrading_enabled` / claves editables sobre `system_config`, exponiendo `LiveModeNotAllowedError`, `StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`, el protocolo `SettingsStore`, `PostgresSettingsRepository` e `InMemorySettingsRepository`.
+- **Decisiones:**
+  - Bloqueo estricto anti-LIVE: `execution_mode` queda fuera de `EDITABLE_SYSTEM_CONFIG_KEYS`, cualquier intento de modificarlo o leer `execution_mode != "PAPER"` lanza `LiveModeNotAllowedError`.
+  - Validación estricta de tipos: `daytrading_enabled` y `active` exigen `bool` estricto (rechazan `"true"`, `1`, `0`, `None`); los DSL se validan con `validate_strategy_dsl` / `CustomStrategyDSL` sin ejecución dinámica de código.
+  - En `PostgresSettingsRepository.set_daytrading_enabled`, la verificación de `execution_mode == "PAPER"` ocurre dentro de `with conn.transaction():` antes del `INSERT ... ON CONFLICT (key) DO UPDATE`.
+  - No se creó `backend/app/execution/__init__.py` ni se tocaron archivos fuera de alcance.
+- **Validación:** se validaron manualmente todos los flujos con `InMemorySettingsRepository` y con un doble de conexión/cursor para `PostgresSettingsRepository`. No había PostgreSQL local corriendo en `127.0.0.1:5432`, por lo que la conexión real a Postgres no fue probada todavía.
+- **Próximos pasos:** conectar `SettingsStore` desde el servidor FastMCP (Agente 1) y verificar `PostgresSettingsRepository` contra PostgreSQL real.

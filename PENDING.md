@@ -81,3 +81,7 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 | 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
 | 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
 | 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
+
+### Avance Agente 5 · Persistencia DSL y toggle daytrading
+- **Hecho:** implementado `backend/app/execution/settings.py` con persistencia y lectura de estrategias `CustomStrategyDSL` (tabla `strategies`) y configuración/toggle `daytrading_enabled` (tabla `system_config`), incluyendo `LiveModeNotAllowedError`, modelos Pydantic v2 (`StoredStrategy`, `DaytradingToggleState`, `CustomStrategyCreateRequest`), protocolo `SettingsStore`, `PostgresSettingsRepository` (transaccional con `psycopg` 3 y `Jsonb`) e `InMemorySettingsRepository`.
+- **Pendiente derivado:** integrar `SettingsStore` / `PostgresSettingsRepository` en FastMCP (Agente 1, tareas #12, #15 y #19) y validar `PostgresSettingsRepository` contra una instancia real de PostgreSQL (no había Postgres local en `127.0.0.1:5432` durante la validación).
