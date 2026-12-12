@@ -23,6 +23,9 @@ Propiedad: **A** = `backend/app/ingestion/`, `quant/`, `backtest/`, `backend/db/
 La tarea 6 está completada. Los adaptadores de respaldo quedan disponibles para el warm start.
 
 ## Fase 1 · Base y datos
+
+La tarea 9 ya cuenta con persistencia local del Top 10/20 y alta automática en seguimiento desde el CLI.
+
 _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
