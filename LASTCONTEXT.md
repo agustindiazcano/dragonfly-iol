@@ -3,13 +3,15 @@
 Resumen de lo último que se hizo. Se reescribe al terminar cada tarea.
 
 ## Última tarea
-Se creó `PLANIFICACION.md` con la arquitectura, el trading autónomo, la integración con IOL (MCP + REST + WebSocket) y la recomendación de datos para Argentina (IOL + BYMA) y USA (Alpaca).
+Se agregó la Parte II de `PLANIFICACION.md` (fuentes y fallbacks, arquitectura con PostgreSQL y doble MCP, indicadores y betas, score ponderado, daytrading, backtest, estrategias quant y roadmap sin tests) y se cargaron todas las tareas en `PENDING.md`.
 
 ## Decisiones
 - Stack: Next.js + TS (front), FastAPI (back), MCP de InvertirOnline.
 - Deploy en Google Cloud con Terraform y GitHub Actions.
 - Trading autónomo en el backend; arrancar en simulación.
 - WebSocket de IOL sin documentación oficial: confirmar antes de usarlo.
+- PostgreSQL, yfinance y Binance como fallbacks, doble MCP (oficial de IOL + FastMCP propio).
+- Paper trading y `dry_run` por defecto; live solo con toggle explícito.
 - Sin tests por falta de tiempo.
 - Commits atómicos por tarea, una rama por tarea y PR a `main`.
 

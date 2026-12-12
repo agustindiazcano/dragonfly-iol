@@ -1,18 +1,53 @@
 # PENDING
 
-Tareas pendientes de Wiel. Se actualiza al terminar cada tarea.
+Tareas pendientes de Wiel. Se actualiza al terminar cada tarea. Detalle en `PLANIFICACION.md`.
 
 Prioridad: 🔴 bloqueante · 🟡 siguiente · 🟢 más adelante · ⚪ backlog
 
+## Fase 1 · Base y datos
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 1 | 🔴 | Inicializar proyecto Next.js + TypeScript en `frontend/` | — |
-| 2 | 🔴 | Inicializar proyecto FastAPI en `backend/` | — |
-| 3 | 🟡 | Integrar el MCP de InvertirOnline en el backend | 2 |
-| 4 | 🟡 | Conectar frontend con el backend | 1, 2 |
-| 5 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
-| 6 | 🟢 | GitHub Actions para build y deploy | 5 |
-| 7 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
-| 8 | 🟡 | Elegir y probar proveedores de datos: Alpaca (USA) y BYMA Open Data (AR) | 2 |
-| 9 | 🟢 | Diseñar motor de trading autónomo con gestión de riesgo y kill switch | 3 |
-| 10 | ⚪ | Definir y diseñar features de inversión (portfolio, cotizaciones, órdenes) | — |
+| 1 | 🔴 | Inicializar Next.js + TypeScript en `frontend/` | — |
+| 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
+| 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`) | 2 |
+| 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
+| 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
+| 6 | 🟡 | Adaptadores de fallback: yfinance (USA, commodities, earnings, `^TNX`), Binance (BTC), FRED y JSON de FOMC | 2 |
+| 7 | 🟡 | Warm start: velas de 180 días + MACD, DEA, Bollinger, RVOL, ADR%, ADX (+DI/-DI), Choppiness | 3, 4, 6 |
+| 8 | 🟡 | Betas rolling y R² contra `^TNX`, `^GSPC` y BTC | 7 |
+| 9 | 🟡 | Ranking Top 10/20 por volumen con alta automática en tracking | 7 |
+
+## Fase 2 · Motor y backtest
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones | 7 |
+| 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
+| 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
+| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
+| 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
+| 15 | 🟢 | Evaluador de reglas DSL | 11 |
+| 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
+| 17 | 🟢 | Estrategias quant: Cross-Sectional Momentum, Z-Score Mean Reversion, Volatility Targeting, Quarter-Kelly | 16 |
+
+## Fase 3 · Doble MCP y UI
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 18 | 🟢 | Cliente del MCP oficial de IOL (cartera y saldos) | 4 |
+| 19 | 🟢 | FastMCP propio con las tools determinísticas, incluido `run_configurable_backtest` y el toggle de daytrading | 16 |
+| 20 | 🟢 | `execute_deterministic_order` con `dry_run=True` por defecto (paper por defecto, live con toggle explícito) | 13, 19 |
+| 21 | 🟢 | Dashboard mínimo: Top 10, régimen, score, trailing stops y auditoría de órdenes | 1, 11 |
+| 22 | 🟢 | Gráficos con Lightweight Charts e indicadores calculados por el backend | 21 |
+
+## Infra
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 23 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
+| 24 | 🟢 | GitHub Actions para build y deploy (sin tests) | 23 |
+
+## Fase 4 · Opcional
+| # | Prioridad | Tarea | Depende de |
+|---|---|---|---|
+| 25 | ⚪ | Meta-labeling: Triple Barrier + LightGBM para estimar P(éxito) | 17 |
+| 26 | ⚪ | Detección de regímenes con HMM (`hmmlearn`) | 7 |
+| 27 | ⚪ | Sentimiento de noticias (FinBERT / Finnhub) como filtro de veto | 11 |
+| 28 | ⚪ | Evaluar APIs oficiales de BYMA, Primary/Matriz y Matba Rofex | — |
