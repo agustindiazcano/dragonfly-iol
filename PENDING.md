@@ -49,7 +49,7 @@ _Ver `PLANIFICACION.md`, secciones 10 a 13._
 | 10 | 🟡 | Detector de mercado lateral (ADX, Choppiness, BBW) + viabilidad por comisiones _(clasificación disponible en snapshots diarios de PostgreSQL; resta exponer el régimen y la evaluación de costos en API/MCP)_ | 7 |
 | 11 | 🟡 | Score ponderado con reglas de apertura y cierre automáticas | 7, 8, 10 |
 | 12 | 🟡 | Modo daytrading: filtro de 15 min iniciales, EOD Flat, RVOL ≥ 1.3, ADR% ≥ 4× comisión | 11 |
-| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit | 11 |
+| 13 | 🟡 | Motor de comisiones, trailing stop y stop loss / take profit _(avance: módulo puro `backend/app/execution/risk.py` implementado; falta integrar en backtest y ejecución de órdenes)_ | 11 |
 | 14 | 🟢 | Reglas de recomendación por beta (tasas, SPX, BTC) | 8 |
 | 15 | 🟢 | Evaluador de reglas DSL | 11 |
 | 16 | 🟢 | Backtest configurable: `POST /backtest/run` (equity, Sharpe, drawdown, win rate, profit factor, comisiones, trades) | 13 |
