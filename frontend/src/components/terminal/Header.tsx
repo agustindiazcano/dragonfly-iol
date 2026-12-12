@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bot, Plug, Sparkles, Zap } from 'lucide-react';
+import { Bot, Compass, Plug, Sparkles, Zap } from 'lucide-react';
 import { EvaBadge, EvaButton, EvaCountdown, EvaStatusPlate, EvaSwitch } from '@/components/evangelion/EvaUI';
 import { ShimmerButton } from '@/components/terminal/MacButtons';
 import { MacToggle } from '@/components/terminal/MacToggle';
@@ -168,6 +168,10 @@ export function Header() {
               <Bot className="w-3.5 h-3.5" />
               <span>Trading System</span>
             </Link>
+            <Link href="/recorrido" className="eu-btn px-3 py-1.5 text-[12px] inline-flex items-center gap-1.5" data-variant="secondary">
+              <Compass className="w-3.5 h-3.5" />
+              <span>Recorrido</span>
+            </Link>
           </nav>
 
           <div className="flex-1 hidden md:block" />
@@ -271,6 +275,13 @@ export function Header() {
         >
           <Plug className="w-3.5 h-3.5" />
           <span>MCP</span>
+        </Link>
+        <Link
+          href="/recorrido"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] text-[13px] font-semibold text-[#c2afff] hover:bg-[#b8a0ff]/15 transition"
+        >
+          <Compass className="w-3.5 h-3.5" />
+          <span>Recorrido</span>
         </Link>
       </nav>
 

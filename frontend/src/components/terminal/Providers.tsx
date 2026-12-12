@@ -248,7 +248,8 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === '/mcp') {
+  const publicPath = pathname.replace(/\/$/, '');
+  if (publicPath === '/mcp' || publicPath === '/recorrido') {
     return (
       <>
         <SequoiaWallpaper />

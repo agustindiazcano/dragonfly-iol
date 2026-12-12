@@ -1,5 +1,10 @@
 # LASTCONTEXT
 
+## Recorrido guiado
+Nueva página `/recorrido` (botón «Recorrido» en el menú) con 3 recorridos: la app, el agente y el bot. Wieli, un robot volador, vuela a cada botón de una pantalla de ejemplo y lo aprieta; hay pausa, anterior, siguiente y lista de pasos, y se respeta `prefers-reduced-motion`. Incluye funcionalidades y límites. Documento de presentación en `docs/PRESENTACION.md`. Código en `frontend/src/components/tour/`.
+
+Detectado: en el sitio público el agente responde «El monitor del bot solo está disponible en la terminal local» al pedir abrir operaciones. Pendiente de resolver con un bot en la nube, siempre con confirmación.
+
 ## Monitor y cartera IOL
 
 Se integraron los cambios pendientes del monitor y del panel de IOL sobre la rama principal actualizada. Los cortos son una simulación local opcional, apagada por defecto e independiente de la cuenta IOL. El panel separa posiciones y operaciones de IOL del historial de Wiel. El resultado de cartera se toma de IOL cuando está disponible, sin saldos de referencia particulares en el código. La caché persistente del navegador se limita a datos de mercado. Verificados el build de Next y un escenario sintético aislado de apertura y cierre de 20 posiciones al vencimiento.

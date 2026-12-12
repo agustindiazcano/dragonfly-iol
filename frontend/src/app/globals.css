@@ -523,3 +523,16 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.28);
 }
+
+/* Wieli, el robot del recorrido */
+@keyframes wieliHover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes wieliFly { 0%, 100% { transform: translateY(-2px) rotate(-3deg); } 50% { transform: translateY(-8px) rotate(3deg); } }
+@keyframes wieliWing { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.55); } }
+@keyframes wieliRipple { from { transform: translate(-50%, -50%) scale(0.4); opacity: 0.9; } to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } }
+.wieli-hover { animation: wieliHover 2.4s ease-in-out infinite; }
+.wieli-fly { animation: wieliFly 0.5s ease-in-out infinite; }
+.wieli-wing { animation: wieliWing 0.35s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.wieli-ripple { animation: wieliRipple 0.45s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .wieli-hover, .wieli-fly, .wieli-wing, .wieli-ripple { animation: none; }
+}
