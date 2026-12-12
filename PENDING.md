@@ -24,7 +24,7 @@ _Ver `PLANIFICACION.md`, secciones 8, 9 y 14._
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
 | 1 | 🔴 | Inicializar Next.js + TypeScript en `frontend/` | — |
-| 2 | 🔴 | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL | — |
+| 2 | ✅ | Inicializar FastAPI en `backend/` con Docker Compose + PostgreSQL (hecho con `/health` y cliente Vertex AI) | — |
 | 3 | 🔴 | Esquema SQL: assets, ohlcv_candles, indicators_snapshot, volume_rankings, strategies, system_config, execution_audit (con defaults, `daytrading_enabled=true`) | 2 |
 | 4 | 🔴 | Conector OAuth2 a IOL API v2 | 2 |
 | 5 | 🟡 | Confirmar con soporte de IOL si hay WebSocket oficial y su autenticación | — |
@@ -59,8 +59,8 @@ _Ver `PLANIFICACION.md`, secciones 9 y 14._
 ## Infra
 | # | Prioridad | Tarea | Depende de |
 |---|---|---|---|
-| 23 | 🟢 | Terraform para Google Cloud en `infra/` | 2 |
-| 24 | 🟢 | GitHub Actions para build y deploy (sin tests) | 23 |
+| 23 | ✅ | Terraform para Google Cloud en `infra/terraform/` (Cloud SQL PostgreSQL, Cloud Run, Artifact Registry, Secret Manager, Vertex AI, WIF) | 2 |
+| 24 | ✅ | GitHub Actions para build y deploy en `.github/workflows/deploy.yml` (sin tests, OIDC WIF) | 23 |
 
 ## Fase 4 · Opcional
 | # | Prioridad | Tarea | Depende de |

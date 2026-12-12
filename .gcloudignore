@@ -1,0 +1,12 @@
+.git
+.gitignore
+.github
+.env
+.env.local
+infra
+frontend
+node_modules
+__pycache__
+.venv
+venv
+*.md

@@ -1,0 +1,95 @@
+from functools import lru_cache
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ModelTier = Literal["carbon", "neon", "hydrogen", "large", "medium", "fast"]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Server
+    service_name: str = "wiel-api"
+    port: int = 8080
+    allowed_origins: str = "http://localhost:3000,http://localhost:8080"
+
+    # Google Cloud & Vertex AI
+    gcp_project_id: str = "nasa-tango-horizon"
+    gcp_region: str = "us-central1"
+    vertex_location: str = "global"
+    vertex_enabled: bool = True
+    llm_provider: Literal["vertex", "gemini"] = "vertex"
+    llm_fast_timeout_ms: int = 8000
+    llm_default_timeout_ms: int = 20000
+    llm_max_output_tokens: int = 1500
+
+    # Vertex AI Gemini 4 models (Carbon, Neon, Hydrogen)
+    vertex_model_carbon: str = "google/gemini-4-carbon"
+    vertex_model_neon: str = "google/gemini-4-neon"
+    vertex_model_hydrogen: str = "google/gemini-4-hydrogen"
+    vertex_model_large: str = "google/gemini-4-carbon"
+    vertex_model_medium: str = "google/gemini-4-neon"
+    vertex_model_fast: str = "google/gemini-4-hydrogen"
+
+    # Optional direct Google AI Studio / Gemini API fallback
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
+    gemini_model_carbon: str = "gemini-4-carbon"
+    gemini_model_neon: str = "gemini-4-neon"
+    gemini_model_hydrogen: str = "gemini-4-hydrogen"
+
+    # PostgreSQL (supports TCP locally or Cloud SQL Unix socket /cloudsql/...)
+    database_url: str | None = None
+    db_host: str = "localhost"
+    db_port: int = 5432
+    db_name: str = "wiel"
+    db_user: str = "wiel_app"
+    db_password: str = ""
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def vertex_openai_base_url(self) -> str:
+        host = (
+            "aiplatform.googleapis.com"
+            if self.vertex_location == "global"
+            else f"{self.vertex_location}-aiplatform.googleapis.com"
+        )
+        return (
+            f"https://{host}/v1beta1/projects/{self.gcp_project_id}"
+            f"/locations/{self.vertex_location}/endpoints/openapi"
+        )
+
+    @property
+    def vertex_models(self) -> dict[str, str]:
+        return {
+            "carbon": self.vertex_model_carbon,
+            "neon": self.vertex_model_neon,
+            "hydrogen": self.vertex_model_hydrogen,
+            "large": self.vertex_model_large,
+            "medium": self.vertex_model_medium,
+            "fast": self.vertex_model_fast,
+        }
+
+    @property
+    def gemini_models(self) -> dict[str, str]:
+        return {
+            "carbon": self.gemini_model_carbon,
+            "neon": self.gemini_model_neon,
+            "hydrogen": self.gemini_model_hydrogen,
+            "large": self.gemini_model_carbon,
+            "medium": self.gemini_model_neon,
+            "fast": self.gemini_model_hydrogen,
+        }
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
