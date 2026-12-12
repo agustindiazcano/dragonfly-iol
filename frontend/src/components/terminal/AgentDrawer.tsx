@@ -3,10 +3,11 @@ import { Proposal } from './PaperPanel';
 import { Monitor } from './Monitor';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, History, Plus, ShieldCheck, Sparkles, Square, Trash2, X } from 'lucide-react';
+import { ArrowLeft, CircleHelp, History, Plus, ShieldCheck, Sparkles, Square, Trash2, X } from 'lucide-react';
 import { useTerminal } from '@/context/TerminalContext';
 import { fetchAiStatus, type VoiceName } from '@/lib/aiClient';
 import { useGeminiVoice } from '@/lib/useGeminiVoice';
+import { AgentGuide } from './AgentGuide';
 import { ChatMessageBubble } from './ChatMessageBubble';
 import { VoiceControls, type VoiceOption } from './VoiceControls';
 
@@ -36,6 +37,7 @@ export function AgentDrawer() {
   } = useTerminal();
 
   const [showHistory, setShowHistory] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [selectedVoice, setSelectedVoice] = useState<VoiceOption>('Aoede');
@@ -180,7 +182,7 @@ export function AgentDrawer() {
   return (
     <aside
       aria-label="Agente Wiel"
-      className="fixed right-3 top-3 bottom-3 w-[min(410px,95vw)] macos-glass border-[#b8a0ff]/35 p-[15px] flex flex-col z-30 shadow-[0_0_0_100vw_#02071477]"
+      className="fixed right-4 bottom-4 w-[min(400px,calc(100vw-2rem))] h-[min(680px,calc(100vh-2rem))] macos-glass border-[#b8a0ff]/35 p-[15px] flex flex-col z-30"
     >
       <div className="flex items-center gap-2">
         <h3 className="flex-1 min-w-0 truncate text-[16px] font-semibold m-0 text-[#c2afff]">
@@ -199,6 +201,16 @@ export function AgentDrawer() {
         >
           {showHistory ? <ArrowLeft className="w-3.5 h-3.5" /> : <History className="w-3.5 h-3.5" />}
           {showHistory ? 'Volver' : 'Historial'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setShowGuide((v) => !v)}
+          aria-expanded={showGuide}
+          aria-label="Cómo usar el agente"
+          title="Cómo usar el agente"
+          className="macos-btn px-2 py-2 cursor-pointer"
+        >
+          <CircleHelp className="w-3.5 h-3.5" />
         </button>
         <button
           type="button"
@@ -311,6 +323,7 @@ export function AgentDrawer() {
       </div>
 
       <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        {(showGuide || chatMessages.length <= 1) && <AgentGuide onClose={showGuide ? () => setShowGuide(false) : undefined} />}
         {chatMessages.map((msg) => (
           <ChatMessageBubble
             key={msg.id}
