@@ -11,6 +11,11 @@ El agente puede proponer y ejecutar una compra/venta puntual SIMULADA (PAPER). `
 
 Se reprodujo upstream_unavailable en el WebSocket público con Aoede. Gemini Live ahora recibe un tipo único y nullable para take_profit_pct. Se omiten mapas libres opcionales y parámetros vacíos solo en voz. El contrato de texto y el plan del bot siguen intactos.
 
+## Bot en la nube (P7, `feat/bot-cloud`)
+El bot ahora corre en Cloud Run en modo «tick», por usuario y solo PAPER: Cloud Scheduler llama cada minuto (lun-vie en horario de mercado) a `POST /internal/bot/tick` (OIDC de la service account `wiel-scheduler`, o secreto compartido para pruebas); cada tick corre una iteración del `Monitor` existente por usuario encendido y guarda plan, estado, órdenes simuladas (clave idempotente), auditoría y P&L en Cloud SQL (`bot_cloud_*`, creadas al primer uso). `monitor.py` ganó `state=`/`sink=` opcionales; la terminal local no cambia. `/api/bot/start|stop|status|plan` usan la base cuando `K_SERVICE` está definido (`WIEL_BOT_CLOUD=0` lo desactiva); nuevo `GET /api/bot/cloud-check`. Kill switches: por usuario, global (`BOT_CLOUD_DISABLED`, fila `global_off` o pausa del job), 5 errores seguidos y drawdown/pérdida máxima. El agente Gemini ya funcionaba con estas rutas; solo las bloqueaba el 503. Tabla de usos de `K_SERVICE` clasificados en `backend/app/api/bot.md`.
+
+Infra preparada y NO aplicada: `infra/terraform/scheduler.tf` (job y service account, apagado por defecto), variables, cambios de `deploy.sh` y guía con checklist, rollback y costos (~USD 0-3/mes) en `infra/terraform/README-bot-cloud.md`. Validación manual con PostgreSQL 16 y datos sintéticos: `backend/scripts/manual_bot_cloud_check.py` (todo OK). No probado: IOL real ni Cloud Scheduler real. Próximos pasos: aplicar infra (persona), probar con cuenta IOL real, fallback a precios públicos, feriados.
+
 ## Nombre de la aplicación
 
 Se unificó el nombre Wiel en ambos temas, títulos, documentación, página MCP, pantalla de carga, ícono y componente WielLogo. No se modificaron claves de sesión ni almacenamiento.

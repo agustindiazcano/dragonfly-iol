@@ -65,6 +65,15 @@ class Settings(BaseSettings):
     public_api_url: str = "https://wiel-api-yuhr7hkc7q-uc.a.run.app"
     iol_token_key: str = ""
 
+    # Bot en la nube (modo tick, solo PAPER). El tick lo llama Cloud Scheduler con OIDC.
+    bot_tick_sa_email: str = ""        # service account de Cloud Scheduler autorizada a llamar al tick
+    bot_tick_audience: str = ""        # audiencia del token OIDC (por defecto public_api_url)
+    bot_tick_secret: str = ""          # alternativa: secreto compartido (Secret Manager), p. ej. para pruebas
+    bot_cloud_disabled: bool = False   # apagado global: el tick no opera y /start responde 503
+    bot_tick_budget_seconds: int = 45  # tiempo máximo de un tick
+    bot_user_timeout_seconds: int = 25 # tiempo máximo por usuario dentro del tick
+    bot_max_errors: int = 5            # errores seguidos tras los cuales el bot de ese usuario se apaga
+
     # Email transaccional (verificación y recuperación de contraseña) por SMTP
     public_app_url: str = "https://agustindiazcano.github.io/dragonfly-iol/"
     smtp_host: str = ""

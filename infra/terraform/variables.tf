@@ -75,3 +75,27 @@ variable "github_repository" {
   type        = string
   default     = "agustindiazcano/dragonfly-iol"
 }
+
+variable "enable_bot_scheduler" {
+  description = "Crea el job de Cloud Scheduler que dispara el bot en la nube (PAPER). Aplicar solo con aprobación humana."
+  type        = bool
+  default     = false
+}
+
+variable "bot_scheduler_paused" {
+  description = "true = job creado en pausa (apagado global del bot sin borrarlo)"
+  type        = bool
+  default     = true
+}
+
+variable "bot_tick_schedule" {
+  description = "Cron del tick (zona Buenos Aires). Por defecto cada minuto, lunes a viernes de 10:00 a 17:59 (cubre BYMA y NYSE/NASDAQ)."
+  type        = string
+  default     = "* 10-17 * * 1-5"
+}
+
+variable "cloud_run_url" {
+  description = "URL del servicio Cloud Run (p. ej. https://wiel-api-xxxx-uc.a.run.app). Es también la audiencia del token OIDC."
+  type        = string
+  default     = "https://wiel-api-yuhr7hkc7q-uc.a.run.app"
+}

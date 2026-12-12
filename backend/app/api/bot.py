@@ -1,4 +1,6 @@
 """Plan de inversión y control del bot. El agente configura y prende/apaga; el bot opera."""
+import asyncio
+import logging
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -8,8 +10,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.auth import CurrentUser
-from app import bot_plan
+from app import bot_cloud, bot_plan
 
+log = logging.getLogger("wiel.bot")
 router = APIRouter(prefix="/api/bot", tags=["Bot"])
 
 
@@ -57,7 +60,9 @@ async def start(user: CurrentUser, body: StartBody | None = None):
     if plan.capital.mode == "ALL_IN" and not body.confirm_all_in:
         return _reject(409, "ALL_IN usa todo el capital simulado: pedí confirmación al usuario y reenviá confirm_all_in=true.",
                        result, ["confirm_all_in"])
-    if os.getenv("K_SERVICE"):
+    if bot_cloud.enabled():
+        return await _cloud_start(user, plan, result)
+    if os.getenv("K_SERVICE"):  # WIEL_BOT_CLOUD=0 en Cloud Run: modo nube desactivado a propósito
         raise HTTPException(503, "El bot corre solo en la terminal local.")
     m = _monitor()
     if m.running and m.plan_owner not in (None, user.id):
@@ -95,8 +100,36 @@ async def start(user: CurrentUser, body: StartBody | None = None):
     return {**result, "running": True, "allocation": allocation}
 
 
+async def _cloud_start(user, plan: bot_plan.Plan, result: dict):
+    """Modo nube: enciende el bot del usuario en Cloud SQL; el reparto y las operaciones los hace el tick."""
+    off = await asyncio.to_thread(bot_cloud.global_off)
+    if off:
+        raise HTTPException(503, f"El bot en la nube está apagado globalmente ({off}).")
+    try:
+        if not await asyncio.to_thread(bot_cloud.has_iol, user.id):
+            raise HTTPException(409, "Conectá tu cuenta de IOL (solo lectura) para que el bot consulte precios.")
+        started = await asyncio.to_thread(bot_cloud.start, user.id, plan)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log.warning("Bot en la nube: fallo de base de datos (%s)", type(exc).__name__)
+        raise HTTPException(503, "El servicio del bot no está disponible. Probá más tarde.") from exc
+    if started.get("error") == "locked":
+        raise HTTPException(409, "El bot está bloqueado por un límite de riesgo.")
+    if started.get("error") == "short":
+        raise HTTPException(409, "Hay posiciones de cortos abiertas: cerralas antes de prender el bot.")
+    return {**result, "running": True, "cloud": True, "allocation": None,
+            "note": "Bot encendido en la nube (PAPER). El reparto y las operaciones simuladas los hace el bot en el próximo ciclo (cada minuto, en horario de mercado)."}
+
+
 @router.post("/stop", summary="Pausa las decisiones del bot (no cierra posiciones)")
-def stop(user: CurrentUser) -> dict:
+async def stop(user: CurrentUser) -> dict:
+    if bot_cloud.enabled():
+        try:
+            await asyncio.to_thread(bot_cloud.stop, user.id)
+            return {"running": False, "positions": len((await asyncio.to_thread(bot_cloud.status, user.id))["positions"])}
+        except Exception as exc:
+            raise HTTPException(503, "El servicio del bot no está disponible. Probá más tarde.") from exc
     m = _monitor()
     if m.plan_owner not in (None, user.id):
         raise HTTPException(403, "El bot corre con el plan de otro usuario.")
@@ -106,8 +139,18 @@ def stop(user: CurrentUser) -> dict:
     return {"running": False, "positions": len(m.positions)}
 
 
+@router.get("/cloud-check", summary="Diagnóstico del modo nube (sin datos sensibles)")
+async def cloud_check(user: CurrentUser) -> dict:
+    return await asyncio.to_thread(bot_cloud.diagnostics, user.id)
+
+
 @router.get("/status", summary="Estado del bot")
-def status(user: CurrentUser) -> dict:
+async def status(user: CurrentUser) -> dict:
+    if bot_cloud.enabled():
+        try:
+            return await asyncio.to_thread(bot_cloud.status, user.id)
+        except Exception as exc:
+            raise HTTPException(503, "El servicio del bot no está disponible. Probá más tarde.") from exc
     m = _monitor()
     own = m.plan_owner == user.id and m.plan
     plan = m.plan if own else bot_plan.load_plan(user.id).model_dump()

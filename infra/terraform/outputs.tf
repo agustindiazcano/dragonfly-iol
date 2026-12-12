@@ -62,3 +62,8 @@ output "github_cd_service_account_email" {
   description = "Service Account email for GitHub Actions Continuous Deployment"
   value       = google_service_account.github_cd.email
 }
+
+output "bot_scheduler_service_account_email" {
+  description = "Service account del Scheduler del bot (va en BOT_TICK_SA_EMAIL de Cloud Run)"
+  value       = var.enable_bot_scheduler ? google_service_account.bot_scheduler[0].email : null
+}
