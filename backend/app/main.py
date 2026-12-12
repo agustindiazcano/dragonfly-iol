@@ -379,7 +379,8 @@ async def monitor_view(response: Response) -> dict:
 
 
 class Command(BaseModel):
-    action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test"]
+    action: Literal["start","pause","close_all","configure","alerts","confirm","manual","link","test","buy_option"]
+    lots: int = Field(default=1, ge=1, le=10000, strict=True)
     confirmed: bool = Field(default=False, strict=True)
     rules: Rules | None = None
     alerts: Alerts | None = None
@@ -429,6 +430,10 @@ async def command(cmd: Command, request: Request, response: Response) -> dict:
         if cmd.alerts.telegram and not (LOCAL/"telegram.json").exists():
             raise HTTPException(400,"Vinculá Telegram primero.")
         m.alerts=cmd.alerts
+        m.watch()
+    elif cmd.action=="buy_option":
+        if not m.buy_option(cmd.symbol, cmd.time, cmd.lots):
+            raise HTTPException(409, "Opción no disponible. Revisá la prima, el límite de riesgo, el saldo y los cupos.")
         m.watch()
     elif cmd.action in ("confirm","manual"):
         s=cmd.symbol

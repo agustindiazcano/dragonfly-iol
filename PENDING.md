@@ -1,5 +1,15 @@
 # PENDING
 
+## Acceso al panel de riesgo
+
+- [x] Acceso directo a riesgo en Trading System y aviso para servidores sin soporte.
+- [ ] Reiniciar el backend local anterior al PR #66 al coordinar la interrupción de la sesión.
+
+## Control de riesgo del monitor
+
+- [x] Margen aislado 2× y opciones GGAL opcionales con presupuesto compartido y bloqueo persistente de entradas.
+- [ ] Incorporar costos financieros, liquidez por nivel y ejercicio físico al modelo si se amplía la simulación.
+
 - [x] Publicar en el README la demo, el acceso a IOL, las funciones, los MCP y el árbol de carpetas.
 
 ## Cuentas de usuario

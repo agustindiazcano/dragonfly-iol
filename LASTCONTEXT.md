@@ -4,6 +4,14 @@
 
 La terminal exige iniciar sesión con email y contraseña (mínimo 10 caracteres); `/mcp` sigue público. El backend (`backend/app/auth.py`) guarda usuarios con scrypt en Cloud SQL, emite JWT HS256 de 30 días con secreto `wiel-jwt-secret` en Secret Manager y limita a 10 intentos por 15 minutos por IP y email. La sesión queda en localStorage, se valida y renueva al abrir y se cierra solo ante un 401. Por usuario se guardan en `user_state` (`bot`, `strategy`, `preferences`) los libros del simulador, la estrategia y ajustes por activo y el modo; se cargan al entrar y se guardan con 1,5 s de espera. Las tablas se crean al primer uso. El monitor local del bot (`.iol/`), el chat y los permisos de IOL no se sincronizan con la cuenta.
 
+## Acceso al panel de riesgo
+
+Trading System muestra un botón de apalancamiento y opciones junto a Estrategia. El enlace /trading-system#riesgo abre el panel. Si el backend no incluye los datos de riesgo se indica la incompatibilidad sin ofrecer activación. Verificado en Chrome con el servicio anterior y con una captura de estado del nuevo monitor. No se activó margen ni opciones.
+
+## Riesgo opcional en la simulación local
+
+Trading System permite habilitar por separado margen virtual aislado 2× para compras nuevas y compra manual de calls y puts GGAL. Ambos controles quedan apagados de fábrica. El servidor bloquea todas las entradas tras una pérdida del 10% en cualquier moneda y conserva el bloqueo al reiniciar. Se verificaron cálculos, cierres, persistencia y lectura de contratos de la cadena de IOL en un entorno aislado. El proceso local activo no se reinició.
+
 ## Chat multiturno e historial
 
 Texto y voz comparten contexto: antes de iniciar el audio se detiene el chat en curso, y el contexto restaurado se filtra para no reenviar propuestas, respuestas privadas ni errores. El historial local (hasta 20 chats, localStorage, opcional) permite abrir chats nuevos, cambiar entre ellos y borrarlos. Al cambiar de chat se revoca la autorización de cartera y se vuelve a consultar la cuenta con la nueva sesión; el panel muestra la hora de la última actualización. La última cartera se puede guardar cifrada en el equipo, por país y con consentimiento. Verificado con tsc y build de Next; no se probó con micrófono ni en Pages.

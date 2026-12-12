@@ -10,6 +10,7 @@ from typing import Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .execution.trial import LOT, exposure, marked_value, option_book, settlement
 from .execution.risk import compute_stop_loss_level, compute_trailing_stop_level
 from .scanner import UNIVERSE, WEIGHTS, analyze, ranking, region, feedback, choose, minute_bars
 
@@ -37,6 +38,8 @@ class Rules(BaseModel):
     strategy: str = "Todas"
     entries: bool = True
     overrides: dict[str,str] = Field(default_factory=dict)
+    leverage: bool = Field(default=False, strict=True)
+    options: bool = Field(default=False, strict=True)
     rotate: bool = False
     fast: bool = False
     slots: int = Field(default=20, ge=1, le=20)
@@ -87,6 +90,10 @@ class Monitor:
         self.rules = Rules()
         self.alerts = Alerts()
         self.cash = CAPITAL.copy()
+        self.trial_losses = dict.fromkeys(CAPITAL, 0.0)
+        self.locked = False
+        self.option_quotes = {}
+        self.option_error = None
         self.positions, self.events, self.notices = {}, [], []
         self.sent = {}
         self.cycle = 0
@@ -105,6 +112,8 @@ class Monitor:
             self.running = data.get("running", False)
             self.last = data.get("last")
             self.confirmed = data.get("confirmed")
+            self.trial_losses = data.get("trial_losses", self.trial_losses)
+            self.locked = data.get("locked", False)
             self.rows = data.get("rows", [])
             cache = LOCAL / "indicators.json"
             if cache.exists():
@@ -119,8 +128,31 @@ class Monitor:
             for key in ("cash", "positions", "events", "notices"):
                 setattr(self, key, data[key])
 
+        self.check_limit()
+
+    def market(self, symbol):
+        if self.positions.get(symbol, {}).get("option"):
+            return "AR"
+        return region(symbol)
+
+    def risk(self):
+        return {m: exposure(capital, [p for s,p in self.positions.items() if self.market(s)==m],
+                            self.trial_losses[m], self.rules.fee)
+                for m, capital in CAPITAL.items()}
+
+    def check_limit(self):
+        totals = self.pnl()
+        for m, risk in self.risk().items():
+            if (risk["loss"] >= risk["limit"] - 1e-8 or
+                    totals[m]["total"] <= -risk["limit"]):
+                self.locked = True
+        if self.locked:
+            self.proposals = {s:p for s,p in self.proposals.items() if p["side"] == "VENTA"}
+        return self.locked
+
     def save(self):
-        store("simulation.json", dict(confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
+        self.check_limit()
+        store("simulation.json", dict(locked=self.locked, trial_losses=self.trial_losses, confirmed=self.confirmed, running=self.running, last=self.last, rows=self.rows, deadline=self.deadline.isoformat() if self.deadline else None, rules=self.rules.model_dump(), alerts=self.alerts.model_dump(),
               cash=self.cash, positions=self.positions, events=self.events, notices=self.notices))
         store("dot-alerts.json", self.notices if self.alerts.dots else [])
 
@@ -148,16 +180,18 @@ class Monitor:
     def pnl(self):
         result = {}
         for m, capital in CAPITAL.items():
-            owned = [v for s,v in self.positions.items() if region(s)==m]
+            owned = [v for s,v in self.positions.items() if self.market(s)==m]
             realized = self.cash[m] + sum(v["cost"] for v in owned) - capital
-            floating = sum(v["price"]*v["qty"] - v["cost"] for v in owned)
+            floating = sum(marked_value(v, v["price"]) - v["cost"] for v in owned)
             result[m] = dict(realized=round(realized,2), floating=round(floating,2),
                              total=round(realized+floating,2), count=len(owned),
                              percent=100*(realized+floating)/capital)
         return result
 
     def snapshot(self):
-        return dict(confirmed=self.confirmed, markets={s:region(s) for s in UNIVERSE}, authRequired=self.auth_required, failures=self.failures, pnl=self.pnl(), rewards=feedback(self.events), deadline=self.deadline, rules=self.rules, alerts=self.alerts, running=self.running, phase=self.phase,
+        return dict(locked=self.locked, risk=self.risk(), optionError=self.option_error,
+                    optionQuotes=list(self.option_quotes.values()) if self.rules.options else [],
+                    confirmed=self.confirmed, markets={s:region(s) for s in UNIVERSE}, authRequired=self.auth_required, failures=self.failures, pnl=self.pnl(), rewards=feedback(self.events), deadline=self.deadline, rules=self.rules, alerts=self.alerts, running=self.running, phase=self.phase,
                     last=self.last, progress=self.progress, total=len(UNIVERSE), coverage=len(self.history),
                     rows=self.rows, weights=WEIGHTS, positions=self.positions, cash=self.cash,
                     events=self.events, notices=self.notices, account=self.account_status,
@@ -258,6 +292,36 @@ class Monitor:
         except Exception:
             self.account_status = "Consulta de cartera pendiente"
 
+    async def option_prices(self):
+        held = {s:p["option"] for s,p in self.positions.items() if p.get("option")}
+        self.option_error = None
+        prices = {}
+        if not held and (not self.rules.options or self.locked):
+            self.option_quotes = {}
+            return prices
+        try:
+            async with self.connection() as session:
+                stamp = now()
+                expired = {s:o for s,o in held.items() if datetime.fromisoformat(o["expiry"]) <= stamp}
+                for s,o in expired.items():
+                    day = o["expiry"][:10]
+                    raw = await self.query(session, "get_intraday_prices", market="BCBA",
+                                           symbol="GGAL", from_date=day, to_date=day)
+                    prices[s] = dict(price=settlement(o, raw), time=stamp.isoformat(),
+                                     change=None, expired=True)
+                if self.rules.options or held.keys() - expired.keys():
+                    chain = await self.query(session, "get_options_chain", symbol="GGAL")
+                    self.option_quotes = option_book(chain, stamp)
+                    for s in held.keys() & self.option_quotes.keys():
+                        quote = self.option_quotes[s]
+                        prices[s] = dict(price=quote["bid"], time=quote["time"], change=None)
+                if held.keys() - prices.keys() or (self.rules.options and not self.option_quotes):
+                    self.option_error = "Faltan cotizaciones vigentes de opciones GGAL."
+        except Exception:
+            self.option_quotes = {}
+            self.option_error = "Cadena GGAL no disponible. Revisá la conexión."
+        return prices
+
     async def scan(self):
         self.phase = "Actualizando precios y señales"
         fast = self.rules.fast
@@ -292,7 +356,8 @@ class Monitor:
             return dict(price=price, time=timestamp.isoformat(), change=t["variation"], nominal=t["total_nominal_volume"])
 
         symbols = list(dict.fromkeys(list(self.positions) + [r["symbol"] for r in self.rows]))
-        prices = await self.batch(symbols,quote)
+        prices = await self.batch([s for s in symbols if s in UNIVERSE],quote)
+        prices.update(await self.option_prices())
         if not prices or fast != self.rules.fast:
             raise ValueError("No hay cotizaciones actuales")
         self.proposals = {}
@@ -340,6 +405,18 @@ class Monitor:
             if s not in prices or prices[s]["time"] < pos["time"]:
                 continue
             price = prices[s]["price"]
+            if pos.get("debt") and any(observed * pos["qty"] <= pos["debt"]
+                                       for _,observed in prices[s].get("path", []) or [(0,price)]):
+                # Liquidación del margen aislado incluso si la cotización luego se recuperó.
+                self.fill(dict(symbol=s, side="VENTA", price=pos["debt"]/pos["qty"],
+                               time=prices[s]["time"], strategy=pos["strategy"],
+                               reason="Liquidación simulada · margen agotado"))
+                continue
+            if prices[s].get("expired"):
+                pos.update(price=price, time=prices[s]["time"])
+                self.fill(dict(symbol=s, side="VENTA", price=price, time=pos["time"],
+                               strategy=pos["strategy"], reason="Vencimiento · valor intrínseco"))
+                continue
             crossed = False
             for _, observed in prices[s].get("path",[]) or [(0,price)]:
                 pos["peak"] = max(pos["peak"],observed)
@@ -392,6 +469,8 @@ class Monitor:
                 choose(row, r, rewards, self.events)
         if expired and not self.positions:
             self.running = False
+        if self.check_limit() or set(self.positions) - prices.keys():
+            return
         if self.running and r.entries and not expired:
             for row in sorted(self.rows,key=lambda x:x.get("priority",-150),reverse=True):
                 s = row["symbol"]
@@ -405,6 +484,11 @@ class Monitor:
                     self.propose(s,"COMPRA",row["price"],row["strategy"],reason,row["time"])
 
     def propose(self,s,side,price,strategy,reason,time):
+        if side == "COMPRA":
+            if self.locked or (self.rules.leverage and self.risk()[region(s)]["available"] < price / 2):
+                return
+            if self.rules.leverage:
+                reason += " · margen aislado 2×"
         if self.rules.mode == "manual":
             return
         item = dict(symbol=s,side=side,price=price,strategy=strategy,reason=reason,time=time)
@@ -426,39 +510,71 @@ class Monitor:
                       close_all=True)
         return len(positions)
 
-    def fill(self,item, *, close_all=False):
+    def buy_option(self, symbol, time, lots):
+        quote = self.option_quotes.get(symbol)
+        if (not self.rules.options or not quote or quote["time"] != time
+                or quote["ask"] <= 0 or symbol in UNIVERSE or lots < 1
+                or datetime.fromisoformat(quote["expiry"]) <= now()):
+            return False
+        return self.fill(dict(symbol=symbol, side="COMPRA", price=quote["ask"], time=time,
+                              strategy="Call" if quote["kind"] == "C" else "Put",
+                              reason=f"GGAL · {lots} lote(s) × {LOT}"), option=quote, lots=lots)
+
+    def fill(self,item, *, close_all=False, option=None, lots=0):
         s,price,side = item["symbol"],item["price"],item["side"]
-        m,r = region(s),self.rules
+        if side == "VENTA" and s not in self.positions:
+            return False
+        m,r = ("AR" if option else self.market(s)),self.rules
         if not (close_all and side=="VENTA") and (now()-datetime.fromisoformat(item["time"])).total_seconds()>(120 if r.fast else 300):
             return False
         if side=="COMPRA":
-            if not r.entries:
+            if not r.entries or self.check_limit() or not isfinite(price) or price <= 0:
+                return False
+            if any((now()-datetime.fromisoformat(p["time"])).total_seconds() > (120 if r.fast else 300)
+                   for p in self.positions.values()):
+                return False
+            if option and (not r.options or lots <= 0 or self.option_error):
                 return False
             if r.fast and self.deadline and now() >= self.deadline:
                 return False
-            if s in self.positions or len(self.positions)>=r.slots or sum(region(x)==m for x in self.positions)>=10:
+            if s in self.positions or len(self.positions)>=r.slots or sum(self.market(x)==m for x in self.positions)>=10:
                 return False
-            budget = min(self.cash[m],r.ars if m=="AR" else r.usd)
-            qty = int(budget/(price*(1+r.fee/100)))
-            if qty<1:
+            cap = r.ars if m=="AR" else r.usd
+            leveraged = r.leverage and option is None
+            budget = self.cash[m]
+            if leveraged or option:
+                budget = min(budget, self.risk()[m]["available"])
+            margin = 0.5 if leveraged else 1.0
+            if option:
+                qty = lots * LOT
+            elif leveraged:
+                qty = int(min(cap/price, budget/(price*(margin+r.fee/100))))
+            else:
+                qty = int(min(cap, budget)/(price*(1+r.fee/100)))
+            cost = qty*price*(margin+r.fee/100)
+            if qty < 1 or cost > budget + 1e-8 or qty*price > cap + 1e-8:
                 return False
-            cost=qty*price*(1+r.fee/100)
+            debt = qty*price*(1-margin)
             self.cash[m]-=cost
             row = next((row for row in self.rows if row["symbol"] == s), {})
             initial_score = row.get("scores", {}).get(item["strategy"])
-            self.positions[s]=dict(previous_score=initial_score,opened=item["time"],entry=price,price=price,peak=price,qty=qty,cost=cost,
-                                   strategy=item["strategy"],time=item["time"],
-                                   floor=price*(1-r.stop/100),target=price*(1+r.target/100))
+            self.positions[s] = dict(
+                debt=debt, option=option, previous_score=initial_score, opened=item["time"],
+                entry=price, price=option["bid"] if option else price, peak=price, qty=qty,
+                cost=cost, strategy=item["strategy"], time=item["time"],
+                floor=price*(1-r.stop/100), target=price*(1+r.target/100),
+            )
             pnl=None
         else:
-            if s not in self.positions:
-                return False
             pos=self.positions.pop(s)
             item={**item,"strategy":pos["strategy"]}
             qty=pos["qty"]
-            proceeds=price*qty*(1-r.fee/100)
+            proceeds=marked_value(pos, price, r.fee)
             self.cash[m]+=proceeds
             pnl=proceeds-pos["cost"]
+            if pos.get("debt") or pos.get("option"):
+                self.trial_losses[m] += max(0.0, -pnl)
+        self.check_limit()
         self.events=[dict(**item,qty=qty,pnl=pnl,executed=now().isoformat()),*self.events[:199]]
         if self.alerts.trades:
             self.notify(side+s, f"Simulación · {side} de {s} · {item['reason']}")
